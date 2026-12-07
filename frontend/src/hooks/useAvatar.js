@@ -16,6 +16,14 @@ export function setAvatarVersion(userId, version) {
   notify();
 }
 
+// Выход из системы: освобождает все object URL, чтобы фото не оставались в памяти вкладки для следующей сессии.
+export function clearAvatars() {
+  cache.forEach(entry => URL.revokeObjectURL(entry.url));
+  cache.clear();
+  versions.clear();
+  notify();
+}
+
 export function useAvatarSrc(userId) {
   const [, force] = useState(0);
   useEffect(() => { const fn = () => force(x => x + 1); listeners.add(fn); return () => listeners.delete(fn); }, []);

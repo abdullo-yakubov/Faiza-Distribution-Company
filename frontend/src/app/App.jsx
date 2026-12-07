@@ -5,6 +5,7 @@ import {usersPageContract} from '../services/contracts.js';
 import {usePageData} from '../hooks/usePageData.js';
 import {useRoute} from '../hooks/useRoute.js';
 import {useWorkplaceLock} from '../hooks/useWorkplace.js';
+import {clearAvatars} from '../hooks/useAvatar.js';
 import {operationParams} from '../utils/route.js';
 import {records} from '../utils/format.js';
 import {canSee,abilities,homePage,erpOnly} from './access.js';
@@ -53,7 +54,7 @@ export default function App(){
   const can=abilities(roles,separated);
   const {admin,accountant}=can,auditAllowed=can.audit,canWrite=can.writeDocuments,canCollect=can.collect;
   const enabled=Boolean(user&&!user.mustChangePassword&&!user.twoFactorSetupRequired);
-  const signIn=useCallback(()=>{setToken(null);setUser(null);setModal(null);},[]);
+  const signIn=useCallback(()=>{setToken(null);clearAvatars();setUser(null);setModal(null);},[]);
   const lock=useWorkplaceLock({enabled,onRevoked:signIn});
   useEffect(()=>{let active=true;restoreSession().then(u=>active&&setUser(u)).catch(()=>{}).finally(()=>active&&setBoot(false));return()=>{active=false;};},[]);
   useEffect(()=>{

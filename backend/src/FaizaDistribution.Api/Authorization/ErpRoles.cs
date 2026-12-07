@@ -35,6 +35,17 @@ public static class ErpRoles
     public static bool Allows(PathString path, string method)
     {
         if (AllowedPrefixes.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase))) return true;
-        return method is "GET" or "HEAD" && AllowedReads.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase));
+        // V10.1.2: собственный профиль и фото (V10.1.1) доступны каждому сотруднику, в том числе с одними ERP-ролями.
+        if (path.StartsWithSegments("/api/profile", StringComparison.OrdinalIgnoreCase)) return true;
+        if (method is not ("GET" or "HEAD")) return false;
+        return AllowedReads.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase)) || IsColleaguePhoto(path);
+    }
+
+    /// <summary>Только GET /api/users/{guid}/avatar: остальной справочник сотрудников ERP-ролям закрыт.</summary>
+    static bool IsColleaguePhoto(PathString path)
+    {
+        var parts = (path.Value ?? "").Trim('/').Split('/');
+        return parts.Length == 4 && parts[0].Equals("api", StringComparison.OrdinalIgnoreCase) && parts[1].Equals("users", StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParse(parts[2], out _) && parts[3].Equals("avatar", StringComparison.OrdinalIgnoreCase);
     }
 }

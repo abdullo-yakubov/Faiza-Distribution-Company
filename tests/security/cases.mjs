@@ -153,7 +153,7 @@ let cashier,foreign;
  });
  await test('D-11 employee search rejects oversized and NUL input',async()=>{
   assert.equal((await request('/users?q='+'a'.repeat(161))).status,400);
-  assert.equal((await request('/users?q='+encodeURIComponent('a b'))).status,400);
+  assert.equal((await request('/users?q='+encodeURIComponent('a\u0000b'))).status,400);
   assert.equal((await request('/users?q=admin')).status,200);
  });
   await test('D-12 counterparty creation returns 204 and is found through GET',async()=>{
