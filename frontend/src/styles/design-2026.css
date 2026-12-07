@@ -234,7 +234,7 @@ tbody tr { transition: background var(--dur-fast); }
 .page-enter { animation: fc-page 380ms var(--ease-out) both; }
 @keyframes fc-page { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* ---- Вход: фото Памира под зелёной вуалью ---- */
+/* ---- Вход: фото под тёмной вуалью ---- */
 .login-story { isolation: isolate; background: var(--ink-950); }
 .login-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 63% bottom; }
 .login-story::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #0a1430e8 0%, #0a1430c2 48%, #0a143030 100%), linear-gradient(180deg, #0a143088 0%, transparent 42%, #0a1430d0 100%); }

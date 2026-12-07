@@ -43,7 +43,7 @@
 | F-10.1 | Нет байтов NUL в исходниках | Высокий | 2 файла, `.gitattributes` | `SourceHygieneTests` | падали до исправления | VERIFIED |
 | F-11.1 | Нет горизонтального переполнения 320–1920 px | Высокий | `frontend/src/styles/tokens.css` | `tests/e2e/ui-audit.mjs` | 683 проверки, переполнение 0 | VERIFIED |
 | F-11.2 | Экран входа без прокрутки | Средний | `Login.jsx`, стили | `tests/e2e/login-fit.mjs` | 20/20 | VERIFIED |
-| F-12.1 | Удалить неиспользуемые ресурсы | Низкий | `frontend/src/assets/photos/` | сборка frontend | −1,8 МБ | IMPLEMENTED |
+| F-12.1 | Удалить неиспользуемые ресурсы | Низкий | `frontend/src/assets/photos/` | сборка frontend | −2,3 МБ: PNG, `pamir.webp`, `peaks.webp`, 2 дубликата скриншотов | IMPLEMENTED |
 | F-12.2 | Единая библиотека иконок | Низкий | — | — | Phosphor введён намеренно в 8.2 | OUT_OF_SCOPE |
 | F-13.1 | README и бейдж CI | Средний | `README.md` | — | версия 10.1.2, ссылки | VERIFIED |
 | F-13.2 | Описание и темы репозитория | Низкий | — | — | нет `gh`/токена | BLOCKED_OWNER_ACTION |

@@ -10,7 +10,7 @@
 - F-10: байты NUL в `OpeningEndpoints.cs` и `tests/security/cases.mjs` заменены на `'\0'` / `'\u0000'` (Git снова показывает diff); `.gitattributes` фиксирует окончания строк; `SourceHygieneTests` не пропустит NUL в исходники.
 - Docker: Nginx разрешает имя `api` через DNS Docker при каждом запросе — 502 после перезапуска API устранён. Образ API берёт пакеты Ubuntu по HTTPS (сборка в сетях с прозрачным HTTP-прокси).
 - F-11: экран входа не переполняется на 320 px (переключатель языков переносится); UI-аудит на 10 ширинах 320–1920 px, светлая и тёмная темы — `docs/v10.1.2/ui-audit/`.
-- F-12: удалён неиспользуемый `distribution-architecture.png` (1,8 МБ; WebP-версия осталась).
+- F-12: удалены неиспользуемые `distribution-architecture.png` (1,8 МБ; WebP-версия осталась), `pamir.webp`, `peaks.webp` и два дубликата скриншотов в `docs/v10/agent-01`.
 - Документация: `docs/ARCHITECTURE.md` (12 диаграмм Mermaid), `docs/DATABASE.md` (ER-диаграмма), матрица RBAC сверена с кодом, `docs/v10.1.2/` — исходное состояние, журнал, результаты проверок, отчёт по безопасности, матрица требований, итоговый отчёт.
 
 ## 10.1.1 — 05.12.2026 (FAIZA Distribution Company v10.1.1 FINAL)
