@@ -4,7 +4,16 @@
 // Синтетические данные; пересоздаёт схему public базы <имя>_test.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import {startApi} from './support/v81-harness.mjs';
+
+// Корректный PNG (RGBA, сплошная заливка) с правильными CRC: сервер проверяет сигнатуру и декодирует изображение.
+function pngImage(width, height) {
+  const chunk = (type, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(type, 4, "ascii"); data.copy(b, 8); b.writeUInt32BE(zlib.crc32(b.subarray(4, 8 + data.length)), 8 + data.length); return b; };
+  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 6;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 4, 0x80)]);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header), chunk("IDAT", zlib.deflateSync(Buffer.concat(Array(height).fill(row)))), chunk("IEND", Buffer.alloc(0))]);
+}
 
 const api = await startApi({name: 'v1012', extra: {RateLimits__backup: '1000'}});
 const {expect, test, results, sql, request} = api;
@@ -220,14 +229,22 @@ try {
       const profile = await expect('/profile', as(user));
       assert.equal(profile.login, user.login);
       await expect('/profile', {method: 'PUT', ...as(user), body: {position: 'Сотрудник склада (синт.)', phone: '+992 00 000-00-00'}}, 204);
-      const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000040000000400806000000aa6971de0000001049444154789cedc1010d000000c2a0f74f6d0e37a00000006f031040000148ad4e5c0000000049454e44ae426082', 'hex');
+      const png = pngImage(64, 64);
       const upload = await fetch('http://127.0.0.1:5081/api/profile/avatar', {method: 'PUT', body: png, headers: {'Content-Type': 'image/png', 'X-Faiza-Request': '1', Authorization: 'Bearer ' + user.token}});
-      assert.notEqual(upload.status, 403, 'avatar upload must not be blocked by erp_scope');
-      const photo = await request(`/users/${manager.id}/avatar`, {auth: user.token});
-      assert.ok([200, 404].includes(photo.status), 'colleague photo: ' + photo.status);
+      assert.ok([200, 204].includes(upload.status), 'avatar upload: ' + upload.status + ' ' + await upload.text());
+      // Коллега с другой ERP-ролью получает загруженное фото как изображение.
+      const colleague = user === keeper ? salesRep : keeper;
+      const photo = await fetch(`http://127.0.0.1:5081/api/users/${user.id}/avatar`, {headers: {'X-Faiza-Request': '1', Authorization: 'Bearer ' + colleague.token}});
+      assert.equal(photo.status, 200, 'colleague photo');
+      assert.match(photo.headers.get('content-type') || '', /^image\//);
+      assert.ok((await photo.arrayBuffer()).byteLength > 0);
       assert.equal((await request('/users', {auth: user.token})).status, 403, 'user directory stays closed');
       assert.equal((await request(`/users/${manager.id}`, {method: 'PATCH', auth: user.token, body: {active: false}})).status, 403);
       assert.equal((await request(`/users/${manager.id}/sessions`, {auth: user.token})).status, 403);
+    }
+    for (const user of [keeper, salesRep]) {
+      await expect('/profile/avatar', {method: 'DELETE', ...as(user)}, 204);
+      assert.equal((await request(`/users/${user.id}/avatar`, {auth: manager.token})).status, 404, 'photo removed');
     }
   });
 

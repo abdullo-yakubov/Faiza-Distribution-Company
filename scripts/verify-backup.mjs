@@ -54,6 +54,8 @@ try {
   for(let attempt=1;;attempt++){
     const start=spawnSync(path.join(bin,'pg_ctl'),['-D',cluster,'-l',path.join(dir,'postgres.log'),'-o','-h 127.0.0.1 -p '+port,'-w','start'],{stdio:'ignore'});
     if(start.status===0)break;
+    // pg_ctl -w может вернуть ошибку по таймауту ожидания, хотя сервер уже поднялся (медленный диск, антивирус).
+    if(spawnSync(path.join(bin,'pg_ctl'),['-D',cluster,'status'],{stdio:'ignore'}).status===0)break;
     if(attempt===5) throw new Error('pg_ctl start failed; see '+path.join(dir,'postgres.log'));
     port=String(crypto.randomInt(50000,60000));target[portIndex]=port;
   }
@@ -79,5 +81,6 @@ try {
   console.log('PASS isolated restore: '+data+' tables, constraints, indexes, triggers and sequences matched; repeated restore rolled back; damaged, foreign and missing archives rejected.');
 } finally {
   if(fs.existsSync(secret))fs.unlinkSync(secret);
-  if(started)run('pg_ctl',['-D',cluster,'-w','stop'],password);
+  // Останавливаем и сервер, поднятый попыткой, которую pg_ctl счёл неудачной.
+  if(started||fs.existsSync(path.join(cluster,'postmaster.pid')))spawnSync(path.join(bin,'pg_ctl'),['-D',cluster,'-m','fast','-w','stop'],{stdio:'ignore'});
 }
