@@ -23,5 +23,15 @@ app.MapPost("/api/backups/{id}/restore-test", [Authorize(Roles = Admin)] async (
     return Results.Ok(result);
 }).RequireRateLimiting(RateLimitPolicies.Backup);
 app.MapGet("/health", [AllowAnonymous] async (CashDb db) => await db.Database.CanConnectAsync() ? Results.Ok(new { status = "ok", utc = DateTime.UtcNow }) : Results.Problem("База данных недоступна.", statusCode: 503));
+app.MapGet("/api/system/info", [Authorize] () =>
+{
+    var assembly = typeof(ApiEndpoints).Assembly;
+    var informationalVersion = assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+        .FirstOrDefault()?.InformationalVersion;
+    var version = informationalVersion?.Split('+')[0] ?? "1.0.0";
+    return Results.Ok(new { product = "FAIZA Distribution Company", version });
+});
 }
 }

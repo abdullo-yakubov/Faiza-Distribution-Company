@@ -1,4 +1,4 @@
-# FAIZA Distribution Company 11.0.0
+# FAIZA Distribution Company 1.0.0
 
 **Enterprise Management System** — касса, банк, казначейство, задолженности, закупки, склад, продажи, логистика, маркетинг, аналитика и локальный AI-ассистент для дистрибьютора ООО «Фаиза».
 

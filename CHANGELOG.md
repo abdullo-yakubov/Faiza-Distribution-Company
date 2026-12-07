@@ -1,10 +1,10 @@
 # Изменения
 
-## 11.0.0 - 07.12.2026
+## 1.0.0 - 07.12.2026 (First Official Stable Release)
 
-- Enterprise V11 upgrade: protected financial periods, backdated shift and posting guards, and default authorization fallback.
-- CRM partner interactions and AI read-only boundaries are isolated and covered by focused API checks.
-- V11 audit, requirements, defect, test, and implementation tracker documents are consolidated under `docs/v11/`.
+- Official FAIZA Distribution Company product release metadata normalized to 1.0.0.
+- Historical development milestone V11.0.0 is preserved under `docs/v11/` and mapped to the official release.
+- Enterprise financial periods, backdated shift and posting guards, default authorization fallback, CRM isolation, and reconciliation reporting are included.
 
 ## 10.1.2 — 07.12.2026 (FAIZA Distribution Company v10.1.2 FINAL STABILIZATION)
 
