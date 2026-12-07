@@ -8,7 +8,10 @@ COPY --from=build /out .
 ENV ASPNETCORE_URLS=http://+:8080
 # pg_dump и pg_restore той же основной версии, что и сервер. Старшую версию сервера pg_dump не принимает.
 ADD --chmod=644 https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
-RUN apt-get update \
+# Зеркала Ubuntu — по HTTPS: сертификаты CA уже есть в базовом образе, а прозрачные HTTP-прокси провайдеров
+# подменяют индексы APT (ошибка «File has unexpected size»). Подписи пакетов проверяются как и прежде.
+RUN sed -i 's|http://archive.ubuntu.com|https://archive.ubuntu.com|g; s|http://security.ubuntu.com|https://security.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources \
+ && apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && . /etc/os-release \
  && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/postgresql.list \
