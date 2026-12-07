@@ -197,7 +197,7 @@ main.fc-lock { margin-left: 0; width: 100%; }
 .document-detail h3 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-lg); margin-top: var(--sp-6); }
 
 /* ---- Вход ---- */
-.login-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-8); min-height: 40px; }
+.login-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-8); min-height: 40px; }
 .login-brand-mobile { display: none; }
 .login-brand-mobile .brand { font-size: 22px; }
 .auth-languages { display: inline-flex; margin-left: auto; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
