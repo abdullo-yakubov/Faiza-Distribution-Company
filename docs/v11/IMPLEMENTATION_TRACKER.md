@@ -21,6 +21,12 @@ Baseline HEAD: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`
 | 11 Consolidation | IN_PROGRESS | V11 docs initialized; remaining deliverables pending |
 | 12 Release acceptance | NOT_STARTED | Verified main, push, PR, tag, Release |
 
+## Applied commits
+
+| Commit | Scope |
+|---|---|
+| `186b126` | V11 baseline documents, financial period controls, backdated posting guards, fallback authorization, tests |
+
 ## Baseline evidence
 
 | Check | Result |

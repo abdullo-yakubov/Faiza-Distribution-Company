@@ -22,6 +22,10 @@ Date: 2026-12-07
 - V11 added two ShiftRules cases; unit count is 220/220.
 - No existing financial or security suite failure was observed after the V11 changes.
 
+## Implementation commit
+
+- `186b126` - V11 baseline, financial period controls, backdated shift/posting guards, default authorization fallback.
+
 ## Not run yet
 
 - Complete Docker smoke and restart checks.
