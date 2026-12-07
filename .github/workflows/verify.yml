@@ -87,6 +87,7 @@ jobs:
       - run: node tests/v10.mjs
       - run: node tests/v101.mjs
       - run: node tests/v1011.mjs
+      - run: node tests/v1012.mjs
       - run: npm ci
         working-directory: tests/e2e
       - run: node tests/e2e/workday.mjs
@@ -107,5 +108,9 @@ jobs:
           test -n "$csp"
           echo "$csp" | grep -F "default-src 'self'"
           if echo "$csp" | grep -Eiq 'https?://|fonts\.googleapis|fonts\.gstatic'; then exit 1; fi
+      - name: Avatar photos render under the Nginx CSP (V10.1.2 F-01)
+        run: |
+          npm ci --prefix tests/e2e
+          node tests/e2e/avatar-csp.mjs --web=http://127.0.0.1:8085
       - if: failure()
         run: docker compose logs

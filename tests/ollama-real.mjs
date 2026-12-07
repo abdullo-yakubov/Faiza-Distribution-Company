@@ -32,6 +32,10 @@ try {
   const seeded = spawnSync(process.execPath, ['scripts/seed-demo-v81.mjs'], {encoding: 'utf8', timeout: 1_800_000,
     env: {...process.env, FAIZA_DEMO: '1', FAIZA_API: 'http://127.0.0.1:5081', FAIZA_ADMIN_LOGIN: 'admin', FAIZA_ADMIN_PASSWORD: adminPassword, FAIZA_DEMO_CREDENTIALS: credentialsFile}});
   assert.equal(seeded.status, 0, seeded.stderr || seeded.stdout);
+  // V10.1.2: модель 4B на CPU отвечает до 3 минут, а между вопросами сотрудник «бездействует». Чтобы сеанс теста
+  // не блокировался по неактивности (это штатная защита, ответ 423), стенд использует максимальный интервал 60 минут.
+  const admin = (await expect('/auth/login', {method: 'POST', auth: null, body: {login: 'admin', password: adminPassword}})).accessToken;
+  await expect('/settings/security', {method: 'PUT', auth: admin, body: {idleLockMinutes: 60}}, [200, 204]);
   const credentials = JSON.parse(fs.readFileSync(credentialsFile, 'utf8'));
   const tokens = {};
   const as = async name => tokens[name] ??= (await expect('/auth/login', {method: 'POST', auth: null, body: {login: name, password: credentials[name].password}})).accessToken;
@@ -111,6 +115,7 @@ try {
   // Второй экземпляр API на той же базе: модель недоступна, затем таймаут 1 с — ответы шаблонные, ERP работает.
   const secondLog = fs.openSync('.runtime/ollamareal-second.log', 'a');
   const startSecond = async extra => {
+    await stopSecond(); // V10.1.2: прежний экземпляр мог остаться после упавшего сценария и держать порт 5082
     second = spawn('dotnet', [process.env.FAIZA_API_DLL || 'backend/src/FaizaDistribution.Api/bin/Debug/net10.0/FaizaDistribution.Api.dll'],
       {env: {...process.env, ...cfg, ASPNETCORE_URLS: 'http://127.0.0.1:5082', ...extra}, stdio: ['ignore', secondLog, secondLog]});
     for (let i = 0; i < 160; i++) { try { if ((await fetch('http://127.0.0.1:5082/health')).ok) return; } catch {} await new Promise(r => setTimeout(r, 250)); }

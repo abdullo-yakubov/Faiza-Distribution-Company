@@ -11,10 +11,12 @@ const arg = name => process.argv.find(x => x.startsWith('--' + name + '='))?.spl
 const web = arg('web') || 'http://127.0.0.1:5292';
 const label = arg('label') || 'after';
 const credentials = JSON.parse(fs.readFileSync(arg('credentials') || '.runtime/demo-credentials.json', 'utf8'));
-const out = path.resolve('docs/v10/agent-01/screenshots', label);
+// V10.1.2: --out=<каталог> (снимки в <каталог>/screenshots, отчёт в <каталог>) и --widths=320,360,... — по умолчанию как в V10.
+const outRoot = path.resolve(arg('out') || 'docs/v10/agent-01');
+const out = arg('out') ? path.join(outRoot, 'screenshots') : path.join(outRoot, 'screenshots', label);
 fs.mkdirSync(out, {recursive: true});
 
-const widths = [360, 390, 768, 1024, 1440, 1920];
+const widths = arg('widths') ? arg('widths').split(',').map(Number) : [360, 390, 768, 1024, 1440, 1920];
 const themes = ['light', 'dark'];
 // Снимки сохраняются только для ключевых экранов, чтобы не раздувать репозиторий; проверки идут по всей матрице.
 const shotPages = new Set(['login', 'overview', 'company', 'partners', 'operations', 'dashboard']);
@@ -94,6 +96,6 @@ await cashier.context.close();
 await browser.close();
 
 const problems = results.filter(r => r.overflow || r.console?.length || r.failed?.length || r.unlabeled?.length);
-fs.writeFileSync(path.resolve('docs/v10/agent-01', `ui-audit-${label}.json`), JSON.stringify({web, label, date: new Date().toISOString(), checks: results.length, problems, rbac: results.filter(r => r.page === 'rbac'), keyboard: results.filter(r => r.page === 'keyboard')}, null, 2));
+fs.writeFileSync(path.join(outRoot, `ui-audit-${label}.json`), JSON.stringify({web, label, date: new Date().toISOString(), checks: results.length, problems, rbac: results.filter(r => r.page === 'rbac'), keyboard: results.filter(r => r.page === 'keyboard')}, null, 2));
 console.log(`Проверок: ${results.length}. С замечаниями: ${problems.length}.`);
 for (const p of problems.slice(0, 40)) console.log(`${p.page} ${p.width} ${p.theme}: overflow=${p.overflow} ${p.wide?.join(',') || ''} console=${p.console.length} failed=${p.failed.join(',')} unlabeled=${p.unlabeled.length}`);
