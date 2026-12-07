@@ -1,4 +1,4 @@
-import {loadConfig, pgTool} from './support/environment.mjs';
+import {loadConfig, pgTool, testBase} from './support/environment.mjs';
 import {runSecurityCases} from './security/cases.mjs';
 import {runReviewCases} from './review-cases.mjs';
 import {runP0Cases} from './p0-cases.mjs';
@@ -6,7 +6,7 @@ import {runBusinessCases} from './business-cases.mjs';
 import {spawn,spawnSync} from 'node:child_process';import fs from 'node:fs';import crypto from 'node:crypto';import assert from 'node:assert/strict';
 const suite=process.argv.find(x=>x.startsWith('--suite='))?.split('=')[1]||'all';
 assert.ok(['all','integration','security'].includes(suite),'Use --suite=all|integration|security');
-const cfg=loadConfig();cfg.ConnectionStrings__CashDb=cfg.ConnectionStrings__CashDb.replace(/Database=([^;]+)/,'Database=$1_test');cfg.ASPNETCORE_URLS='http://127.0.0.1:5081';cfg.ASPNETCORE_ENVIRONMENT='Test';cfg.Seed__AdminPassword=crypto.randomBytes(14).toString('hex')+'Aa1';cfg.Logs__Directory='.runtime/test-logs';
+const cfg=loadConfig();cfg.ConnectionStrings__CashDb=cfg.ConnectionStrings__CashDb.replace(/Database=([^;]+)/,'Database=$1_test');cfg.ASPNETCORE_URLS=testBase;cfg.ASPNETCORE_ENVIRONMENT='Test';cfg.Seed__AdminPassword=crypto.randomBytes(14).toString('hex')+'Aa1';cfg.Logs__Directory='.runtime/test-logs';
 delete cfg.ConnectionStrings__RestoreTest; // сценарий ниже проверяет запрет восстановления без отдельной базы
 cfg.Jwt__Issuer='FaizaCash';cfg.Jwt__Audience='FaizaCash';
 const fields=Object.fromEntries(cfg.ConnectionStrings__CashDb.split(';').map(x=>x.split('=')));
@@ -20,7 +20,7 @@ process.on('exit',()=>{try{fs.unlinkSync(lock);}catch{}});
 sql('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
 const log=fs.openSync('.runtime/integration-server.log','w');
 const server=spawn('dotnet',[(process.env.FAIZA_API_DLL||'backend/src/FaizaDistribution.Api/bin/Debug/net10.0/FaizaDistribution.Api.dll')],{env:{...process.env,...cfg},stdio:['ignore',log,log]});
-const base='http://127.0.0.1:5081';const results=[];let token,cookie;
+const base=testBase;const results=[];let token,cookie;
 async function request(path,{method='GET',body,auth=token,cookies=cookie,extra={}}={}){return fetch(base+'/api'+path,{method,headers:{'Content-Type':'application/json','X-Faiza-Request':'1',...(auth?{Authorization:'Bearer '+auth}:{}),...(cookies?{Cookie:cookies}:{}),...extra},body:body?JSON.stringify(body):undefined});}
 async function ok(path,options){const r=await request(path,options);assert.ok(r.ok,`${path}: ${r.status} ${await(!r.ok?r.text():Promise.resolve(''))}`);return r.status===204?null:r.json();}
 async function test(name,run){try{await run();results.push({name,status:'passed'});console.log('PASS '+name);}catch(e){results.push({name,status:'failed',error:e.message});console.error('FAIL '+name+': '+e.message);throw e;}}

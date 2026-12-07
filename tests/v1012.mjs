@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import {startApi} from './support/v81-harness.mjs';
+import {testBase} from './support/environment.mjs';
 
 // Корректный PNG (RGBA, сплошная заливка) с правильными CRC: сервер проверяет сигнатуру и декодирует изображение.
 function pngImage(width, height) {
@@ -230,11 +231,11 @@ try {
       assert.equal(profile.login, user.login);
       await expect('/profile', {method: 'PUT', ...as(user), body: {position: 'Сотрудник склада (синт.)', phone: '+992 00 000-00-00'}}, 204);
       const png = pngImage(64, 64);
-      const upload = await fetch('http://127.0.0.1:5081/api/profile/avatar', {method: 'PUT', body: png, headers: {'Content-Type': 'image/png', 'X-Faiza-Request': '1', Authorization: 'Bearer ' + user.token}});
+      const upload = await fetch(testBase + '/api/profile/avatar', {method: 'PUT', body: png, headers: {'Content-Type': 'image/png', 'X-Faiza-Request': '1', Authorization: 'Bearer ' + user.token}});
       assert.ok([200, 204].includes(upload.status), 'avatar upload: ' + upload.status + ' ' + await upload.text());
       // Коллега с другой ERP-ролью получает загруженное фото как изображение.
       const colleague = user === keeper ? salesRep : keeper;
-      const photo = await fetch(`http://127.0.0.1:5081/api/users/${user.id}/avatar`, {headers: {'X-Faiza-Request': '1', Authorization: 'Bearer ' + colleague.token}});
+      const photo = await fetch(`${testBase}/api/users/${user.id}/avatar`, {headers: {'X-Faiza-Request': '1', Authorization: 'Bearer ' + colleague.token}});
       assert.equal(photo.status, 200, 'colleague photo');
       assert.match(photo.headers.get('content-type') || '', /^image\//);
       assert.ok((await photo.arrayBuffer()).byteLength > 0);
@@ -249,9 +250,9 @@ try {
   });
 
   await test('RBAC (F-05): every route in OpenAPI rejects anonymous requests except the documented public ones', async () => {
-    const doc = await (await fetch('http://127.0.0.1:5081/openapi/v1.json')).json();
+    const doc = await (await fetch(testBase + '/openapi/v1.json')).json();
     // Публичные маршруты: проверка работоспособности и времени, восстановление пароля по одноразовому токену, вход Apple.
-    const allowed = new Set(['GET /health', 'GET /health/live', 'GET /health/ready', 'GET /api/time', 'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/refresh', 'POST /api/auth/logout',
+    const allowed = new Set(['GET /health', 'GET /health/live', 'GET /health/ready', 'GET /api/time', 'POST /api/auth/login', 'POST /api/auth/refresh',
       'POST /api/auth/forgot-password', 'POST /api/auth/reset-password/check', 'POST /api/auth/reset-password', 'GET /api/auth/apple/status', 'GET /api/auth/apple/start', 'POST /api/apple/callback']);
     const value = (op, name) => {
       const schema = (op.parameters || []).find(p => p.name === name)?.schema || {};
@@ -265,7 +266,7 @@ try {
     for (const [route, methods] of Object.entries(doc.paths)) for (const [method, op] of Object.entries(methods)) {
       const key = method.toUpperCase() + ' ' + route;
       if (allowed.has(key)) continue;
-      const url = 'http://127.0.0.1:5081' + route.replace(/\{([^}]+)\}/g, (_, name) => value(op, name));
+      const url = testBase + route.replace(/\{([^}]+)\}/g, (_, name) => value(op, name));
       const response = await fetch(url, {method: method.toUpperCase(), headers: {'X-Faiza-Request': '1', 'Content-Type': 'application/json'}, body: method === 'get' ? undefined : '{}'});
       checked++;
       if (response.status !== 401) exposed.push(`${key} → ${response.status}`);

@@ -1,5 +1,5 @@
 // Общая обвязка наборов V8.1: свой экземпляр API на <имя>_test в конфигурации рабочей среды.
-import {loadConfig, pgTool} from './environment.mjs';
+import {loadConfig, pgTool, testBase} from './environment.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ export async function startApi({name, extra = {}}) {
   const cfg = loadConfig();
   Object.assign(cfg, {
     ConnectionStrings__CashDb: cfg.ConnectionStrings__CashDb.replace(/Database=([^;]+)/, 'Database=$1_test'),
-    ASPNETCORE_URLS: 'http://127.0.0.1:5081', ASPNETCORE_ENVIRONMENT: 'Test', Logs__Directory: '.runtime/test-logs',
+    ASPNETCORE_URLS: testBase, ASPNETCORE_ENVIRONMENT: 'Test', Logs__Directory: '.runtime/test-logs',
     DataProtection__KeysDirectory: `.runtime/test-keys-${name}`, Jwt__Issuer: 'FaizaCash', Jwt__Audience: 'FaizaCash',
     Security__RequireTwoFactor: 'true', Security__SeparateAdminDuties: 'true', Security__AllowAdminPasswordSet: 'false',
     RateLimits__login: '1000', RateLimits__password: '1000',
@@ -41,7 +41,7 @@ export async function startApi({name, extra = {}}) {
   process.on('exit', () => fs.rmSync(lock, {force: true}));
   fs.rmSync(`.runtime/test-keys-${name}`, {recursive: true, force: true});
   sql('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
-  const base = 'http://127.0.0.1:5081';
+  const base = testBase;
   const log = fs.openSync(`.runtime/${name}-server.log`, 'w');
   const server = spawn('dotnet', [process.env.FAIZA_API_DLL || 'backend/src/FaizaDistribution.Api/bin/Debug/net10.0/FaizaDistribution.Api.dll'], {env: {...process.env, ...cfg}, stdio: ['ignore', log, log]});
   for (let i = 0; i < 160; i++) {try {if ((await fetch(base + '/health')).ok) break;} catch {} await new Promise(r => setTimeout(r, 250)); if (i === 159) throw new Error(`API startup failed; inspect .runtime/${name}-server.log`);}
