@@ -104,8 +104,8 @@ public static partial class ApiEndpoints
         }).RequireRateLimiting(RateLimitPolicies.Search);
 
         // Liveness — процесс жив; readiness — база доступна и миграции применены.
-        app.MapGet("/health/live", () => Results.Ok(new { status = "ok" }));
-        app.MapGet("/health/ready", async (CashDb db, CancellationToken ct) =>
+        app.MapGet("/health/live", [AllowAnonymous] () => Results.Ok(new { status = "ok" }));
+        app.MapGet("/health/ready", [AllowAnonymous] async (CashDb db, CancellationToken ct) =>
         {
             if (!await db.Database.CanConnectAsync(ct)) return Results.Problem("База данных недоступна.", statusCode: 503);
             return (await db.Database.GetPendingMigrationsAsync(ct)).Any() ? Results.Problem("Есть неприменённые миграции.", statusCode: 503) : Results.Ok(new { status = "ready" });

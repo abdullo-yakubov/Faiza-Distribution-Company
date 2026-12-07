@@ -28,4 +28,10 @@ public static class ShiftRules
         status == "open" && expected >= 0 && actual >= 0;
 
     public static decimal ClosingDifference(decimal expected, decimal actual) => actual - expected;
+
+    public static bool CanOpenOnDate(DateOnly requestedDate, DateOnly? latestExistingDate) =>
+        !latestExistingDate.HasValue || requestedDate >= latestExistingDate.Value;
+
+    public static bool IsDateInClosedPeriod(DateOnly date, IEnumerable<(DateOnly Start, DateOnly End)> closedPeriods) =>
+        closedPeriods.Any(period => date >= period.Start && date <= period.End);
 }

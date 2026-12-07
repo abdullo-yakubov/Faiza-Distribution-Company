@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FaizaDistribution.Api;
 
@@ -101,9 +102,9 @@ public static class AppleEndpoints
 {
     public static void MapAppleSignIn(this WebApplication app)
     {
-        app.MapGet("/api/auth/apple/status", (AppleSignIn apple) => Results.Ok(new { enabled = apple.Enabled }));
-        app.MapGet("/api/auth/apple/start", (HttpContext ctx, AppleSignIn apple) => apple.Start(ctx)).RequireRateLimiting(RateLimitPolicies.Login);
-        app.MapPost("/api/apple/callback", (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens, AppleSignIn apple) =>
+        app.MapGet("/api/auth/apple/status", [AllowAnonymous] (AppleSignIn apple) => Results.Ok(new { enabled = apple.Enabled }));
+        app.MapGet("/api/auth/apple/start", [AllowAnonymous] (HttpContext ctx, AppleSignIn apple) => apple.Start(ctx)).RequireRateLimiting(RateLimitPolicies.Login);
+        app.MapPost("/api/apple/callback", [AllowAnonymous] (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens, AppleSignIn apple) =>
             apple.Complete(ctx, db, audit, tokens)).RequireRateLimiting(RateLimitPolicies.Login);
     }
 }

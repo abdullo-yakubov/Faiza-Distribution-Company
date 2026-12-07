@@ -1813,6 +1813,71 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.ToTable("DistDrivers", (string)null);
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.FinancialPeriod", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ClosedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClosingNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ReopenReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReopenedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReopenedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedBy");
+
+                    b.HasIndex("ReopenedBy");
+
+                    b.HasIndex("BranchId", "StartDate", "EndDate");
+
+                    b.ToTable("FinancialPeriods", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinancialPeriods_Kind", "\"Kind\" IN ('day','month','custom')");
+
+                            t.HasCheckConstraint("CK_FinancialPeriods_Range", "\"EndDate\" >= \"StartDate\"");
+
+                            t.HasCheckConstraint("CK_FinancialPeriods_Status", "\"Status\" IN ('closed','reopened')");
+                        });
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.IntegrationEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -4994,6 +5059,25 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Branch");
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.FinancialPeriod", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReopenedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("FaizaDistribution.Domain.IntegrationEvent", b =>

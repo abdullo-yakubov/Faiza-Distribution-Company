@@ -31,6 +31,7 @@ public class CashDb(DbContextOptions<CashDb> options, ICurrentActor? actor = nul
     public DbSet<NumberSequence> NumberSequences => Set<NumberSequence>();
     public DbSet<CashShift> Shifts => Set<CashShift>();
     public DbSet<CashTransfer> Transfers => Set<CashTransfer>();
+    public DbSet<FinancialPeriod> FinancialPeriods => Set<FinancialPeriod>();
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
     public DbSet<RepresentativeReceipt> RepresentativeReceipts => Set<RepresentativeReceipt>();

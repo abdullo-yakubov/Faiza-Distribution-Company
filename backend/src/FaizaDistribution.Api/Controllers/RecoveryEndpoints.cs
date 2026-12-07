@@ -1,6 +1,7 @@
 using FaizaDistribution.Infrastructure;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 
 namespace FaizaDistribution.Api;
 
@@ -18,7 +19,7 @@ public static class RecoveryEndpoints
     public static void MapRecovery(this WebApplication app)
     {
         // Ответ одинаков для существующего и несуществующего адреса: поиск выполняется в фоновой очереди.
-        app.MapPost("/api/auth/forgot-password", (RequestLink request, RecoveryMail mail) =>
+        app.MapPost("/api/auth/forgot-password", [AllowAnonymous] (RequestLink request, RecoveryMail mail) =>
         {
             if (!mail.Configured)
                 return Results.Problem("Восстановление по почте пока не настроено. Обратитесь к администратору.", statusCode: 503,
@@ -30,7 +31,7 @@ public static class RecoveryEndpoints
         }).RequireRateLimiting(RateLimitPolicies.Login);
 
         // Проверка ссылки до ввода нового пароля: форма сразу показывает «истекла» или «недействительна».
-        app.MapPost("/api/auth/reset-password/check", async (CheckLink request, RecoveryLinks links, CashDb db, CancellationToken ct) =>
+        app.MapPost("/api/auth/reset-password/check", [AllowAnonymous] async (CheckLink request, RecoveryLinks links, CashDb db, CancellationToken ct) =>
         {
             var link = links.Inspect(request.Token);
             if (link.State == RecoveryLinkState.Invalid) return Invalid();
@@ -39,7 +40,7 @@ public static class RecoveryEndpoints
             return user is null || !user.Active || Tokens.Hash(user.PasswordHash) != link.PasswordStamp ? Invalid() : Results.NoContent();
         }).RequireRateLimiting(RateLimitPolicies.Login);
 
-        app.MapPost("/api/auth/reset-password", async (ResetPassword request, RecoveryLinks links, RecoveryMail mail,
+        app.MapPost("/api/auth/reset-password", [AllowAnonymous] async (ResetPassword request, RecoveryLinks links, RecoveryMail mail,
             CashDb db, Audit audit, CancellationToken ct) =>
         {
             if (!Password.Valid(request.NewPassword) || request.NewPassword!.Length > 256)

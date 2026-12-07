@@ -44,6 +44,15 @@ public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access,
         if(!Money.IsValid(operation.Amount))throw new BusinessException("Недопустимая сумма",400);
         var today=BusinessClock.Today;
         if(operation.Date>today)throw new BusinessException("Будущая дата недопустима",400);
+        var laterClosedShift=await db.Shifts.AsNoTracking()
+            .Where(s=>s.CashboxId==box.Id&&s.Status=="closed"&&s.Date>operation.Date)
+            .Select(s=>s.Date).OrderByDescending(d=>d).FirstOrDefaultAsync(cancellationToken);
+        if(laterClosedShift!=default(DateOnly)&&!ShiftRules.CanOpenOnDate(operation.Date,laterClosedShift))
+            throw new BusinessException("Нельзя проводить документ до уже закрытых смен.",409);
+        var periodClosed=await db.FinancialPeriods.AsNoTracking().AnyAsync(p=>
+            p.Status=="closed"&&(p.BranchId==null||p.BranchId==box.BranchId)&&
+            p.StartDate<=operation.Date&&p.EndDate>=operation.Date,cancellationToken);
+        if(periodClosed)throw new BusinessException("Дата документа входит в закрытый финансовый период.",409);
         var opening=await db.Openings.SingleOrDefaultAsync(x=>x.CashboxId==box.Id,cancellationToken);
         if(opening!=null&&operation.Date<opening.Date)throw new BusinessException("Дата раньше начала учёта",400);
         var ledger=await db.Operations.Where(x=>x.CashboxId==box.Id&&x.Status=="posted").Select(x=>new PostingItem(x.Date,x.PostingSeq,x.Type,x.Amount)).ToListAsync(cancellationToken);
