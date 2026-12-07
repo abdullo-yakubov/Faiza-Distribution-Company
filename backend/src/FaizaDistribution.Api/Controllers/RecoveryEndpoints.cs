@@ -28,7 +28,7 @@ public static class RecoveryEndpoints
             if (!RecoveryMail.IsMailbox(email))
                 return Results.Problem("Введите рабочий адрес электронной почты.", statusCode: 400);
             return mail.Enqueue(email!) ? Results.NoContent() : Results.StatusCode(429);
-        }).RequireRateLimiting(RateLimitPolicies.Login);
+        }).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Login);
 
         // Проверка ссылки до ввода нового пароля: форма сразу показывает «истекла» или «недействительна».
         app.MapPost("/api/auth/reset-password/check", [AllowAnonymous] async (CheckLink request, RecoveryLinks links, CashDb db, CancellationToken ct) =>
@@ -38,7 +38,7 @@ public static class RecoveryEndpoints
             if (link.State == RecoveryLinkState.Expired) return Expired();
             var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == link.UserId, ct);
             return user is null || !user.Active || Tokens.Hash(user.PasswordHash) != link.PasswordStamp ? Invalid() : Results.NoContent();
-        }).RequireRateLimiting(RateLimitPolicies.Login);
+        }).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Login);
 
         app.MapPost("/api/auth/reset-password", [AllowAnonymous] async (ResetPassword request, RecoveryLinks links, RecoveryMail mail,
             CashDb db, Audit audit, CancellationToken ct) =>
@@ -62,6 +62,6 @@ public static class RecoveryEndpoints
             await tx.CommitAsync(ct);
             mail.Enqueue(new MailJob("password_changed", UserId: id));
             return Results.NoContent();
-        }).RequireRateLimiting(RateLimitPolicies.Login);
+        }).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Login);
     }
 }
