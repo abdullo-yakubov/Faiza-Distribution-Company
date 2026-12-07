@@ -8,7 +8,7 @@ namespace FaizaDistribution.Infrastructure;
 /// Межкассовый перевод в одной транзакции Serializable: блокировка обеих касс и смен (по возрастанию Id, без взаимоблокировок),
 /// проверка остатка на каждую дату и лимита получателя, два проведённых документа (РКО и ПКО), аудит.
 /// </summary>
-public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess access) : ITransferService
+public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess access, IApprovalPolicy policy) : ITransferService
 {
     const string CategoryName = "Межкассовые переводы";
     const decimal MaxBalance = 9999999999999999.99m;
@@ -65,6 +65,9 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
             throw new BusinessException("Перевод превышает лимит кассы-получателя.", 409);
 
         var expenseCategoryId = await DocumentSupport.SystemCategoryId(db, "expense", CategoryName, ct);
+        // Direct posting cannot bypass the source branch's expense approval policy.
+        if (await policy.RequiredLevelsForPayment(userId, source.BranchId, expenseCategoryId, x.Amount, ct) > 0)
+            throw new BusinessException("Перевод требует согласования. Прямое проведение запрещено.", 409);
         var incomeCategoryId = await DocumentSupport.SystemCategoryId(db, "income", CategoryName, ct);
         var transfer = new CashTransfer
         {

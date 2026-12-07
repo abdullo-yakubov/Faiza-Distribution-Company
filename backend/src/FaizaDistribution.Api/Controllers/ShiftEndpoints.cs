@@ -31,6 +31,9 @@ public static partial class ApiEndpoints
             if (box is null || !box.Active) return Results.NotFound();
             if (await db.Openings.AnyAsync(o => o.CashboxId == x.CashboxId && o.Date > x.Date, ct))
                 return Results.Problem("Дата раньше начала учёта", statusCode: 409);
+            if (await db.Shifts.AnyAsync(s => s.CashboxId == x.CashboxId && s.Date > x.Date, ct))
+                return Results.Problem("Нельзя открыть смену задним числом после более поздней смены.", statusCode: 409,
+                    extensions: new Dictionary<string, object?> { ["code"] = "backdated_shift" });
             if (await db.Shifts.AnyAsync(s => s.CashboxId == x.CashboxId && (s.Status == "open" || s.Date == x.Date), ct))
                 return Results.Problem("Смена за этот день уже существует или другая смена ещё открыта.", statusCode: 409);
             var expected = await balances.StartOfDayAsync(x.CashboxId, x.Date, ct);

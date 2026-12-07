@@ -242,4 +242,60 @@ async function runRegressions({check,expect,request,sql,scalar,draft,posted,boxA
     const cashbook=await expect(`/reports/cashbook?cashboxId=${boxA}&from=${date}&to=${date}`,{},200);
     assert.equal(cashbook.closing,closing);
   });
+
+  await check('F-002: transfer cannot bypass the organization approval threshold',async()=>{
+    const target=await expect('/cashboxes',{method:'POST',body:{code:'APPROVAL-'+crypto.randomUUID().slice(0,8),name:'Approval target',currencyId:(await expect('/currencies',{},200))[0].id}},201);
+    await expect('/shifts/open',{method:'POST',body:{cashboxId:target.id,date,openingBalance:'0.00'}},201);
+    const before=await balance(boxA);
+    await expect('/settings/security',{method:'PUT',body:{approvalThreshold:'1.00',idleLockMinutes:3}},204);
+    try {
+      const transfers=scalar('SELECT count(*) FROM "Transfers";');
+      await expect('/transfers',{method:'POST',body:{sourceCashboxId:boxA,targetCashboxId:target.id,date,amount:'1.00',description:'Threshold regression',requestKey:crypto.randomUUID()}},409);
+      assert.equal(await balance(boxA),before);
+      assert.equal(await balance(target.id),'0.00');
+      assert.equal(scalar('SELECT count(*) FROM "Transfers";'),transfers);
+    } finally {
+      await expect('/settings/security',{method:'PUT',body:{approvalThreshold:null,idleLockMinutes:3}},204);
+    }
+  });
+
+  await check('F-001: missing historical shift cannot change two closed shifts',async()=>{
+    const shifts=await expect(`/shifts?cashboxId=${boxB}`,{},200);
+    const open=shifts.find(x=>x.status==='open');
+    assert.ok(open);
+    const closing=await balance(boxB);
+    await expect(`/shifts/${open.id}/close`,{method:'POST',body:{closingBalance:closing}},200);
+    const before=await expect(`/shifts?cashboxId=${boxB}`,{},200);
+    assert.equal(before.filter(x=>x.status==='closed').length,2);
+    const reportUrl=`/reports/cashbook?cashboxId=${boxB}&from=${day(-3)}&to=${date}`;
+    const cashbook=await expect(reportUrl,{},200);
+    const rejected=await expect('/shifts/open',{method:'POST',body:{cashboxId:boxB,date:day(-3),openingBalance:'0.00'}},409);
+    assert.equal(rejected.code,'backdated_shift');
+    const row=await draft(boxB,'income','1.00');
+    const historical=await expect(`/operations/${row.id}`,{method:'PATCH',body:{date:day(-3),version:row.version}},200);
+    await expect(`/operations/${row.id}/post`,{method:'POST',body:{expectedVersion:historical.version}},409);
+    assert.equal((await expect(`/operations/${row.id}`,{},200)).status,'draft');
+    assert.deepEqual(await expect(`/shifts?cashboxId=${boxB}`,{},200),before);
+    assert.equal(await balance(boxB),closing);
+    assert.deepEqual(await expect(reportUrl,{},200),cashbook);
+  });
+
+  await check('F-001: simultaneous opening, closing and posting preserve the closed balance',async()=>{
+    const starting=await balance(boxB);
+    const open=()=>request('/shifts/open',{method:'POST',body:{cashboxId:boxB,date,openingBalance:starting}});
+    const openings=await Promise.all([open(),open()]);
+    assert.deepEqual(openings.map(r=>r.status).sort(),[201,409]);
+    const [shift]=await expect(`/shifts?cashboxId=${boxB}&date=${date}`,{},200);
+    const row=await draft(boxB,'income','1.00');
+    const close=()=>request(`/shifts/${shift.id}/close`,{method:'POST',body:{closingBalance:starting}});
+    const [closing,posting,reopen]=await Promise.all([close(),request(`/operations/${row.id}/post`,{method:'POST',body:{expectedVersion:row.version}}),open()]);
+    assert.equal(reopen.status,409);
+    assert.deepEqual([closing.status,posting.status].sort(),[200,409]);
+    const finalBalance=await balance(boxB);
+    assert.equal(finalBalance,posting.status===200?'11.00':starting);
+    if(closing.status===409) await expect(`/shifts/${shift.id}/close`,{method:'POST',body:{closingBalance:finalBalance}},200);
+    const [closed]=await expect(`/shifts?cashboxId=${boxB}&date=${date}`,{},200);
+    assert.equal(closed.status,'closed');
+    assert.equal(closed.closingBalance,finalBalance);
+  });
 }
