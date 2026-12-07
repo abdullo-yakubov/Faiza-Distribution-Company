@@ -43,6 +43,19 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
         if (sourceOpening is not null && x.Date < sourceOpening.Date || targetOpening is not null && x.Date < targetOpening.Date)
             throw new BusinessException("Дата перевода раньше начального остатка кассы.", 400);
 
+        var laterClosedShift = await db.Shifts.AsNoTracking()
+            .Where(s => ids.Contains(s.CashboxId) && s.Status == "closed" && s.Date > x.Date)
+            .Select(s => s.Date)
+            .ToListAsync(ct);
+        if (laterClosedShift.Count > 0)
+            throw new BusinessException("Нельзя провести перевод до уже закрытых смен.", 409);
+        var periodClosed = await db.FinancialPeriods.AsNoTracking().AnyAsync(p =>
+            p.Status == "closed" &&
+            (p.BranchId == null || p.BranchId == source.BranchId || p.BranchId == target.BranchId) &&
+            p.StartDate <= x.Date && p.EndDate >= x.Date, ct);
+        if (periodClosed)
+            throw new BusinessException("Дата перевода входит в закрытый финансовый период.", 409);
+
         var shifts = await db.Shifts.FromSqlInterpolated($"SELECT * FROM \"Shifts\" WHERE \"CashboxId\" IN ({ids[0]},{ids[1]}) AND \"Date\"={x.Date} ORDER BY \"CashboxId\" FOR UPDATE").ToListAsync(ct);
         var sourceShift = shifts.SingleOrDefault(s => s.CashboxId == source.Id);
         var targetShift = shifts.SingleOrDefault(s => s.CashboxId == target.Id);

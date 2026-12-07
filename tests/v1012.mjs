@@ -251,7 +251,7 @@ try {
   await test('RBAC (F-05): every route in OpenAPI rejects anonymous requests except the documented public ones', async () => {
     const doc = await (await fetch('http://127.0.0.1:5081/openapi/v1.json')).json();
     // Публичные маршруты: проверка работоспособности и времени, восстановление пароля по одноразовому токену, вход Apple.
-    const allowed = new Set(['GET /health', 'GET /health/live', 'GET /health/ready', 'GET /api/time', 'POST /api/auth/login', 'POST /api/auth/refresh', 'POST /api/auth/logout',
+    const allowed = new Set(['GET /health', 'GET /health/live', 'GET /health/ready', 'GET /api/time', 'POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/refresh', 'POST /api/auth/logout',
       'POST /api/auth/forgot-password', 'POST /api/auth/reset-password/check', 'POST /api/auth/reset-password', 'GET /api/auth/apple/status', 'GET /api/auth/apple/start', 'POST /api/apple/callback']);
     const value = (op, name) => {
       const schema = (op.parameters || []).find(p => p.name === name)?.schema || {};

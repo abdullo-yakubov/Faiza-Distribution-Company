@@ -33,4 +33,20 @@ public class ShiftRulesTests
     [InlineData("")]
     public void UnknownOperationDirectionsAreRejected(string type) =>
         Assert.False(ShiftRules.CanPost(100m, null, 1m, type));
+
+    [Fact]
+    public void BackdatedOpeningBeforeLaterClosedShiftIsRejected()
+    {
+        Assert.True(ShiftRules.CanOpenOnDate(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 6)));
+        Assert.False(ShiftRules.CanOpenOnDate(new DateOnly(2026, 12, 4), new DateOnly(2026, 12, 6)));
+    }
+
+    [Fact]
+    public void ClosedPeriodContainsOnlyItsInclusiveDateRange()
+    {
+        var periods = new[] { (new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)) };
+        Assert.True(ShiftRules.IsDateInClosedPeriod(new DateOnly(2026, 12, 1), periods));
+        Assert.True(ShiftRules.IsDateInClosedPeriod(new DateOnly(2026, 12, 31), periods));
+        Assert.False(ShiftRules.IsDateInClosedPeriod(new DateOnly(2027, 1, 1), periods));
+    }
 }

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Sparkles, AlertTriangle, Info, CircleAlert, Bot, Send, Boxes, FileSearch} from 'lucide-react';
+import {Sparkles, AlertTriangle, Info, CircleAlert, Bot, Send, Boxes, FileSearch} from '../components/icons.jsx';
 import {api} from '../services/api.js';
 import {money, dateText, today} from '../utils/format.js';
 import {useResource, Skeleton, LoadError, Tabs, Badge, quantity} from '../components/DataView.jsx';

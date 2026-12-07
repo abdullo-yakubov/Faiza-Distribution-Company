@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Search, RefreshCw, ServerCrash, ShieldAlert} from 'lucide-react';
+import {Search, RefreshCw, ServerCrash, ShieldAlert} from './icons.jsx';
 import {Empty} from './ui.jsx';
 import {records} from '../utils/format.js';
 import {t} from '../i18n/index.js';
@@ -46,25 +46,27 @@ export function Tabs({tabs, value, onChange, label}) {
 
 // Таблица справочника или журнала: поиск по видимым полям, сортировка сервером, пустое и ошибочное состояния.
 // columns: [{key, label, render?, numeric?, search?}]; rows приходят из useResource.
-export function DataView({state, onRetry, columns, title, hint, empty, searchPlaceholder, toolbar, rowKey = row => row.id, onRow}) {
+export function DataView({state, onRetry, columns, title, hint, empty, searchPlaceholder, toolbar, rowKey = row => row.id, onRow, serverSearch = false, query: controlledQuery, onQueryChange}) {
   const [query, setQuery] = useState('');
   const rows = Array.isArray(state.data) ? state.data : [];
+  const search = serverSearch ? (controlledQuery || '') : query;
   const visible = useMemo(() => {
+    if (serverSearch) return rows;
     const q = query.trim().toLocaleLowerCase();
     if (!q) return rows;
     return rows.filter(row => columns.some(c => String(c.search ? c.search(row) : row[c.key] ?? '').toLocaleLowerCase().includes(q)));
-  }, [rows, query, columns]);
+  }, [rows, query, columns, serverSearch]);
   return <section className="panel fz-data">
     <div className="panel-heading fz-data-head">
       <div>{title && <h2>{title}</h2>}{hint && <p>{hint}</p>}</div>
       <div className="fz-data-tools">
         {toolbar}
         <label className="fz-search-field"><Search size={16} aria-hidden="true"/><span className="sr-only">{t('Поиск')}</span>
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={searchPlaceholder || t('Поиск по таблице')}/></label>
+          <input type="search" value={search} onChange={e => serverSearch ? onQueryChange?.(e.target.value) : setQuery(e.target.value)} placeholder={searchPlaceholder || t('Поиск по таблице')}/></label>
       </div>
     </div>
     {state.status === 'loading' ? <Skeleton/> : state.status === 'error' ? <LoadError error={state.error} onRetry={onRetry}/> :
-      !visible.length ? <Empty text={query ? t('По запросу ничего не найдено. Измените условия поиска.') : (empty ?? t('Нет записей.'))}/> :
+      !visible.length ? <Empty text={search ? t('По запросу ничего не найдено. Измените условия поиска.') : (empty ?? t('Нет записей.'))}/> :
       <>
         <div className="table-scroll"><table className="fz-table">
           <thead><tr>{columns.map(c => <th key={c.key} className={c.numeric ? 'numeric' : undefined}>{c.label}</th>)}</tr></thead>

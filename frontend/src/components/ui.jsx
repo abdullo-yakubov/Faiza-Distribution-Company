@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {Wallet,Inbox,ArrowUpRight,ChevronLeft,ChevronRight} from 'lucide-react';
+import {Wallet,Inbox,ArrowUpRight,ChevronLeft,ChevronRight} from './icons.jsx';
 import {api} from '../services/api';
 import {money,records,dateText,today} from '../utils/format';
 import {t,language,switchLanguage} from '../i18n/index.js';

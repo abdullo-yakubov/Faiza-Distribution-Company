@@ -1,36 +1,61 @@
-# Трекер реализации V11
+# FAIZA Distribution Company V11.0.0 - Implementation Tracker
 
-Исходный SHA: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`. Ветка: `feature/v11-global-enterprise-upgrade`.
+Target: V11.0.0
+Baseline: V10.1.2
+Baseline HEAD: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`
 
-| ID | Источник | Приоритет | Исходно | Сейчас | Изменённые файлы | Коммит | Тест | Фактический результат | Доказательство | Остаточный риск | Следующий шаг |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| F-001 | C-D001 | P0 | Подозрение | VERIFIED_RUNTIME | `ShiftEndpoints.cs` | Не создан | Backend unit | 218/218 unit; PostgreSQL сценарий PASS | Проверка более поздней смены под блокировкой кассы | Проверено на локальном PostgreSQL | Контроль при итоговой приёмке |
-| F-002 | C-D002 | P0 | Обход подтверждён кодом | PARTIAL | TransferService.cs; ledger-integrity.mjs; en.js; tg.js | Не создан | PostgreSQL/API | 9/9 PASS | .runtime/ledger-regression-results.json | Полный маршрут согласования отсутствует | Реализовать черновик, независимые согласования и проведение |
-| F-003–F-007 | C-D020, C-D012, A-D010 | P0/P1 | Не проверено | NOT_STARTED | — | — | — | — | — | Закрытие периода и юридическая оценка | Проверить существующие ограничения и формы |
-| F-008–F-014 | C-D005/006, A-D004, B-D004/006 | P0/P1 | Не проверено | NOT_STARTED | — | — | — | — | — | Безопасность | Проверить auth, RBAC, CRM, AI и историю Git |
-| F-015–F-040 | Аудиты A–D, мастер-промпт | P1–P4 | Не проверено | NOT_STARTED | — | — | — | — | — | Требуется поэлементный учёт | Развернуть записи при начале соответствующих этапов |
+## Stage status
 
-## Этап 01 — в работе
+| Stage | Status | Acceptance evidence |
+|---|---|---|
+| 01 Baseline | VERIFIED | Repository state, toolchain, build, unit, frontend test/build recorded |
+| 02 Financial stabilization | IN_PROGRESS | F-001/F-003/F-004/F-006 implemented; transfer approvals and numbering pending |
+| 03 Security and database | IN_PROGRESS | F-008/F-012 verified; refresh/middleware/permission hardening pending |
+| 04 Architecture and performance | IN_PROGRESS | Sales server filtering/pagination and reconciliation service added; remaining SQL/middleware work pending |
+| 05 Complete ERP | IN_PROGRESS | CRM isolation and sales server filtering verified; full mandatory browser workflow pending |
+| 06 Premium frontend | IN_PROGRESS | 21 frontend tests, role foci and icon consolidation; virtualization not justified on measured small-page model |
+| 07 BI and AI | NOT_STARTED | F-011, F-039, reporting domains |
+| 08 Integrations | NOT_STARTED | F-013 and external integration matrix |
+| 09 DevSecOps and recovery | NOT_STARTED | F-030-F-035 |
+| 10 Quality assurance | NOT_STARTED | F-032-F-034 |
+| 11 Consolidation | IN_PROGRESS | V11 docs initialized; remaining deliverables pending |
+| 12 Release acceptance | NOT_STARTED | Verified main, push, PR, tag, Release |
 
-### Продолжение 2026-12-07
+## Applied commits
 
-- Добавлен PostgreSQL/API сценарий F-001 в `tests/ledger-integrity.mjs`: две закрытые смены, отказ открытия ранней смены, отказ проведения исторического документа, неизменность смен, остатка и кассовой книги.
-- `dotnet build backend/FaizaDistribution.sln --no-restore --nologo`: exit 0, 0 warnings, 0 errors. Лог: `.runtime/v11-build.log`.
-- `node tests/ledger-integrity.mjs`: exit 0, 8 passed, 0 failed. Доказательство: `.runtime/ledger-regression-results.json`. Использована изолированная loopback база `_test` штатного набора.
-- `node --check tests/ledger-integrity.mjs` и `git diff --check`: exit 0.
-- F-001 остаётся PARTIAL: основной сценарий проверен runtime; отдельная гонка открытия/закрытия смен ещё не проверена. Изменённые файлы: `ShiftEndpoints.cs`, `tests/ledger-integrity.mjs`. Коммит ещё не создан.
-- Создана `REQUIREMENTS_MATRIX.md` с отдельной строкой для каждого F-001–F-040. Остальные этапы не завершены.
+| Commit | Scope |
+|---|---|
+| `186b126` | V11 baseline documents, financial period controls, backdated posting guards, fallback authorization, tests |
 
-- Выполнено: обнаружено исходное состояние, создана рабочая ветка, сохранён оригинальный промпт, начата проверка F-001.
-- Изменённые модули: API кассовых смен, документация V11.
-- Тесты: backend unit 218/218 до и после изменения, exit 0.
-- Ошибки: не обнаружены в выполненной suite.
-- Блокеры: PostgreSQL/API, Docker, frontend и внешние сервисы пока не проверены.
-- Следующие задачи: воспроизводящий PostgreSQL тест F-001, затем F-002 и остальные базовые проверки.
+## Baseline evidence
 
-### F-002 — ограничение прямого проведения
-- Применена существующая политика порогов организации и правил по роли, пользователю, филиалу и категории расхода. Обязательное согласование блокирует прямое проведение перевода.
-- Сборка backend и PostgreSQL suite завершились с exit 0; 9 passed, 0 failed. Проверена неизменность обеих касс и количества переводов при отказе.
-- Следующий шаг: полноценный маршрут согласования, его UI, проверки независимости и конкурентности. F-002 не завершён.
+| Check | Result |
+|---|---|
+| Release backend build | PASS, 0 warnings, 0 errors |
+| xUnit | PASS, 218/218 |
+| Frontend tests | PASS, 20/20 |
+| Frontend build | PASS |
+| Initial worktree | One pre-existing migration line-ending/BOM change preserved |
+| Financial period migration | Generated `20261207131249_V11FinancialPeriods`; reviewed, no existing-table/data changes |
+| Backdated/period unit tests | PASS, 220/220 |
+| PostgreSQL integration suite | PASS, 48/48 |
+| PostgreSQL security suite | PASS, 23/23; default fallback authorization plus explicit public routes |
+| PostgreSQL catalog suite | PASS, 92/92 |
+| Ledger integrity suite | PASS, 7/7 |
+| Features suite | PASS, 8/8 checks |
+| Combined unit suite | PASS, 224/224 |
+| Combined frontend suite | PASS, 21/21 |
+| Ledger reconciliation suite | PASS, 10/10 |
+| V10.1 ERP suite | PASS, 32/32 |
+| V10.1.2 WMS/RBAC/backup suite | PASS, 16/16 |
+| Playwright browser workday | PASS, 15/15 |
+| Database suites | Not run in the baseline pass |
+| Docker/E2E/real Ollama/load tests | Not run in the baseline pass |
 
-Последняя проверка F-001 — VERIFIED_RUNTIME. В tests/ledger-integrity.mjs добавлен конкурентный сценарий. Два открытия дают одну смену, конфликт проведения и закрытия сохраняет согласованный остаток. Команда node tests/ledger-integrity.mjs завершилась с кодом 0, прошли все 10 сценариев. Результат сохранён в .runtime/ledger-regression-results.json.
+## Next actions
+
+1. Complete Stage 02 financial stabilization: reproduce backdated shifts and period behavior.
+2. Implement period closure/reopening and transfer approval invariants.
+3. Add targeted financial reconciliation and idempotency regression tests.
+4. Update evidence after each implementation commit.
+

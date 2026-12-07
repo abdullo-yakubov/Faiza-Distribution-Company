@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {ExternalLink, MapPin, Phone, Mail, Warehouse, Truck} from 'lucide-react';
+import {ExternalLink, MapPin, Phone, Mail, Warehouse, Truck} from '../components/icons.jsx';
 import {company, facts, branches, warehouses, capabilities, sources, checkedAt, sales2022} from '../data/company.js';
 import {t, locale} from '../i18n/index.js';
 

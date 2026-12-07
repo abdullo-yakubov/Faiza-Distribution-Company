@@ -36,6 +36,19 @@ public static partial class ApiEndpoints
                     extensions: new Dictionary<string, object?> { ["code"] = "backdated_shift" });
             if (await db.Shifts.AnyAsync(s => s.CashboxId == x.CashboxId && (s.Status == "open" || s.Date == x.Date), ct))
                 return Results.Problem("Смена за этот день уже существует или другая смена ещё открыта.", statusCode: 409);
+            var latestClosedDate = await db.Shifts.AsNoTracking()
+                .Where(s => s.CashboxId == x.CashboxId && s.Status == "closed")
+                .Select(s => (DateOnly?)s.Date)
+                .MaxAsync(ct);
+            if (!ShiftRules.CanOpenOnDate(x.Date, latestClosedDate))
+                return Results.Problem("Нельзя открыть пропущенную смену до уже закрытых смен.", statusCode: 409);
+            var closedPeriods = await db.FinancialPeriods.AsNoTracking()
+                .Where(p => p.Status == "closed" &&
+                    (p.BranchId == null || p.BranchId == box.BranchId))
+                .Select(p => new { p.StartDate, p.EndDate })
+                .ToListAsync(ct);
+            if (ShiftRules.IsDateInClosedPeriod(x.Date, closedPeriods.Select(p => (p.StartDate, p.EndDate))))
+                return Results.Problem("Дата входит в закрытый финансовый период.", statusCode: 409);
             var expected = await balances.StartOfDayAsync(x.CashboxId, x.Date, ct);
             if (x.OpeningBalance != expected)
                 return Results.Problem("Сумма при открытии не совпадает с остатком по документам. Пересчитайте деньги или обратитесь к бухгалтеру.", statusCode: 409,
@@ -62,6 +75,13 @@ public static partial class ApiEndpoints
             var shift = await db.Shifts.FromSqlInterpolated($"SELECT * FROM \"Shifts\" WHERE \"Id\"={id} FOR UPDATE").SingleAsync(ct);
             if (!ShiftRules.CanClose(shift.Status, shift.OpeningBalance, x.ClosingBalance))
                 return Results.Problem("Смена уже закрыта.", statusCode: 409);
+            var box = await db.Cashboxes.AsNoTracking().SingleAsync(b => b.Id == shift.CashboxId, ct);
+            var periodClosed = await db.FinancialPeriods.AsNoTracking().AnyAsync(p =>
+                p.Status == "closed" &&
+                (p.BranchId == null || p.BranchId == box.BranchId) &&
+                p.StartDate <= shift.Date && p.EndDate >= shift.Date, ct);
+            if (periodClosed)
+                return Results.Problem("Смена находится в закрытом финансовом периоде.", statusCode: 409);
             var expected = await balances.AtAsync(shift.CashboxId, shift.Date, ct);
             var difference = ShiftRules.ClosingDifference(expected, x.ClosingBalance);
             if (difference != 0 && string.IsNullOrEmpty(note))

@@ -11,15 +11,28 @@ public static partial class DistributionApi
     private static void MapSales(RouteGroupBuilder api)
     {
 
-        api.MapGet("/sales-orders", async (string? status, long? customerId, HttpContext ctx, CashDb db, int page = 1, int pageSize = 50) =>
+        api.MapGet("/sales-orders", async (string? status, long? customerId, string? q, string? sort, HttpContext ctx, CashDb db, int page = 1, int pageSize = 50) =>
         {
             var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
             var query = db.SalesOrders.AsNoTracking().Include(o => o.Lines)
                 .Where(o => warehouses.Contains(o.WarehouseId) && (status == null || o.Status == status) && (customerId == null || o.CustomerId == customerId));
             if (OwnOrdersOnly(ctx) is { } rep) query = query.Where(o => o.RepresentativeId == rep || o.CreatedBy == rep);
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                query = query.Where(o => o.Number.Contains(term) || o.Customer.Name.Contains(term) || o.Note!.Contains(term));
+            }
             (page, pageSize) = (Math.Max(1, page), Math.Clamp(pageSize, 1, 100));
             var total = await query.CountAsync(ctx.RequestAborted);
-            var rows = await query.OrderByDescending(o => o.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ctx.RequestAborted);
+            query = sort switch
+            {
+                "date_desc" => query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.Id),
+                "date_asc" => query.OrderBy(o => o.OrderDate).ThenBy(o => o.Id),
+                "amount_asc" => query.OrderBy(o => o.TotalAmount).ThenBy(o => o.Id),
+                "amount_desc" => query.OrderByDescending(o => o.TotalAmount).ThenByDescending(o => o.Id),
+                _ => query.OrderByDescending(o => o.Id)
+            };
+            var rows = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ctx.RequestAborted);
             return Results.Ok(new { page, pageSize, total, items = rows.Select(SalesService.View) });
         }).RequireAuthorization(p => p.RequireRole(SalesReaders.Split(',')));
 

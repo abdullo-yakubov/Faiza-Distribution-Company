@@ -133,17 +133,31 @@ public static class ReportEndpoints
             if(f.Type!=null||f.CategoryId.HasValue||f.CounterpartyId.HasValue||!string.IsNullOrEmpty(f.Q)||f.Status is "all" or "draft")throw new BusinessException("Кассовая книга включает все проведённые документы за период. Для дополнительных фильтров используйте журнал операций.",400);
             await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ctx.RequestAborted);
             var period=await balances.PeriodAsync([f.CashboxId],f.From,f.To,ctx.RequestAborted);
-            var opening=period.Opening;var activationAmount=period.Activation;
-            var activationDate=period.Activations.Count>0?period.Activations[0].Date:DateOnly.MaxValue;
+            var activationAmount=period.Activation;
             var ledger=Filtered(db,f,true);
             var total=await ledger.CountAsync(ctx.RequestAborted);var page=Math.Clamp(f.Page??1,1,1000000);var size=Math.Clamp(f.PageSize??15,1,100);
             var rows=await ledger.OrderBy(x=>x.Date).ThenBy(x=>x.PostingSeq).ThenBy(x=>x.Id).Skip((page-1)*size).Take(size).Select(x=>new {
-                x.Id,x.Date,x.DocumentNumber,x.Description,counterparty=x.Counterparty==null?null:x.CounterpartyNameSnapshot??x.Counterparty.Name,x.Type,x.Amount,
-                balance=opening+(x.Date>=activationDate?activationAmount:0m)+db.Operations.Where(p=>p.CashboxId==f.CashboxId&&p.Status=="posted"&&p.Date>=f.From&&(p.Date<x.Date || p.Date==x.Date&&(p.PostingSeq<x.PostingSeq || p.PostingSeq==x.PostingSeq&&p.Id<=x.Id))).Sum(p=>p.Type=="income"?p.Amount:-p.Amount)
+                x.Id,x.Date,x.DocumentNumber,x.Description,counterparty=x.Counterparty==null?null:x.CounterpartyNameSnapshot??x.Counterparty.Name,x.Type,x.Amount
             }).ToListAsync(ctx.RequestAborted);
+            var postingBalances=await balances.AfterOperationsAsync(f.CashboxId,f.From,f.To,rows.Select(x=>x.Id).ToArray(),ctx.RequestAborted);
             await tx.CommitAsync(ctx.RequestAborted);
-            return Results.Ok(new {page,pageSize=size,total,opening,income=period.Income,expense=period.Expense,activationAmount,closing=period.Closing,items=rows});
+            return Results.Ok(new
+            {
+                page,pageSize=size,total,opening=period.Opening,income=period.Income,expense=period.Expense,
+                activationAmount,closing=period.Closing,
+                items=rows.Select(x=>new{x.Id,x.Date,x.DocumentNumber,x.Description,x.counterparty,x.Type,x.Amount,balance=postingBalances.GetValueOrDefault(x.Id)})
+            });
         });
+        group.MapGet("/cash-reconciliation",async(long cashboxId,DateOnly from,DateOnly to,HttpContext ctx,CashDb db,ICashboxAccess access,ICashReconciliationService reconciliation,Audit audit)=>
+        {
+            ValidatePeriod(from,to);
+            await access.Require(ctx.UserId(),cashboxId,ctx.RequestAborted);
+            await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ctx.RequestAborted);
+            var report=await reconciliation.Reconcile(cashboxId,from,to,ctx.RequestAborted);
+            await audit.Add(ctx.UserId(),"report_exported","report",cashboxId,new{report.From,report.To,report.IsReconciled,findings=report.Findings.Count});
+            await tx.CommitAsync(ctx.RequestAborted);
+            return Results.Ok(report);
+        }).RequireAuthorization(new AuthorizeAttribute{Roles="admin,accountant,manager,auditor"});
         group.MapGet("/cash.csv",async([AsParameters]ReportFilters f,CashDb db,HttpContext ctx,Audit audit,ICashboxAccess access,IBalanceService balances)=>
         {
             Validate(f);await access.Require(ctx.UserId(),f.CashboxId,ctx.RequestAborted);

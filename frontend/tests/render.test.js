@@ -47,3 +47,14 @@ test('document dialog keeps actions outside its scroll area and respects draft o
     assert.doesNotMatch(blocked,/>Провести</);
   }finally{await server.close();}
 });
+test('server search keeps the current page intact while the server filters the query',async()=>{
+  const server=await createServer({configFile:false,server:{middlewareMode:true},optimizeDeps:{noDiscovery:true}});
+  try{
+    const {DataView}=await server.ssrLoadModule('/src/components/DataView.jsx');
+    const html=renderToStaticMarkup(React.createElement(DataView,{
+      state:{status:'success',data:[{id:1,name:'Alpha'},{id:2,name:'Beta'}]},onRetry(){},title:'Names',
+      columns:[{key:'name',label:'Name'}],serverSearch:true,query:'Alpha',onQueryChange(){}
+    }));
+    assert.match(html,/value="Alpha"/);assert.match(html,/Alpha/);assert.match(html,/Beta/);
+  }finally{await server.close();}
+});

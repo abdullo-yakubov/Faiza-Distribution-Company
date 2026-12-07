@@ -17,7 +17,8 @@ public static partial class ApiEndpoints
 
 static void MapAuth(WebApplication app)
 {
-app.MapPost("/api/auth/login", async (LoginDto input, HttpContext ctx, CashDb db, Audit audit, TwoFactor twoFactor, TokenIssuer tokens) =>
+app.MapPost("/api/auth/register", [AllowAnonymous] () => Results.NotFound());
+app.MapPost("/api/auth/login", [AllowAnonymous] async (LoginDto input, HttpContext ctx, CashDb db, Audit audit, TwoFactor twoFactor, TokenIssuer tokens) =>
 {
     // Вход по логину или рабочей почте; оба значения хранятся в нижнем регистре.
     var login = (input.Login ?? "").Trim().ToLowerInvariant();
@@ -72,7 +73,7 @@ app.MapPost("/api/auth/login", async (LoginDto input, HttpContext ctx, CashDb db
     await loginTx.CommitAsync(ctx.RequestAborted);
     return Results.Ok(result);
 }).RequireRateLimiting(RateLimitPolicies.Login);
-app.MapPost("/api/auth/refresh", async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens) =>
+app.MapPost("/api/auth/refresh", [AllowAnonymous] async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens) =>
 {
     if (!ctx.Request.Cookies.TryGetValue(Tokens.Cookie, out var raw)) return Results.Problem("Сеанс не найден.", statusCode: 401);
     await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);

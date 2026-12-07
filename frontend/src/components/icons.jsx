@@ -6,7 +6,14 @@ import {
   Handshake as PHandshake, ClockCounterClockwise, Key, SquaresFour, Lifebuoy, LockKey, SignOut, Envelope, EnvelopeOpen, List, Monitor as PMonitor, Devices,
   Moon as PMoon, Plus as PPlus, Printer as PPrinter, Receipt, Scan, MagnifyingGlass, FileX, PaperPlaneTilt, GearSix, ShieldWarning, ShieldCheck as PShieldCheck,
   Question, DeviceMobile, Sun as PSun, Tag, Truck as PTruck, UsersThree, Wallet as PWallet, X as PX, Storefront as PStorefront, Translate as PTranslate,
-  Coins as PCoins, CashRegister as PCashRegister
+  Coins as PCoins, CashRegister as PCashRegister, ArrowSquareOut as PExternalLink, MapPin as PMapPin, Phone as PPhone, Envelope as PEnvelope,
+  Sparkle as PSparkle, Info as PInfo, WarningCircle as PWarningCircle, Robot as PRobot, Cube as PCube, FileMagnifyingGlass as PFileSearch,
+  ArrowClockwise as PArrowClockwise, CloudWarning as PCloudWarning, ClipboardText as PClipboardText, Gauge as PGauge, Bank as PBank,
+  Megaphone as PMegaphone, Package as PPackage, PiggyBank as PPiggyBank, ShoppingCart as PShoppingCart, Users as PUsers, Tray as PTray,
+  Camera as PCamera, Trash as PTrash, Prohibit as PProhibit, Checks as PChecks, Circle as PCircle, FileText as PFileTextAlt, Lock as PLock,
+  Minus as PMinus, ArrowCounterClockwise as PArrowCounterClockwise, Warehouse as PWarehouse, EnvelopeOpen as PEnvelopeOpen,
+  User as PUserRound, Snowflake as PRefrigerator, Building as PBuilding, TreeStructure as PFolderTree, MapTrifold as PRoute,
+  AddressBook as PContactRound
 } from '@phosphor-icons/react';
 
 // Единый набор иконок интерфейса — Phosphor Icons (MIT).
@@ -81,3 +88,42 @@ export const Storefront = duo(PStorefront, 'Storefront');
 export const Translate = duo(PTranslate, 'Translate');
 export const Coins = duo(PCoins, 'Coins');
 export const CashRegister = duo(PCashRegister, 'CashRegister');
+export const ExternalLink = bold(PExternalLink, 'ExternalLink');
+export const MapPin = duo(PMapPin, 'MapPin');
+export const Phone = duo(PPhone, 'Phone');
+export const Sparkles = duo(PSparkle, 'Sparkles');
+export const Info = duo(PInfo, 'Info');
+export const CircleAlert = duo(PWarningCircle, 'CircleAlert');
+export const Bot = duo(PRobot, 'Bot');
+export const Boxes = duo(PCube, 'Boxes');
+export const FileSearch = duo(PFileSearch, 'FileSearch');
+export const RefreshCw = bold(PArrowClockwise, 'RefreshCw');
+export const ServerCrash = duo(PCloudWarning, 'ServerCrash');
+export const BadgeCheck = duo(SealCheck, 'BadgeCheck');
+export const ClipboardList = duo(PClipboardText, 'ClipboardList');
+export const Gauge = duo(PGauge, 'Gauge');
+export const Landmark = duo(PBank, 'Landmark');
+export const Megaphone = duo(PMegaphone, 'Megaphone');
+export const Package = duo(PPackage, 'Package');
+export const PiggyBank = duo(PPiggyBank, 'PiggyBank');
+export const ShoppingCart = duo(PShoppingCart, 'ShoppingCart');
+export const Users = duo(PUsers, 'Users');
+export const Inbox = duo(PTray, 'Inbox');
+export const Camera = duo(PCamera, 'Camera');
+export const Trash2 = duo(PTrash, 'Trash2');
+export const Ban = duo(PProhibit, 'Ban');
+export const CheckCheck = duo(PChecks, 'CheckCheck');
+export const CircleDot = duo(PCircle, 'CircleDot');
+export const FilePen = duo(PFileTextAlt, 'FilePen');
+export const Lock = duo(PLock, 'Lock');
+export const Minus = bold(PMinus, 'Minus');
+export const RotateCcw = bold(PArrowCounterClockwise, 'RotateCcw');
+export const TriangleAlert = duo(Warning, 'TriangleAlert');
+export const Warehouse = duo(PWarehouse, 'Warehouse');
+export const UserRound = duo(PUserRound, 'UserRound');
+export const Refrigerator = duo(PRefrigerator, 'Refrigerator');
+export const Building = duo(PBuilding, 'Building');
+export const FolderTree = duo(PFolderTree, 'FolderTree');
+export const Store = duo(PStorefront, 'Store');
+export const Route = duo(PRoute, 'Route');
+export const ContactRound = duo(PContactRound, 'ContactRound');

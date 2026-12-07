@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Camera, Trash2} from 'lucide-react';
+import {Camera, Trash2} from './icons.jsx';
 import {Dialog} from './Dialog.jsx';
 import {Avatar} from './Avatar.jsx';
 import {api, uploadBinary} from '../services/api.js';

@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ArrowRight, ArrowLeft, KeyRound, Mail, MailCheck, ShieldCheck, Smartphone, LifeBuoy, CircleX, Check, ShieldQuestion} from 'lucide-react';
+import {ArrowRight, ArrowLeft, KeyRound, Mail, MailCheck, ShieldCheck, Smartphone, LifeBuoy, CircleX, Check, ShieldQuestion} from '../components/icons.jsx';
 import {api, setToken} from '../services/api';
 import {sessionUser} from '../services/contracts.js';
 import {Brand, Field, APP_VERSION} from '../components/ui';

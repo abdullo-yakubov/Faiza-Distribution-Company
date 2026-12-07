@@ -1,4 +1,4 @@
-# MASTER PROMPT — FAIZA DISTRIBUTION COMPANY V11.0.0
+# MASTER PROMPT вЂ” FAIZA DISTRIBUTION COMPANY V11.0.0
 ## GLOBAL ENTERPRISE FINAL UPGRADE
 ### TOKEN OPTIMIZED EDITION
 
@@ -11,7 +11,7 @@
 **Main branch:** main  
 **Working branch:** feature/v11-global-enterprise-upgrade
 
-**Diploma topic:** «Автоматизация регистрации и учёта кассовых операций в бухгалтерии ООО „Фаиза“».
+**Diploma topic:** В«РђРІС‚РѕРјР°С‚РёР·Р°С†РёСЏ СЂРµРіРёСЃС‚СЂР°С†РёРё Рё СѓС‡С‘С‚Р° РєР°СЃСЃРѕРІС‹С… РѕРїРµСЂР°С†РёР№ РІ Р±СѓС…РіР°Р»С‚РµСЂРёРё РћРћРћ вЂћР¤Р°РёР·Р°вЂњВ».
 
 **Scope:** Four independent AI audits, 46 reported findings, 40 normalized tasks, 25 modernization domains, 32 existing modules, nine roles, professional quality gates, and enterprise integrations.
 
@@ -207,7 +207,7 @@ Reference four independent audits dated December 7, 2026.
 
 Audit IDs are source-specific. Identical D-numbers do not identify identical defects.
 
-## Audit A — Technical audit, 7.5/10
+## Audit A вЂ” Technical audit, 7.5/10
 
 Audited commit: `b7fa6a7961f348eb18b2f39d932a77a88f514007`.
 
@@ -228,7 +228,7 @@ Findings:
 - A-D011: Production monitoring incomplete.
 - A-D012: Transient HTTP 502 during UI audit.
 
-## Audit B — Architecture and technical audit
+## Audit B вЂ” Architecture and technical audit
 
 Findings:
 
@@ -241,7 +241,7 @@ Findings:
 
 Additional recommendations: login rate limiting, pagination, BI optimization, staging, skeleton loading, reporting performance, external integrations, and monitoring.
 
-## Audit C — Claude independent audit, 6.6/10
+## Audit C вЂ” Claude independent audit, 6.6/10
 
 Audited commit: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`.
 
@@ -272,7 +272,7 @@ Findings:
 - C-D021: Dense code and business logic inside endpoints.
 - C-D022: Concurrent identical requests return conflict rather than existing result.
 
-## Audit D — Cursor audit summary, 7.4/10
+## Audit D вЂ” Cursor audit summary, 7.4/10
 
 Reported commit: `b7fa6a7961f348eb18b2f39d932a77a88f514007`.
 
@@ -294,7 +294,7 @@ Only the supplied summary is guaranteed available. Inspect the complete report i
 - Distinguish verified defects, suspected risks, missing features, verification gaps, and external blockers.
 - Reproduce findings on the current codebase.
 - Preserve evidence from different audited commits.
-- Map source findings to F-001–F-040 and additional requirements.
+- Map source findings to F-001вЂ“F-040 and additional requirements.
 - Add newly discovered defects.
 - Assign priorities according to financial, security, operational, and usability impact.
 
@@ -351,9 +351,9 @@ A requirement may be closed only with implementation evidence, proof that it was
 
 ---
 
-# 6. IMPLEMENTATION DOMAINS — 25 WORKSTREAMS
+# 6. IMPLEMENTATION DOMAINS вЂ” 25 WORKSTREAMS
 
-## DOMAIN 01 — FINANCIAL CORE
+## DOMAIN 01 вЂ” FINANCIAL CORE
 
 **References:** F-001, F-002, F-005, F-006, F-027.
 
@@ -387,7 +387,7 @@ Verify simultaneous shift opening, closing, and posting.
 
 Implement or complete:
 
-- Draft → approval → posting;
+- Draft в†’ approval в†’ posting;
 - Configurable thresholds;
 - Independent approval;
 - Self-approval prohibition;
@@ -408,9 +408,9 @@ Acceptance: no negative unauthorized balances, duplicate postings, inconsistent 
 
 ---
 
-## DOMAIN 02 — ACCOUNTING CONTROL & FINANCIAL PERIODS
+## DOMAIN 02 вЂ” ACCOUNTING CONTROL & FINANCIAL PERIODS
 
-**References:** F-003–F-007.
+**References:** F-003вЂ“F-007.
 
 Implement:
 
@@ -449,7 +449,7 @@ Do not claim regulatory compliance without evidence.
 
 ---
 
-## DOMAIN 03 — BANKING, TREASURY & FINANCE
+## DOMAIN 03 вЂ” BANKING, TREASURY & FINANCE
 
 Complete:
 
@@ -488,7 +488,7 @@ Do not claim complete double-entry or statutory accounting unless actually imple
 
 ---
 
-## DOMAIN 04 — WAREHOUSE MANAGEMENT SYSTEM
+## DOMAIN 04 вЂ” WAREHOUSE MANAGEMENT SYSTEM
 
 **References:** F-019, F-027, F-028.
 
@@ -531,7 +531,7 @@ Verify stock/reservation consistency, FEFO selection, concurrent allocation, rev
 
 ---
 
-## DOMAIN 05 — PROCUREMENT & SALES
+## DOMAIN 05 вЂ” PROCUREMENT & SALES
 
 **References:** F-017, F-018, F-019.
 
@@ -570,17 +570,17 @@ Use explicit state transitions, authorization, validation, transaction boundarie
 
 Mandatory browser workflow:
 
-Customer → Order → Credit Check → Reservation → Shipment → Delivery → Receivable → Payment → Cash Document → Reconciliation → Analytics.
+Customer в†’ Order в†’ Credit Check в†’ Reservation в†’ Shipment в†’ Delivery в†’ Receivable в†’ Payment в†’ Cash Document в†’ Reconciliation в†’ Analytics.
 
 Mandatory reverse workflow:
 
-Customer Return → Stock Return → Debt Adjustment or Authorized Refund → Reconciliation.
+Customer Return в†’ Stock Return в†’ Debt Adjustment or Authorized Refund в†’ Reconciliation.
 
 No API-only completion for mandatory role workflows.
 
 ---
 
-## DOMAIN 06 — DISTRIBUTION, LOGISTICS & FLEET
+## DOMAIN 06 вЂ” DISTRIBUTION, LOGISTICS & FLEET
 
 Implement or complete:
 
@@ -612,7 +612,7 @@ Without a provider, retain a functional manual workflow and mark live integratio
 
 ---
 
-## DOMAIN 07 — CRM & CUSTOMER MANAGEMENT
+## DOMAIN 07 вЂ” CRM & CUSTOMER MANAGEMENT
 
 **References:** F-012.
 
@@ -646,7 +646,7 @@ Verify positive/negative cross-branch access tests.
 
 ---
 
-## DOMAIN 08 — MARKETING & COMMERCIAL ANALYTICS
+## DOMAIN 08 вЂ” MARKETING & COMMERCIAL ANALYTICS
 
 Complete:
 
@@ -674,7 +674,7 @@ Do not claim causal campaign effectiveness solely from sales correlation.
 
 ---
 
-## DOMAIN 09 — CLEAN ARCHITECTURE & MODULAR MONOLITH
+## DOMAIN 09 вЂ” CLEAN ARCHITECTURE & MODULAR MONOLITH
 
 **References:** F-024.
 
@@ -713,7 +713,7 @@ Consider CQRS, read replicas, or materialized views only when measured reporting
 
 ---
 
-## DOMAIN 10 — BACKEND & API ENGINEERING
+## DOMAIN 10 вЂ” BACKEND & API ENGINEERING
 
 **References:** F-024, F-027.
 
@@ -753,7 +753,7 @@ Avoid redundant outbox implementations.
 
 ---
 
-## DOMAIN 11 — POSTGRESQL ENGINEERING
+## DOMAIN 11 вЂ” POSTGRESQL ENGINEERING
 
 **References:** F-006, F-025, F-026, F-028.
 
@@ -804,7 +804,7 @@ Benchmark synthetic datasets:
 Validate:
 
 - Clean database migration;
-- V10.1.2 → V11 upgrade;
+- V10.1.2 в†’ V11 upgrade;
 - Supported historical upgrade paths;
 - Preserved balances, relationships, audit, and recoverability.
 
@@ -812,9 +812,9 @@ Never delete historical migrations for cosmetic cleanup.
 
 ---
 
-## DOMAIN 12 — ENTERPRISE CYBERSECURITY
+## DOMAIN 12 вЂ” ENTERPRISE CYBERSECURITY
 
-**References:** F-008–F-015.
+**References:** F-008вЂ“F-015.
 
 Use applicable OWASP ASVS Level 2, OWASP Top 10, and API Security Top 10 controls.
 
@@ -885,7 +885,7 @@ Do not rewrite history without owner approval.
 
 ---
 
-## DOMAIN 13 — RBAC & PERMISSIONS
+## DOMAIN 13 вЂ” RBAC & PERMISSIONS
 
 **References:** F-012, F-016, F-017.
 
@@ -925,7 +925,7 @@ Test:
 
 ---
 
-## DOMAIN 14 — AUDIT TRAIL & INTERNAL CONTROL
+## DOMAIN 14 вЂ” AUDIT TRAIL & INTERNAL CONTROL
 
 Preserve immutable financial records and audit history.
 
@@ -953,13 +953,13 @@ Establish justified retention and archival policies without destroying mandatory
 
 ---
 
-## DOMAIN 15 — PREMIUM UI/UX & DESIGN SYSTEM
+## DOMAIN 15 вЂ” PREMIUM UI/UX & DESIGN SYSTEM
 
 **References:** F-020, F-021, F-023, F-029.
 
 Preserve React and FAIZA branding.
 
-**Premium Navy & Royal Blue — Enterprise Edition**
+**Premium Navy & Royal Blue вЂ” Enterprise Edition**
 
 Reference tokens:
 
@@ -1004,7 +1004,7 @@ Contrast, keyboard navigation, focus, accessible labels, dialog focus management
 
 Migrate incrementally:
 
-API contracts → DTOs → authentication state → financial models → utilities → complex ERP components.
+API contracts в†’ DTOs в†’ authentication state в†’ financial models в†’ utilities в†’ complex ERP components.
 
 Do not rewrite the entire frontend simultaneously.
 
@@ -1018,7 +1018,7 @@ Measure bundle size and runtime performance before/after.
 
 ---
 
-## DOMAIN 16 — NINE ROLE WORKSPACES
+## DOMAIN 16 вЂ” NINE ROLE WORKSPACES
 
 **References:** F-017, F-022.
 
@@ -1048,7 +1048,7 @@ Keep cashier UX operationally simple.
 
 ---
 
-## DOMAIN 17 — CORPORATE CONTENT & BRANDING
+## DOMAIN 17 вЂ” CORPORATE CONTENT & BRANDING
 
 **References:** F-040.
 
@@ -1083,7 +1083,7 @@ Never claim FAIZA commissioned or deployed the application without evidence.
 
 ---
 
-## DOMAIN 18 — BUSINESS INTELLIGENCE & REPORTING
+## DOMAIN 18 вЂ” BUSINESS INTELLIGENCE & REPORTING
 
 **References:** F-028.
 
@@ -1125,7 +1125,7 @@ Use meaningful empty states.
 
 ---
 
-## DOMAIN 19 — LOCAL AI & SMART AUTOMATION
+## DOMAIN 19 вЂ” LOCAL AI & SMART AUTOMATION
 
 **References:** F-011, F-039.
 
@@ -1189,7 +1189,7 @@ Report real-model and stub tests separately.
 
 ---
 
-## DOMAIN 20 — ENTERPRISE INTEGRATIONS & MOBILE
+## DOMAIN 20 вЂ” ENTERPRISE INTEGRATIONS & MOBILE
 
 **References:** F-013, F-018, F-019.
 
@@ -1260,7 +1260,7 @@ IMPLEMENTED, CONTRACT_TESTED, LIVE_VERIFIED, BLOCKED_EXTERNAL, OPTIONAL_DISABLED
 
 ---
 
-## DOMAIN 21 — PROFESSIONAL QUALITY CONTROL
+## DOMAIN 21 вЂ” PROFESSIONAL QUALITY CONTROL
 
 Integrate or configure all applicable tools:
 
@@ -1302,7 +1302,7 @@ Unavailable tools remain documented blockers; configuration alone is not verific
 
 ---
 
-## DOMAIN 22 — COMPLETE TESTING & QA
+## DOMAIN 22 вЂ” COMPLETE TESTING & QA
 
 **References:** F-023, F-027, F-032, F-033.
 
@@ -1352,7 +1352,7 @@ Include:
 
 For every verified defect:
 
-Reproduce → add failing regression test where feasible → fix root cause → rerun regression → verify related workflows → preserve evidence.
+Reproduce в†’ add failing regression test where feasible в†’ fix root cause в†’ rerun regression в†’ verify related workflows в†’ preserve evidence.
 
 ### Mutation testing
 
@@ -1370,8 +1370,8 @@ Measure throughput, average latency, p95/p99, error rate, CPU, RAM, DB connectio
 
 Preliminary targets on a documented representative environment:
 
-- Read API p95 ≤ 500 ms;
-- Critical financial write p95 ≤ 1 second under agreed load;
+- Read API p95 в‰¤ 500 ms;
+- Critical financial write p95 в‰¤ 1 second under agreed load;
 - No unexpected HTTP 5xx;
 - Zero financial invariant violations;
 - Zero double postings or stock allocations;
@@ -1383,9 +1383,9 @@ Do not claim capacity for untested workloads.
 
 ---
 
-## DOMAIN 23 — DEVSECOPS, BACKUP & DISASTER RECOVERY
+## DOMAIN 23 вЂ” DEVSECOPS, BACKUP & DISASTER RECOVERY
 
-**References:** F-030–F-035.
+**References:** F-030вЂ“F-035.
 
 ### Docker
 
@@ -1468,8 +1468,8 @@ Verify documents, balances, relationships, users, RBAC, audit, migrations, crypt
 
 Pilot objectives:
 
-- RPO ≤ 24 hours;
-- RTO ≤ 2 hours.
+- RPO в‰¤ 24 hours;
+- RTO в‰¤ 2 hours.
 
 Measure actual recovery. Agree separate production objectives with the owner.
 
@@ -1485,9 +1485,9 @@ Consider HA, replication, pgBackRest, WAL archiving, and PITR according to verif
 
 ---
 
-## DOMAIN 24 — DOCUMENTATION, REPOSITORY CLEANUP & LOCALIZATION
+## DOMAIN 24 вЂ” DOCUMENTATION, REPOSITORY CLEANUP & LOCALIZATION
 
-**References:** F-036–F-040.
+**References:** F-036вЂ“F-040.
 
 Create one authoritative V11 specification.
 
@@ -1565,13 +1565,13 @@ Verify QuestPDF terms for educational and commercial use.
 
 Complete RU/TG/EN menus, forms, statuses, errors, PDF, dates, currency, notifications, and help text.
 
-Verify Tajik characters: Ғ, Ӣ, Қ, Ӯ, Ҳ, Ҷ.
+Verify Tajik characters: Т’, Уў, Тљ, У®, ТІ, Т¶.
 
 Do not claim professional linguistic validation without native-speaker review.
 
 ---
 
-## DOMAIN 25 — FINAL ACCEPTANCE, GITHUB & RELEASE
+## DOMAIN 25 вЂ” FINAL ACCEPTANCE, GITHUB & RELEASE
 
 **References:** F-015, F-032, F-035, F-037.
 
@@ -1710,10 +1710,10 @@ Document rejected recommendations with technical evidence.
 | 32 modules | Complete inventory and verification matrix |
 | Security | Zero unresolved verified blocking Critical/High findings |
 | SonarQube | Quality Gate PASS |
-| Critical financial coverage | Target ≥ 90% line coverage |
+| Critical financial coverage | Target в‰Ґ 90% line coverage |
 | Branch coverage | Measured and documented |
 | Mutation testing | Surviving mutants investigated |
-| New-code duplication | Target ≤ 3% |
+| New-code duplication | Target в‰¤ 3% |
 | EF migrations | Clean/upgrade verification PASS |
 | PostgreSQL/API | PASS |
 | Docker smoke | PASS |
@@ -1779,12 +1779,12 @@ Next action:
 
 For each implementation stage, save a concise Russian progress summary:
 
-- Выполнено;
-- Изменённые модули;
-- Тесты;
-- Ошибки;
-- Блокеры;
-- Следующие задачи.
+- Р’С‹РїРѕР»РЅРµРЅРѕ;
+- РР·РјРµРЅС‘РЅРЅС‹Рµ РјРѕРґСѓР»Рё;
+- РўРµСЃС‚С‹;
+- РћС€РёР±РєРё;
+- Р‘Р»РѕРєРµСЂС‹;
+- РЎР»РµРґСѓСЋС‰РёРµ Р·Р°РґР°С‡Рё.
 
 Keep raw logs outside unnecessarily verbose chat output.
 
@@ -1806,9 +1806,9 @@ Initial/final version, initial/final SHA, branch state, CI, release status, impl
 
 Report:
 
-Total requirements, VERIFIED, PARTIAL, FAILED, BLOCKED, NOT_APPLICABLE, open P0–P4.
+Total requirements, VERIFIED, PARTIAL, FAILED, BLOCKED, NOT_APPLICABLE, open P0вЂ“P4.
 
-Include F-001–F-040 and all additional requirements.
+Include F-001вЂ“F-040 and all additional requirements.
 
 ## Test statistics
 
@@ -1894,7 +1894,7 @@ Prepare:
 - Defense script;
 - Potential committee questions.
 
-Verify university formatting requirements before claiming ГОСТ compliance.
+Verify university formatting requirements before claiming Р“РћРЎРў compliance.
 
 ### Demonstration workflow
 
@@ -1916,7 +1916,7 @@ Verify university formatting requirements before claiming ГОСТ compliance.
 16. AI explanation.
 17. Backup/restore demonstration.
 
-Prepare a focused 12–15 minute defense scenario.
+Prepare a focused 12вЂ“15 minute defense scenario.
 
 Generate isolated synthetic demo accounts for all nine roles.
 
@@ -1973,51 +1973,51 @@ Deliver all applicable items:
 
 Execute internal stages without intermediate public versions.
 
-## Stage 01 — Baseline
+## Stage 01 вЂ” Baseline
 
 Repository inventory, source audits, protected baseline, requirements, existing verification.
 
-## Stage 02 — Financial stabilization
+## Stage 02 вЂ” Financial stabilization
 
 Backdated shifts, transfer approvals, closed periods, reconciliation, precision, numbering.
 
-## Stage 03 — Security and database
+## Stage 03 вЂ” Security and database
 
 Authorization, RBAC, CRM isolation, refresh concurrency, secrets, dependencies, database invariants.
 
-## Stage 04 — Architecture and performance
+## Stage 04 вЂ” Architecture and performance
 
 Service boundaries, endpoint refactoring, ledger SQL, middleware, indexes, pagination, concurrency.
 
-## Stage 05 — Complete ERP
+## Stage 05 вЂ” Complete ERP
 
 Procurement, warehouse, sales, returns, CRM, logistics, fleet, marketing, finance.
 
-## Stage 06 — Premium frontend
+## Stage 06 вЂ” Premium frontend
 
 Design system, nine workspaces, profiles, accessibility, localization, corporate content, TypeScript, bundle optimization.
 
-## Stage 07 — BI and AI
+## Stage 07 вЂ” BI and AI
 
 Reference-tested metrics, drill-down, reports, forecasting, local AI security and real-model validation.
 
-## Stage 08 — Integrations
+## Stage 08 вЂ” Integrations
 
 Service authentication, 1C, Excel, CSV, Telegram, SMTP, SMS, banking, GPS, barcode, QR, equipment, PWA, offline, EDO, BI, webhooks, object storage.
 
-## Stage 09 — DevSecOps and recovery
+## Stage 09 вЂ” DevSecOps and recovery
 
 Docker, CI, protected main, staging, rollback, monitoring, 3-2-1 backup, disaster recovery.
 
-## Stage 10 — Quality assurance
+## Stage 10 вЂ” Quality assurance
 
 Professional analyzers, complete tests, mutation testing, browser/accessibility checks, load benchmarks, security and recovery verification.
 
-## Stage 11 — Consolidation
+## Stage 11 вЂ” Consolidation
 
 V11 documentation, safe historical cleanup, requirement traceability, legal/licensing status, diploma materials.
 
-## Stage 12 — Release acceptance
+## Stage 12 вЂ” Release acceptance
 
 Final verification, Russian reports, readiness assessment, commits, push, PR, authorized merge, tag, and Release.
 
@@ -2043,7 +2043,7 @@ First action: inspect the existing FAIZA repository and protect the current work
 
 Second action: consolidate four audits and reproduce financial/security findings.
 
-Third action: implement all 25 domains and resolve F-001–F-040.
+Third action: implement all 25 domains and resolve F-001вЂ“F-040.
 
 Fourth action: execute professional quality controls and preserve reproducible evidence.
 

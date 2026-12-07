@@ -52,6 +52,7 @@ try {
   const box = (await expect('/cashboxes', {method: 'POST', body: {name: 'Касса V10.1', currencyId: currency.id, branchId: 1}}, 201)).id;
   const otherBox = (await expect('/cashboxes', {method: 'POST', body: {name: 'Касса другого филиала V10.1', currencyId: currency.id, branchId: 2}}, 201)).id;
   const manager = await api.employee(['manager'], [box]);
+  const otherBranchManager = await api.employee(['manager'], [otherBox]);
   const accountant = await api.employee(['accountant'], [box]);
   const auditor = await api.employee(['auditor'], [box]);
   const cashier = await api.employee(['cashier'], [box]);
@@ -108,6 +109,18 @@ try {
     assert.ok(!(await expect(`/distribution/interactions/next-actions?until=${shift(2)}`, as(manager))).some(x => x.item.id === firstInteraction.id));
     assert.equal(count(`SELECT count(*) FROM "AuditEvents" WHERE "Action"='crm_next_action_done' AND "EntityId"='${firstInteraction.id}'`), 1);
     assert.ok(count(`SELECT count(*) FROM "AuditEvents" WHERE "Action"='crm_interaction_created'`) >= 2);
+  });
+
+  await test('CRM: interaction history, queue and completion are limited to assigned branches', async () => {
+    const foreign = await expect(`/distribution/partners/${client}/interactions`, {
+      method: 'POST', ...as(otherBranchManager), body: interaction(key(), {subject: 'Филиал 2'}),
+    }, 201);
+    const history = await expect(`/distribution/partners/${client}/interactions`, as(manager));
+    assert.ok(!history.some(x => x.id === foreign.id));
+    const queue = await expect(`/distribution/interactions/next-actions?until=${shift(2)}`, as(manager));
+    assert.ok(!queue.some(x => x.item.id === foreign.id));
+    await expect(`/distribution/interactions/${foreign.id}/done`, {method: 'POST', ...as(manager)}, 404);
+    await expect(`/distribution/interactions/${foreign.id}/done`, {method: 'POST', ...as(otherBranchManager)});
   });
 
   await test('CRM: auditor reads only, sales representative writes, storekeeper has no access', async () => {

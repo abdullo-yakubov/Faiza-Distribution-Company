@@ -1,5 +1,11 @@
 # Изменения
 
+## 11.0.0 - 07.12.2026
+
+- Enterprise V11 upgrade: protected financial periods, backdated shift and posting guards, and default authorization fallback.
+- CRM partner interactions and AI read-only boundaries are isolated and covered by focused API checks.
+- V11 audit, requirements, defect, test, and implementation tracker documents are consolidated under `docs/v11/`.
+
 ## 10.1.2 — 07.12.2026 (FAIZA Distribution Company v10.1.2 FINAL STABILIZATION)
 
 - F-01: CSP Nginx разрешает `blob:` только в `img-src` — фото сотрудников больше не заменяются инициалами в Docker и production; `connect-src` по-прежнему `'self'`. Кэш object URL фото освобождается при выходе (`clearAvatars`). Регрессия `tests/e2e/avatar-csp.mjs` (падает на старой политике) добавлена в CI.
