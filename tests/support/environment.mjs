@@ -18,3 +18,7 @@ export function loadConfig() {
   process.env.PGPORT = fields.port || '5432';
   return config;
 }
+
+// Порт тестового API. Несколько рабочих копий на одной машине задают разные порты (FAIZA_TEST_API_PORT).
+export const testPort = process.env.FAIZA_TEST_API_PORT || '5081';
+export const testBase = `http://127.0.0.1:${testPort}`;
