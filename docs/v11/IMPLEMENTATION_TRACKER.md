@@ -48,6 +48,7 @@ Baseline HEAD: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`
 | Ledger reconciliation suite | PASS, 10/10 |
 | V10.1 ERP suite | PASS, 32/32 |
 | V10.1.2 WMS/RBAC/backup suite | PASS, 16/16 |
+| Playwright browser workday | PASS, 15/15 |
 | Database suites | Not run in the baseline pass |
 | Docker/E2E/real Ollama/load tests | Not run in the baseline pass |
 

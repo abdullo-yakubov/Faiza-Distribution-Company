@@ -19,6 +19,7 @@ Date: 2026-12-07
 | Ledger reconciliation suite | PASS, 10/10 |
 | V10.1 ERP suite | PASS, 32/32 |
 | V10.1.2 WMS/RBAC/backup suite | PASS, 16/16 |
+| Playwright browser workday | PASS, 15/15 |
 
 ## Baseline vs V11
 

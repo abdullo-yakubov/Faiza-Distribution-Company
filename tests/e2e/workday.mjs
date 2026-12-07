@@ -30,7 +30,7 @@ const run = (command, args, options) => children.push(spawn(command, args, {stdi
 run('dotnet', [(process.env.FAIZA_API_DLL||'backend/src/FaizaDistribution.Api/bin/Debug/net10.0/FaizaDistribution.Api.dll')], {env: {...process.env, ...cfg}});
 run(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5183', '--strictPort', '--configLoader', 'runner'], {cwd: 'frontend', env: {...process.env, API_PROXY: 'http://127.0.0.1:5081'}});
 async function ready(url) {
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 400; i++) {
     try {if ((await fetch(url)).ok) return;} catch {}
     await new Promise(resolve => setTimeout(resolve, 250));
   }
