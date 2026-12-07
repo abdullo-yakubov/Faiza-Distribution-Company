@@ -15,21 +15,30 @@ public static partial class DistributionApi
         x.Id, x.CounterpartyId, x.Date, x.Channel, x.Subject, x.Result, x.NextActionDate, x.NextAction, x.NextActionDoneAt, x.CreatedBy, x.CreatedAt,
     };
 
+    static IQueryable<PartnerInteraction> VisibleInteractions(CashDb db, long[]? branches) =>
+        branches is null
+            ? db.PartnerInteractions
+            : db.PartnerInteractions.Where(i =>
+                db.CashAccess.Any(a => a.UserId == i.CreatedBy &&
+                    db.Cashboxes.Any(c => c.Id == a.CashboxId && branches.Contains(c.BranchId))));
+
     static void MapPartnerInteractions(RouteGroupBuilder api)
     {
 
-        api.MapGet("/partners/{counterpartyId:long}/interactions", async (long counterpartyId, CashDb db, CancellationToken ct) =>
+        api.MapGet("/partners/{counterpartyId:long}/interactions", async (long counterpartyId, CashDb db, HttpContext ctx, ICashboxAccess access, CancellationToken ct) =>
         {
             if (!await db.Counterparties.AnyAsync(c => c.Id == counterpartyId, ct)) return Results.NotFound();
-            var rows = await db.PartnerInteractions.AsNoTracking().Where(x => x.CounterpartyId == counterpartyId)
+            var branches = await BranchScope.Allowed(ctx, db, access);
+            var rows = await VisibleInteractions(db, branches).AsNoTracking().Where(x => x.CounterpartyId == counterpartyId)
                 .OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).Take(500).ToListAsync(ct);
             return Results.Ok(rows.Select(InteractionView));
         }).RequireAuthorization(p => p.RequireRole(PartnerReaders.Split(',')));
 
-        api.MapGet("/interactions/next-actions", async (DateOnly? until, CashDb db, CancellationToken ct) =>
+        api.MapGet("/interactions/next-actions", async (DateOnly? until, CashDb db, HttpContext ctx, ICashboxAccess access, CancellationToken ct) =>
         {
             var limit = until ?? Local.Today.AddDays(7);
-            var rows = await db.PartnerInteractions.AsNoTracking()
+            var branches = await BranchScope.Allowed(ctx, db, access);
+            var rows = await VisibleInteractions(db, branches).AsNoTracking()
                 .Where(x => x.NextActionDate != null && x.NextActionDoneAt == null && x.NextActionDate <= limit)
                 .OrderBy(x => x.NextActionDate).ThenBy(x => x.Id).Take(500)
                 .Select(x => new { interaction = x, partner = x.Counterparty.Name }).ToListAsync(ct);
@@ -69,12 +78,13 @@ public static partial class DistributionApi
             return Results.Created($"/api/distribution/partners/{counterpartyId}/interactions", InteractionView(row));
         }).RequireAuthorization(p => p.RequireRole(CrmWriters.Split(',')));
 
-        api.MapPost("/interactions/{id:long}/done", async (long id, CashDb db, Audit audit, HttpContext ctx) =>
+        api.MapPost("/interactions/{id:long}/done", async (long id, CashDb db, Audit audit, HttpContext ctx, ICashboxAccess access) =>
         {
             var ct = ctx.RequestAborted;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await Lock(db, "crm-interaction:" + id, ct);
-            var row = await db.PartnerInteractions.SingleOrDefaultAsync(i => i.Id == id, ct);
+            var branches = await BranchScope.Allowed(ctx, db, access);
+            var row = await VisibleInteractions(db, branches).SingleOrDefaultAsync(i => i.Id == id, ct);
             if (row is null) return Results.NotFound();
             if (row.NextActionDate is null) throw new BusinessException("У записи нет следующего шага.", 400);
             if (row.NextActionDoneAt is null)

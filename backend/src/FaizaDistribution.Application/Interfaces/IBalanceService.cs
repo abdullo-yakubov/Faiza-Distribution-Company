@@ -23,4 +23,5 @@ public interface IBalanceService
     Task<decimal> StartOfDayAsync(long cashboxId, DateOnly date, CancellationToken ct = default);
     Task<PeriodBalance> PeriodAsync(IReadOnlyCollection<long> cashboxIds, DateOnly from, DateOnly to, CancellationToken ct = default);
     Task<IReadOnlyList<DailyBalance>> TrendAsync(IReadOnlyCollection<long> cashboxIds, DateOnly from, DateOnly to, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<long, decimal>> AfterOperationsAsync(long cashboxId, DateOnly from, DateOnly to, IReadOnlyCollection<long> operationIds, CancellationToken ct = default);
 }

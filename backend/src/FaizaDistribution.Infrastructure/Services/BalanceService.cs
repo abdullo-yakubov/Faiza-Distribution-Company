@@ -61,6 +61,43 @@ public sealed class BalanceService(CashDb db) : IBalanceService
         return result;
     }
 
+    public async Task<IReadOnlyDictionary<long, decimal>> AfterOperationsAsync(long cashboxId, DateOnly from, DateOnly to,
+        IReadOnlyCollection<long> operationIds, CancellationToken ct = default)
+    {
+        var ids = operationIds.Distinct().ToArray();
+        if (ids.Length == 0) return new Dictionary<long, decimal>();
+
+        var requested = await db.Operations.AsNoTracking()
+            .Where(x => ids.Contains(x.Id) && x.CashboxId == cashboxId && x.Status == "posted" && x.Date >= from && x.Date <= to)
+            .Select(x => new { x.Id, x.Date })
+            .ToListAsync(ct);
+        if (requested.Count == 0) return new Dictionary<long, decimal>();
+
+        var days = requested.Select(x => x.Date).Distinct().ToArray();
+        var requestedIds = requested.Select(x => x.Id).ToHashSet();
+        var period = await PeriodAsync([cashboxId], from, to, ct);
+        var trend = await TrendAsync([cashboxId], from, to, ct);
+        var trendByDate = trend.ToDictionary(x => x.Date, x => x.Balance);
+        var activations = period.Activations.GroupBy(x => x.Date).ToDictionary(x => x.Key, x => x.Sum(y => y.Amount));
+        var rowsByDate = await Posted([cashboxId]).Where(x => days.Contains(x.Date))
+            .OrderBy(x => x.Date).ThenBy(x => x.PostingSeq).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.Date, x.Type, x.Amount })
+            .ToListAsync(ct);
+
+        var result = new Dictionary<long, decimal>(requested.Count);
+        foreach (var day in days)
+        {
+            var balance = day == from ? period.Opening : trendByDate[day.AddDays(-1)];
+            if (day > from) balance += activations.GetValueOrDefault(day);
+            foreach (var row in rowsByDate.Where(x => x.Date == day))
+            {
+                balance += Money.Signed(row.Type, row.Amount);
+                if (requestedIds.Contains(row.Id)) result[row.Id] = balance;
+            }
+        }
+        return result;
+    }
+
     private IQueryable<CashOperation> Posted(long[] ids) =>
         db.Operations.AsNoTracking().Where(x => ids.Contains(x.CashboxId) && x.Status == "posted");
 }

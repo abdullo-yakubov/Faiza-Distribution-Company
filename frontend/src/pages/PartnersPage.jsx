@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {ExternalLink, Search} from 'lucide-react';
+import {ExternalLink, Search} from '../components/icons.jsx';
 import {partners, evidence, kinds, checkedAt} from '../data/company.js';
 import {t} from '../i18n/index.js';
 

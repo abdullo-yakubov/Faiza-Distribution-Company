@@ -2,18 +2,18 @@
 
 | ID | Requirement | Status | Evidence / next action |
 |---|---|---|---|
-| F-001 | Prevent uncontrolled backdated cash shifts | IN_PROGRESS | Server guard and unit rules added; disposable DB reproduction pending |
+| F-001 | Prevent uncontrolled backdated cash shifts | VERIFIED | Ledger-integrity proves later closed shifts and backdated postings are blocked |
 | F-002 | Enforce inter-cashbox transfer approvals | IN_PROGRESS | Atomic transfer posting exists; threshold/self-approval/draft-approval workflow pending |
 | F-003 | Implement financial period closure | IN_PROGRESS | FinancialPeriods entity, migration, API, branch scope, and audit added; UI/API suite pending |
 | F-004 | Implement controlled period reopening and audit | IN_PROGRESS | Independent actor restriction and audit reason added; UI/API suite pending |
 | F-005 | Validate PCO/RCO numbering | NOT_STARTED | Audit allocator and add duplicate/concurrency tests |
-| F-006 | Reconcile ledger, cashbook, balances, and closed shifts | NOT_STARTED | Add reconciliation service and report |
+| F-006 | Reconcile ledger, cashbook, balances, and closed shifts | VERIFIED | `/api/reports/cash-reconciliation` and 10 ledger checks pass |
 | F-007 | Validate accounting forms and legal compliance | BLOCKED_OWNER_ACTION | Educational label retained; official forms need external professional validation |
 | F-008 | Enforce authentication by default | VERIFIED | Fallback policy and public-route allowlist verified by security and catalog sweeps |
 | F-009 | Resolve refresh-token concurrency risks | NOT_STARTED | Cross-tab test and server reconciliation |
 | F-010 | Verify rate limiting, CSRF, and password hashing | PARTIAL | Reproduce current behavior and measure production configuration |
 | F-011 | Enforce AI read-only access | NOT_STARTED | Server-side capability allowlist and tests |
-| F-012 | Implement or verify CRM branch isolation | NOT_STARTED | Add isolation tests and enforce branch scope |
+| F-012 | Implement or verify CRM branch isolation | VERIFIED | V10.1 suite proves positive and cross-branch isolation |
 | F-013 | Implement scoped integration authentication | NOT_STARTED | Design dedicated service identity and scopes |
 | F-014 | Scan secrets throughout Git history | NOT_STARTED | Preserve history; scan with redaction |
 | F-015 | Audit and safely update dependencies | NOT_STARTED | NuGet/npm audit and controlled upgrades |
@@ -21,7 +21,7 @@
 | F-017 | Complete four ERP role workspaces | NOT_STARTED | Role workflows and server/UI acceptance tests |
 | F-018 | Complete sales, shipment, delivery, and return workflows | NOT_STARTED | End-to-end ERP workflow implementation |
 | F-019 | Complete warehouse documents and master data | NOT_STARTED | WMS API/UI and FIFO/FEFO/reservation tests |
-| F-020 | Implement server-side pagination, filtering, sorting | NOT_STARTED | Migrate ERP lists and prove API contracts |
+| F-020 | Implement server-side pagination, filtering, sorting | IN_PROGRESS | Sales orders use server q/sort/page; remaining ERP lists pending |
 | F-021 | Virtualize large lists where justified | NOT_STARTED | Benchmark then implement justified virtualization |
 | F-022 | Complete nine role-specific dashboards | NOT_STARTED | Role dashboard inventory and implementation |
 | F-023 | Validate accessibility, responsiveness, browser UX | PARTIAL | Existing UI audit; add V11 regression gates |
@@ -30,7 +30,7 @@
 | F-026 | Optimize AccessMiddleware database access | NOT_STARTED | Cache/reshape session and permission reads safely |
 | F-027 | Improve concurrency, conflict handling, idempotency | NOT_STARTED | Preserve existing identical retry semantics |
 | F-028 | Optimize SQL, indexes, BI, and report generation | NOT_STARTED | Baseline plans and targeted indexes |
-| F-029 | Optimize frontend bundles and icon dependencies | NOT_STARTED | Remove duplicate icon libraries if safe |
+| F-029 | Optimize frontend bundles and icon dependencies | VERIFIED | `lucide-react` removed; Phosphor-only icon implementation |
 | F-030 | Implement 3-2-1 backup | NOT_STARTED | Infrastructure and automation; no off-host secret exposure |
 | F-031 | Verify disaster recovery and measure RPO/RTO | NOT_STARTED | Isolated restore, timed recovery evidence |
 | F-032 | Run complete backend, frontend, PostgreSQL, Docker, E2E suites | IN_PROGRESS | Baseline build/unit/frontend pass; API/E2E pending |

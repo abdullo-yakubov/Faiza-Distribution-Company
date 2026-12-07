@@ -1,5 +1,5 @@
 import React from 'react';
-import {BadgeCheck, Boxes, Building2, ClipboardCheck, ClipboardList, FileSearch, Gauge, Landmark, Megaphone, Package, PiggyBank, ReceiptText, ShieldCheck, ShoppingCart, Truck, Users, Wallet, Warehouse} from 'lucide-react';
+import {BadgeCheck, Boxes, Building2, ClipboardCheck, ClipboardList, FileSearch, Gauge, Landmark, Megaphone, Package, PiggyBank, ReceiptText, ShieldCheck, ShoppingCart, Truck, Users, Wallet, Warehouse} from './icons.jsx';
 import {canSee} from '../app/access.js';
 import {t} from '../i18n/index.js';
 

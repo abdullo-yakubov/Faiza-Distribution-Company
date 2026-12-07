@@ -9,11 +9,11 @@ Baseline HEAD: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`
 | Stage | Status | Acceptance evidence |
 |---|---|---|
 | 01 Baseline | VERIFIED | Repository state, toolchain, build, unit, frontend test/build recorded |
-| 02 Financial stabilization | IN_PROGRESS | F-001/F-003/F-004 server rules and migration implemented; reconciliation/numbering pending |
-| 03 Security and database | IN_PROGRESS | F-008 fallback authorization implemented; remaining database/security work pending |
-| 04 Architecture and performance | NOT_STARTED | F-020-F-029 |
-| 05 Complete ERP | NOT_STARTED | F-017-F-022 |
-| 06 Premium frontend | NOT_STARTED | F-023, F-029, role workspaces |
+| 02 Financial stabilization | IN_PROGRESS | F-001/F-003/F-004/F-006 implemented; transfer approvals and numbering pending |
+| 03 Security and database | IN_PROGRESS | F-008/F-012 verified; refresh/middleware/permission hardening pending |
+| 04 Architecture and performance | IN_PROGRESS | Sales server filtering/pagination and reconciliation service added; remaining SQL/middleware work pending |
+| 05 Complete ERP | IN_PROGRESS | CRM isolation and sales server filtering verified; full mandatory browser workflow pending |
+| 06 Premium frontend | IN_PROGRESS | 21 frontend tests, role foci and icon consolidation; virtualization not justified on measured small-page model |
 | 07 BI and AI | NOT_STARTED | F-011, F-039, reporting domains |
 | 08 Integrations | NOT_STARTED | F-013 and external integration matrix |
 | 09 DevSecOps and recovery | NOT_STARTED | F-030-F-035 |
@@ -43,6 +43,11 @@ Baseline HEAD: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`
 | PostgreSQL catalog suite | PASS, 92/92 |
 | Ledger integrity suite | PASS, 7/7 |
 | Features suite | PASS, 8/8 checks |
+| Combined unit suite | PASS, 224/224 |
+| Combined frontend suite | PASS, 21/21 |
+| Ledger reconciliation suite | PASS, 10/10 |
+| V10.1 ERP suite | PASS, 32/32 |
+| V10.1.2 WMS/RBAC/backup suite | PASS, 16/16 |
 | Database suites | Not run in the baseline pass |
 | Docker/E2E/real Ollama/load tests | Not run in the baseline pass |
 

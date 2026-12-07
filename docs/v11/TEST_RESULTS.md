@@ -14,6 +14,11 @@ Date: 2026-12-07
 | Catalog PostgreSQL API suite | PASS, 92/92 |
 | Ledger-integrity PostgreSQL API suite | PASS, 7/7 |
 | Features PostgreSQL API suite | PASS, 8/8 |
+| Combined unit suite | PASS, 224/224 |
+| Combined frontend suite | PASS, 21/21 |
+| Ledger reconciliation suite | PASS, 10/10 |
+| V10.1 ERP suite | PASS, 32/32 |
+| V10.1.2 WMS/RBAC/backup suite | PASS, 16/16 |
 
 ## Baseline vs V11
 

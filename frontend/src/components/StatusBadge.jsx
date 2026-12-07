@@ -1,5 +1,5 @@
 import React from 'react';
-import {Ban, Check, CheckCheck, CircleDot, Clock, FilePen, Lock, Minus, RotateCcw, Truck, TriangleAlert, X} from 'lucide-react';
+import {Ban, Check, CheckCheck, CircleDot, Clock, FilePen, Lock, Minus, RotateCcw, Truck, TriangleAlert, X} from './icons.jsx';
 import {t} from '../i18n/index.js';
 
 // Единый словарь статусов: подпись, тон (цвет) и значок. Статус различается не только цветом, но и значком и текстом.

@@ -183,10 +183,19 @@ export function SalesPage({currency = 'TJS', canManageDistribution}) {
   const [creating, setCreating] = useState(false);
   const [action, setAction] = useState(null);
   const [page, setPage] = useState(1);
-  const [response, retry] = useResource('sales:' + page, signal => api('/distribution/sales-orders?page=' + page, {signal}));
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('date_desc');
+  const params = new URLSearchParams({page: String(page), pageSize: '50', sort});
+  if (query.trim()) params.set('q', query.trim());
+  const [response, retry] = useResource('sales:' + params.toString(), signal => api('/distribution/sales-orders?' + params, {signal}));
   const {items, total, pageSize} = response.data || {};
   return <><DataView state={{...response, data: items}} onRetry={retry} title={t('Продажи')}
-    toolbar={<>{canManageDistribution && actionButton(t('Новый заказ клиента'), () => setCreating(true))}<div className="pagination">
+    serverSearch query={query} onQueryChange={value => {setQuery(value); setPage(1);}}
+    toolbar={<>{canManageDistribution && actionButton(t('Новый заказ клиента'), () => setCreating(true))}
+      <label>{t('Порядок')} <select value={sort} onChange={event => {setSort(event.target.value); setPage(1);}}>
+        <option value="date_desc">{t('Сначала новые')}</option><option value="date_asc">{t('Сначала старые')}</option>
+        <option value="amount_desc">{t('Сумма по убыванию')}</option><option value="amount_asc">{t('Сумма по возрастанию')}</option>
+      </select></label><div className="pagination">
       <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('Предыдущая страница')}</button>
       <span>{t('Страница')} {page}</span>
       <button type="button" disabled={!(page * pageSize < total)} onClick={() => setPage(page + 1)}>{t('Следующая страница')}</button>

@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {LayoutDashboard, UserRound, Refrigerator, Gauge, Landmark, PiggyBank, BadgeCheck, ShoppingCart, Package, Boxes, ClipboardList, Warehouse, Sparkles, Building, FolderTree, ReceiptText, ClipboardCheck, Clock, ArrowLeftRight, HandCoins, FileText, Building2, Truck, Wallet, Handshake, Tags, History,
   UsersRound, Database, Settings, ShieldCheck, LogOut, LockKeyhole, Bell, Search, ArrowLeft, ArrowRight, Sun, Moon, Monitor, ChevronDown, Menu, X, CornerDownLeft,
-  ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound} from 'lucide-react';
+  ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound} from './icons.jsx';
 import {api} from '../services/api.js';
 import {useServerClock} from '../hooks/useWorkplace.js';
 import {canSee, erpOnly} from '../app/access.js';
@@ -13,7 +13,7 @@ import {ProfileDialog} from './ProfileDialog.jsx';
 import {setAvatarVersion, useAvatarSrc} from '../hooks/useAvatar.js';
 import {t, language, languages, locale, switchLanguage} from '../i18n/index.js';
 
-// Разделы меню по направлениям FAIZA V10. Иконки — один набор Lucide: одна метафора на одно понятие.
+// Разделы меню по направлениям FAIZA V10.
 export const navigation = [
   {label: t('Главная'), items: [['overview', t('Обзор кассы'), LayoutDashboard], ['dashboard', t('Панель показателей'), Gauge]]},
   {label: t('Финансы'), items: [

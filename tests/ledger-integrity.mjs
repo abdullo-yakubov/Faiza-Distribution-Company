@@ -153,7 +153,7 @@ finally{
   fs.writeFileSync(file,JSON.stringify({time:new Date().toISOString(),scope:'Dedicated loopback PostgreSQL _test only; no working database access',baseline,totals:{total:results.length,passed,failed},results},null,2));
   console.log(`Ledger checks: ${passed} passed, ${failed} failed; ${file}`);process.exitCode=failed?1:0;
 }
-async function runRegressions({check,expect,request,sql,scalar,draft,posted,boxA,boxB,date}) {
+async function runRegressions({check,expect,request,sql,scalar,draft,posted,boxA,boxB,date,income}) {
   const day = offset => new Date(Date.parse(date + 'T00:00:00Z') + offset * 86400000).toISOString().slice(0,10);
   const balance = async box => (await expect(`/cashboxes/${box}/balance`,{},200)).balance;
   const sequence = (box,type='income') => scalar(`SELECT COALESCE((SELECT "LastNumber" FROM "Sequences" WHERE "CashboxId"=${box} AND "Type"='${type}' AND "Year"=${Number(date.slice(0,4))}),0);`);
@@ -239,7 +239,67 @@ async function runRegressions({check,expect,request,sql,scalar,draft,posted,boxA
     const closing=await balance(boxA);
     assert.equal(summary.closing,closing);
     assert.equal(Number(summary.closing),Number(summary.opening)+Number(summary.income)-Number(summary.expense));
-    const cashbook=await expect(`/reports/cashbook?cashboxId=${boxA}&from=${date}&to=${date}`,{},200);
+    const cashbook=await expect(`/reports/cashbook?cashboxId=${boxA}&from=${date}&to=${date}&pageSize=100`,{},200);
     assert.equal(cashbook.closing,closing);
+    assert.equal(cashbook.items.at(-1).balance,closing);
+  });
+
+  await check('backdated shifts and postings are blocked after later closed shifts',async()=>{
+    const earlierDate=day(-3),laterDate=day(-1),todayBalance=await balance(boxB);
+    await expect(`/shifts/${scalar(`SELECT "Id" FROM "Shifts" WHERE "CashboxId"=${boxB} AND "Date"='${laterDate}'` )}/close`,
+      {method:'POST',body:{closingBalance:'10.00'}},200);
+    const todayShift=await expect('/shifts/open',{method:'POST',body:{cashboxId:boxB,date,openingBalance:todayBalance}},201);
+    await expect(`/shifts/${todayShift.id}/close`,{method:'POST',body:{closingBalance:todayBalance}},200);
+    assert.equal((await request('/shifts/open',{method:'POST',body:{cashboxId:boxB,date:earlierDate,openingBalance:'0.00'}})).status,409);
+
+    const before=await balance(boxB);
+    const backdated=await draft(boxB,'income','1.00');
+    const dated=await expect(`/operations/${backdated.id}`,{method:'PATCH',body:{date:earlierDate,version:backdated.version}},200);
+    const response=await request(`/operations/${dated.id}/post`,{method:'POST',body:{expectedVersion:dated.version}});
+    assert.equal(response.status,409);
+    assert.equal(await balance(boxB),before);
+    assert.equal((await expect(`/operations/${dated.id}`,{},200)).status,'draft');
+  });
+
+  await check('cash reconciliation compares ledger, cashbook, balances and closed shifts',async()=>{
+    const from=day(-2);
+    const report=await expect(`/reports/cash-reconciliation?cashboxId=${boxB}&from=${from}&to=${date}`,{},200);
+    assert.equal(report.isReconciled,true);
+    assert.equal(report.ledger.closing,report.cashbook.closing);
+    assert.equal(report.ledger.closing,report.balanceApiClosing);
+    assert.equal(report.ledger.closing,report.cashbookTrendClosing);
+    assert.equal(report.closedShifts.length,3);
+    assert.ok(report.closedShifts.every(shift=>shift.ledgerMatches));
+    assert.deepEqual(report.findings,[]);
+
+    const shiftId=scalar(`SELECT "Id" FROM "Shifts" WHERE "CashboxId"=${boxB} AND "Date"='${from}'`);
+    sql(`UPDATE "Shifts" SET "ClosingBalance"="ClosingBalance"+1 WHERE "Id"=${shiftId};`);
+    const damaged=await expect(`/reports/cash-reconciliation?cashboxId=${boxB}&from=${from}&to=${date}`,{},200);
+    assert.equal(damaged.isReconciled,false);
+    assert.ok(damaged.findings.some(f=>f.code==='closed_shift_ledger_mismatch'&&f.number));
+  });
+
+  await check('mid-period opening is applied once before cashbook rows and shift close',async()=>{
+    const currencies=await expect('/currencies',{},200);
+    const openingDate=day(-1),startDate=day(-2);
+    const fixture=await expect('/cashboxes',{method:'POST',body:{
+      code:'OPEN-'+suffix,name:'Opening reconciliation '+suffix,currencyId:currencies[0].id
+    }},201);
+    await expect(`/cashboxes/${fixture.id}/opening`,{method:'PUT',body:{date:openingDate,amount:'50.00',basis:'Mid-period reconciliation fixture'}},200);
+    const shift=await expect('/shifts/open',{method:'POST',body:{cashboxId:fixture.id,date:openingDate,openingBalance:'50.00'}},201);
+    const row=await expect('/operations',{method:'POST',body:{cashboxId:fixture.id,date:openingDate,type:'income',amount:'10.00',
+      description:'Opening activation receipt',categoryId:income,counterpartyId:null,documentTypeId:null,requestKey:crypto.randomUUID()}},201);
+    await expect(`/operations/${row.id}/post`,{method:'POST',body:{expectedVersion:row.version}},200);
+    await expect(`/shifts/${shift.id}/close`,{method:'POST',body:{closingBalance:'60.00'}},200);
+
+    const cashbook=await expect(`/reports/cashbook?cashboxId=${fixture.id}&from=${startDate}&to=${openingDate}&pageSize=100`,{},200);
+    assert.equal(cashbook.activationAmount,'50.00');
+    assert.equal(cashbook.closing,'60.00');
+    assert.equal(cashbook.items[0].balance,'60.00');
+    const report=await expect(`/reports/cash-reconciliation?cashboxId=${fixture.id}&from=${startDate}&to=${openingDate}`,{},200);
+    assert.equal(report.ledger.activations,'50.00');
+    assert.equal(report.ledger.closing,'60.00');
+    assert.equal(report.closedShifts[0].expectedBalance,'60.00');
+    assert.equal(report.isReconciled,true);
   });
 }
