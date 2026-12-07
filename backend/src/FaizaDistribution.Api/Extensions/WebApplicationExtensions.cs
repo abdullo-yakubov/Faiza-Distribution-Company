@@ -74,7 +74,7 @@ public static class WebApplicationExtensions
     public static WebApplication MapApiEndpoints(this WebApplication app)
     {
         // The API description is published only in development and tests.
-        if (IsDevelopmentOrTest(app.Environment)) app.MapOpenApi();
+        if (IsDevelopmentOrTest(app.Environment)) app.MapOpenApi().AllowAnonymous();
         app.MapRecovery();
         app.MapAppleSignIn();
         app.MapCashApi(app.Configuration);

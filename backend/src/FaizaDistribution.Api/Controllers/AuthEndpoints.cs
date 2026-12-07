@@ -71,7 +71,7 @@ app.MapPost("/api/auth/login", async (LoginDto input, HttpContext ctx, CashDb db
     await audit.Add(user!.Id, "login", "user", null, new { }, null);
     await loginTx.CommitAsync(ctx.RequestAborted);
     return Results.Ok(result);
-}).RequireRateLimiting(RateLimitPolicies.Login);
+}).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Login);
 app.MapPost("/api/auth/refresh", async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens) =>
 {
     if (!ctx.Request.Cookies.TryGetValue(Tokens.Cookie, out var raw)) return Results.Problem("Сеанс не найден.", statusCode: 401);
@@ -95,7 +95,7 @@ app.MapPost("/api/auth/refresh", async (HttpContext ctx, CashDb db, Audit audit,
     var response = await tokens.IssueAsync(old.User, ctx, old, session);
     await db.SaveChangesAsync();
     await tx.CommitAsync(); return Results.Ok(response);
-}).RequireRateLimiting(RateLimitPolicies.Session);
+}).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Session);
 app.MapPost("/api/auth/logout", [Authorize] async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens) =>
 {
     if (ctx.SessionId() is { } sid) await Sessions.Revoke(db, sid, "logout", ctx.RequestAborted);
@@ -214,6 +214,6 @@ app.MapGet("/api/time", (TimeProvider clock) =>
     var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dushanbe");
     var local = TimeZoneInfo.ConvertTime(utc, zone);
     return Results.Ok(new { utc, timeZone = "Asia/Dushanbe", offsetMinutes = (int)zone.GetUtcOffset(utc).TotalMinutes, local = local.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture), today = DateOnly.FromDateTime(local.DateTime) });
-});
+}).AllowAnonymous();
 }
 }

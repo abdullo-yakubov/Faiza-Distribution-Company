@@ -22,6 +22,6 @@ app.MapPost("/api/backups/{id}/restore-test", [Authorize(Roles = Admin)] async (
     await audit.Add(ctx.UserId(), "backup_restore_tested", "backup", null, new { backupId = id, result.Tables, result.Operations });
     return Results.Ok(result);
 }).RequireRateLimiting(RateLimitPolicies.Backup);
-app.MapGet("/health", async (CashDb db) => await db.Database.CanConnectAsync() ? Results.Ok(new { status = "ok", utc = DateTime.UtcNow }) : Results.Problem("База данных недоступна.", statusCode: 503));
+app.MapGet("/health", async (CashDb db) => await db.Database.CanConnectAsync() ? Results.Ok(new { status = "ok", utc = DateTime.UtcNow }) : Results.Problem("База данных недоступна.", statusCode: 503)).AllowAnonymous();
 }
 }

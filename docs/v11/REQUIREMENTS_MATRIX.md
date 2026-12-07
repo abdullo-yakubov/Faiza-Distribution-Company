@@ -9,7 +9,7 @@
 | F-005 | Validate PCO/RCO numbering | NOT_STARTED |
 | F-006 | Reconcile ledger, cashbook, balances, and closed shifts | NOT_STARTED |
 | F-007 | Validate accounting forms and legal compliance | NOT_STARTED |
-| F-008 | Enforce authentication by default | NOT_STARTED |
+| F-008 | Enforce authentication by default | IMPLEMENTED_BUILD_VERIFIED; runtime anonymous sweep pending |
 | F-009 | Resolve refresh-token concurrency risks | NOT_STARTED |
 | F-010 | Verify rate limiting, CSRF, and password hashing | NOT_STARTED |
 | F-011 | Enforce AI read-only access | NOT_STARTED |
@@ -24,7 +24,7 @@
 | F-020 | Implement server-side pagination, filtering, sorting | NOT_STARTED |
 | F-021 | Virtualize large lists where justified | NOT_STARTED |
 | F-022 | Complete nine role-specific dashboards | NOT_STARTED |
-| F-023 | Validate accessibility, responsiveness, browser UX | NOT_STARTED |
+| F-023 | Validate accessibility, responsiveness, browser UX | PARTIAL; dialog focus improved, browser audit pending |
 | F-024 | Move complex endpoint logic into services | NOT_STARTED |
 | F-025 | Optimize ledger posting queries | NOT_STARTED |
 | F-026 | Optimize AccessMiddleware database access | NOT_STARTED |

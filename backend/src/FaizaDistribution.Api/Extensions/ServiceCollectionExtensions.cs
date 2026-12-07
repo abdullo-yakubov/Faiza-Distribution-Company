@@ -8,6 +8,7 @@ using FaizaDistribution.Application;
 using FaizaDistribution.Infrastructure;
 using FaizaDistribution.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 
@@ -47,7 +48,9 @@ public static class ServiceCollectionExtensions
         AddCors(services, configuration);
         AddRateLimits(services, configuration);
         AddJwtAuthentication(services, configuration);
-        services.AddAuthorization();
+        services.AddAuthorization(options =>
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser().Build());
         services.AddOpenApi();
         return builder;
     }
