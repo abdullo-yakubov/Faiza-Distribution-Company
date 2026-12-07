@@ -1,10 +1,12 @@
-# FAIZA Distribution Company 10.1.1
+# FAIZA Distribution Company 10.1.2
 
 **Enterprise Management System** — касса, банк, казначейство, задолженности, закупки, склад, продажи, логистика, маркетинг, аналитика и локальный AI-ассистент для дистрибьютора ООО «Фаиза».
 
 [![Verify](https://github.com/abdullo-yakubov/Faiza-Distribution-Company/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/abdullo-yakubov/Faiza-Distribution-Company/actions/workflows/verify.yml)
 
-[Отчёт о выпуске 10.1.1](docs/v10.1.1/FINAL_REPORT.md) · [Журнал реализации 10.1.1](docs/v10.1.1/IMPLEMENTATION_TRACKER.md) · [Отчёт 10.1](docs/FINAL_V10_1_RELEASE_REPORT.md) · [Руководство к защите](docs/DIPLOMA_DEMO_GUIDE.md) · [Матрица прав](docs/v10/RBAC_MATRIX.md) · [Integration API](docs/INTEGRATION_API.md) · [Состояние приёмки V10](docs/v10/FINAL_READINESS_REPORT.md) · [Результаты тестов](docs/v10/FINAL_TEST_RESULTS.md)
+[Отчёт о выпуске 10.1.2](docs/v10.1.2/FINAL_REPORT.md) · [Матрица требований 10.1.2](docs/v10.1.2/REQUIREMENTS_MATRIX.md) · [Результаты проверок 10.1.2](docs/v10.1.2/TEST_RESULTS.md) · [Журнал реализации 10.1.1](docs/v10.1.1/IMPLEMENTATION_TRACKER.md) · [Отчёт 10.1](docs/FINAL_V10_1_RELEASE_REPORT.md) · [Руководство к защите](docs/DIPLOMA_DEMO_GUIDE.md) · [Матрица прав](docs/v10/RBAC_MATRIX.md) · [Integration API](docs/INTEGRATION_API.md) · [Состояние приёмки V10](docs/v10/FINAL_READINESS_REPORT.md) · [Результаты тестов](docs/v10/FINAL_TEST_RESULTS.md)
+
+Новое в 10.1.2 (стабилизация): фото сотрудников отображаются под CSP Nginx (`img-src blob:`), кэш фото очищается при выходе; профиль и фото доступны ERP-ролям; API-тесты складских документов WMS (проведение, перемещение, инвентаризация, сторно, 5/10/20 конкурентных списаний); обход всех маршрутов OpenAPI без сеанса; проверка восстановления копии сверяет ограничения, индексы, триггеры и последовательности; Nginx переживает перезапуск API; удалены байты NUL из исходников, добавлен `.gitattributes`. Подробности — [CHANGELOG](CHANGELOG.md).
 
 Новое в 10.1.1: журнал событий интеграции без пропусков (`/integration/v1/events`), проверка ответов локальной модели по ссылкам на факты, профили и фото сотрудников, «фокус роли» для 9 ролей, CRM-сегменты и каналы, Van Selling, учёт торгового оборудования, оформление Premium Navy & Royal Blue. Подробности — [CHANGELOG](CHANGELOG.md).
 
@@ -84,6 +86,20 @@
 Для контейнерной среды подготовьте локальный .env по .env.example и выполните `docker compose up --build`. Интерфейс доступен на http://localhost:8085. Для проверки одного только описания сервисов выполните `docker compose config --quiet`.
 
 В docker-compose.yml имя проекта Compose закреплено как `faiza-cash`, поэтому после переименования папки в Faiza-Distribution-Company подключаются прежние тома базы, резервных копий и ключей. Для docker-compose.production.yml используйте имя, под которым установка уже работает (`docker compose ls`), через `-p <имя>` или `COMPOSE_PROJECT_NAME`.
+
+
+Если порты 5080 и 5173 заняты другими приложениями: `FAIZA_API_PORT=5090 FAIZA_WEB_PORT=5190 npm run dev`.
+
+## Проверка V10.1.2
+
+| Команда | Что проверяет |
+|---|---|
+| `node tests/v1012.mjs` | Складские документы WMS, конкурентные списания, обход всех маршрутов OpenAPI без сеанса, доступ к копиям, профиль ERP-ролей |
+| `node scripts/verify-backup.mjs` | Восстановление копии в отдельный временный кластер: таблицы, строки, ограничения, индексы, триггеры, последовательности; отказ на повреждённом и чужом архиве |
+| `node tests/e2e/avatar-csp.mjs --web=http://127.0.0.1:8085` | Фото сотрудника под реальной CSP Nginx в Docker (светлая и тёмная тема, удаление фото, выход) |
+| `node tests/e2e/ui-audit.mjs --web=... --out=docs/v10.1.2/ui-audit --widths=320,...,1920` | Переполнение, подписи кнопок и ошибки консоли на всех страницах |
+
+Демо-учётные данные в репозиторий не попадают: они создаются случайно и хранятся только в игнорируемых `.runtime/demo-credentials.json` (локальная база) и `.runtime/docker-demo-credentials.json` (Docker-стенд).
 
 ## Проверки
 

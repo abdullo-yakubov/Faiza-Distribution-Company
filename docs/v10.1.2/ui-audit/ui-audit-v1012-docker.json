@@ -1,0 +1,77 @@
+{
+  "web": "http://127.0.0.1:8085",
+  "label": "v1012-docker",
+  "date": "2026-12-07T09:13:15.403Z",
+  "checks": 683,
+  "problems": [
+    {
+      "page": "login",
+      "width": 320,
+      "theme": "light",
+      "overflow": 0,
+      "wide": [],
+      "unlabeled": [],
+      "console": [
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+        "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+      ],
+      "failed": [
+        "502 /api/auth/refresh",
+        "502 /api/auth/apple/status"
+      ]
+    },
+    {
+      "page": "login",
+      "width": 320,
+      "theme": "dark",
+      "overflow": 0,
+      "wide": [],
+      "unlabeled": [],
+      "console": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "failed": []
+    }
+  ],
+  "rbac": [
+    {
+      "page": "rbac",
+      "role": "cashier",
+      "visible": [
+        "overview",
+        "operations",
+        "approvals",
+        "shifts",
+        "transfers",
+        "cashboxes",
+        "counterparties",
+        "partners",
+        "representatives",
+        "insights",
+        "company",
+        "categories",
+        "security"
+      ]
+    }
+  ],
+  "keyboard": [
+    {
+      "page": "keyboard",
+      "theme": "light",
+      "focus": {
+        "tag": "A",
+        "text": "Перейти к содержимому",
+        "outline": true
+      }
+    },
+    {
+      "page": "keyboard",
+      "theme": "dark",
+      "focus": {
+        "tag": "A",
+        "text": "Перейти к содержимому",
+        "outline": true
+      }
+    }
+  ]
+}
