@@ -15,20 +15,35 @@ public sealed class AccessMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext c, CashDb db, IOptions<SecuritySettings> security)
     {
         if(c.User.Identity?.IsAuthenticated != true) { await next(c); return; }
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u=>u.Id==c.UserId());
+        var userId = c.UserId();
+        var path=(c.Request.Path.Value ?? "").TrimEnd('/');
+        if(path.Length==0)path="/";
+        // Касса, доступ к которой проверяется в конце (кроме администратора): маршрут /api/cashboxes/{id},
+        // касса операции /api/operations/{id} или параметр cashboxId.
+        var claimAdmin = c.User.IsInRole("admin");
+        long? queryBox = long.TryParse(c.Request.Query["cashboxId"],out var b) ? b : null;
+        long? routeBox = null, routeOperation = null;
+        if(c.Request.RouteValues.TryGetValue("id",out var raw) && long.TryParse(raw?.ToString(),out var id))
+        {
+            if(path.StartsWith("/api/cashboxes/",StringComparison.OrdinalIgnoreCase)) routeBox=id;
+            if(path.StartsWith("/api/operations/",StringComparison.OrdinalIgnoreCase)) routeOperation=id;
+        }
+        var requestedBox = routeBox ?? queryBox;
+
+        // F-026: пользователь, роли, сеанс, интервал блокировки и доступ к кассе — одним запросом (было до 6).
+        // Без кэша: отзыв сеанса, смена ролей, пароля и блокировка учётной записи действуют на следующем же запросе.
+        var sid = c.SessionId();
+        var user = await AccessSnapshot.Load(db, userId, sid, claimAdmin ? null : requestedBox, claimAdmin ? null : routeOperation);
         if(user == null || !user.Active || (c.User.FindFirst("session_version")?.Value ?? "0") != user.SessionVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)) { await Deny(c,401,"Сеанс недействителен. Выполните вход.","session_revoked"); return; }
         // Read current roles: disabling a role takes effect before JWT expiry.
-        var roles = await db.UserRoles.Where(x=>x.UserId==user.Id).Select(x=>x.Role.Code).ToListAsync();
+        var roles = user.Roles;
         if(c.User.FindAll(System.Security.Claims.ClaimTypes.Role).Any(x=>!roles.Contains(x.Value))) { await Deny(c,401,"Сеанс недействителен. Выполните вход.","session_revoked"); return; }
 
         // Состояние сеанса проверяется на сервере: отозванный, просроченный или заблокированный сеанс не изменяет данные.
-        var sid = c.SessionId();
-        var session = sid is null ? null : await db.Sessions.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==sid);
+        var session = sid is null ? null : user.Session?.ToSession();
         var now = DateTime.UtcNow;
-        if(session is null || session.UserId!=user.Id || !Sessions.IsAlive(session,now)) { await Deny(c,401,"Сеанс завершён. Выполните вход.","session_revoked"); return; }
-        var path=(c.Request.Path.Value ?? "").TrimEnd('/');
-        if(path.Length==0)path="/";
-        var idle = await db.Organizations.AsNoTracking().Select(x=>x.IdleLockMinutes).SingleAsync();
+        if(session is null || session.UserId!=userId || !Sessions.IsAlive(session,now)) { await Deny(c,401,"Сеанс завершён. Выполните вход.","session_revoked"); return; }
+        var idle = user.IdleLockMinutes ?? throw new InvalidOperationException("Organization settings are missing.");
         if(Sessions.IsLocked(session,idle,now))
         {
             if(session.LockedAt is null)
@@ -36,7 +51,7 @@ public sealed class AccessMiddleware(RequestDelegate next)
                 // Простой дольше интервала: сеанс блокируется на сервере тем же моментом, что и в браузере.
                 var lockedAt = session.LastActivityAt.AddMinutes(idle);
                 if(await db.Sessions.Where(x=>x.Id==session.Id&&x.LockedAt==null).ExecuteUpdateAsync(s=>s.SetProperty(x=>x.LockedAt,lockedAt))>0)
-                    await new Audit(db).Add(user.Id,"session_locked","user",null,new{sessionId=session.Id,manual=false});
+                    await new Audit(db).Add(userId,"session_locked","user",null,new{sessionId=session.Id,manual=false});
             }
             if(!LockedAllowed.Any(x=>string.Equals(path,x,StringComparison.OrdinalIgnoreCase))) { await Deny(c,423,"Рабочее место заблокировано. Подтвердите личность, чтобы продолжить.","session_locked"); return; }
         }
@@ -54,14 +69,11 @@ public sealed class AccessMiddleware(RequestDelegate next)
         { await Deny(c,403,"Администратор не выполняет финансовые операции. Назначьте сотруднику роль бухгалтера или кассира.","separation_of_duties"); return; }
         // ERP-роли (кладовщик, торговый представитель, логист, маркетолог) не видят кассу, финансы и администрирование.
         if(ErpRoles.ErpOnly(roles) && !ErpRoles.Allows(c.Request.Path,c.Request.Method)) { await Deny(c,403,"Раздел недоступен для вашей роли.","erp_scope"); return; }
-        if(c.User.IsInRole("admin")) { await next(c); return; }
-        long? box = long.TryParse(c.Request.Query["cashboxId"],out var b) ? b : null;
-        if(c.Request.RouteValues.TryGetValue("id",out var raw) && long.TryParse(raw?.ToString(),out var id))
-        {
-            if(path.StartsWith("/api/cashboxes/",StringComparison.OrdinalIgnoreCase)) box=id;
-            if(path.StartsWith("/api/operations/",StringComparison.OrdinalIgnoreCase)) box=await db.Operations.Where(o=>o.Id==id).Select(o=>(long?)o.CashboxId).SingleOrDefaultAsync();
-        }
-        if(box.HasValue && !await db.CashAccess.AnyAsync(a=>a.UserId==user.Id&&a.CashboxId==box)) { c.Response.StatusCode=403; return; }
+        if(claimAdmin) { await next(c); return; }
+        // Касса операции взята из той же выборки; несуществующая операция здесь не проверяется (обработчик вернёт 404).
+        long? box = routeOperation.HasValue ? user.OperationCashboxId : requestedBox;
+        var allowed = routeOperation.HasValue ? user.OperationCashboxAllowed : user.CashboxAllowed;
+        if(box.HasValue && !allowed) { c.Response.StatusCode=403; return; }
         // Mutation handlers authorize the typed cashbox ID inside their transaction.
         // List endpoints must never leak unassigned cashboxes or operations.
         if(c.Request.Method=="GET" && string.Equals(path,"/api/operations",StringComparison.OrdinalIgnoreCase) && box==null) { await Results.Problem("Выберите доступную кассу.",statusCode:400).ExecuteAsync(c); return; }

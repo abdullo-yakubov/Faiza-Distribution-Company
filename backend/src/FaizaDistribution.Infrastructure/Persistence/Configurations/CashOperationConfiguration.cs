@@ -26,6 +26,12 @@ internal sealed class CashOperationConfiguration : IEntityTypeConfiguration<Cash
         builder.HasIndex(x => x.ReversalOfId).IsUnique().HasFilter("\"ReversalOfId\" IS NOT NULL");
         builder.HasIndex(x => x.ReversalId).IsUnique().HasFilter("\"ReversalId\" IS NOT NULL");
         builder.HasIndex(x => new { x.CashboxId, x.Date, x.PostingSeq });
+        // F-028: окно проведения (BalanceService.PostingWindowSql) читает проведённые строки кассы в порядке Date, PostingSeq, Id
+        // и суммирует Type/Amount — покрывающий частичный индекс позволяет index-only scan без чтения таблицы.
+        builder.HasIndex(x => new { x.CashboxId, x.Date, x.PostingSeq }, "IX_Operations_PostedLedger")
+            .IncludeProperties(x => new { x.Id, x.Type, x.Amount }).HasFilter("\"Status\" = 'posted'");
+        // F-028: очередь согласования (Status = pending_approval по доступным кассам).
+        builder.HasIndex(x => new { x.CashboxId, x.Date }, "IX_Operations_PendingApproval").HasFilter("\"Status\" = 'pending_approval'");
         builder.HasIndex(x => x.TransferId);
         builder.HasIndex(x => new { x.CashboxId, x.DocumentNumber }).IsUnique().HasFilter("\"DocumentNumber\" IS NOT NULL");
         builder.ToTable(t =>

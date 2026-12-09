@@ -3,7 +3,7 @@ using FaizaDistribution.Domain;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 namespace FaizaDistribution.Infrastructure;
-public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access, IApprovalPolicy policy) : ILedgerService
+public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access, IApprovalPolicy policy, IBalanceService balances) : ILedgerService
 {
     public async Task<object> Post(long id,int expectedVersion,Guid userId,bool privileged,CancellationToken cancellationToken=default)
     {
@@ -14,11 +14,9 @@ public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access,
             await tx.CommitAsync(cancellationToken);
             return result;
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure)
-        {
-            throw new BusinessException("Проведение документа конфликтует с другой транзакцией. Повторите попытку.", 409);
-        }
-        catch (InvalidOperationException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.SerializationFailure)
+        // F-027: 40001 и 40P01 на любой глубине цепочки (раньше — только 40001 напрямую или на один уровень).
+        // Транзакция уже откатана; автоматического повтора нет, клиент повторяет запрос сам (Post идемпотентен по версии).
+        catch (Exception ex) when (PostgresConflicts.IsTransient(ex))
         {
             throw new BusinessException("Проведение документа конфликтует с другой транзакцией. Повторите попытку.", 409);
         }
@@ -55,14 +53,16 @@ public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access,
         if(periodClosed)throw new BusinessException("Дата документа входит в закрытый финансовый период.",409);
         var opening=await db.Openings.SingleOrDefaultAsync(x=>x.CashboxId==box.Id,cancellationToken);
         if(opening!=null&&operation.Date<opening.Date)throw new BusinessException("Дата раньше начала учёта",400);
-        var ledger=await db.Operations.Where(x=>x.CashboxId==box.Id&&x.Status=="posted").Select(x=>new PostingItem(x.Date,x.PostingSeq,x.Type,x.Amount)).ToListAsync(cancellationToken);
-        var seq=(ledger.Max(x=>x.PostingSeq)??0)+1;
+        // F-025: вместо выгрузки всего журнала кассы — одна строка агрегатов (MAX(PostingSeq), сумма до даты,
+        // минимумы нарастающего итога до/после даты). Правила и результат те же, что у BalanceRules по полному списку.
+        var window=await balances.PostingWindowAsync(box.Id,operation.Date,cancellationToken);
+        var seq=window.MaxSeq+1;
         var shift=await db.Shifts.FromSqlInterpolated($"SELECT * FROM \"Shifts\" WHERE \"CashboxId\"={box.Id} AND \"Date\"={operation.Date} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
         if(shift is null)throw new BusinessException("Сначала откройте кассовую смену.",409);
         if(shift.Status!="open")throw new BusinessException("Cash shift is closed",409);
-        var currentBalance=BalanceRules.BalanceAt(opening?.Amount??0,ledger,operation.Date);
+        var currentBalance=(opening?.Amount??0)+window.DeltaThroughDate;
         if(!ShiftRules.CanPost(currentBalance,box.BalanceLimit,operation.Amount,operation.Type))throw new BusinessException("Operation exceeds cashbox limit or creates a negative balance",409);
-        if(!BalanceRules.CanPost(opening?.Amount??0,ledger,new(operation.Date,seq,operation.Type,operation.Amount)))throw new BusinessException("Расход создаёт отрицательный остаток");
+        if(!BalanceRules.CanPost(opening?.Amount??0,window,new(operation.Date,seq,operation.Type,operation.Amount)))throw new BusinessException("Расход создаёт отрицательный остаток");
         var counter=await db.Sequences.SingleOrDefaultAsync(x=>x.CashboxId==box.Id&&x.Type==operation.Type&&x.Year==operation.Date.Year,cancellationToken);
         if(counter==null){counter=new(){CashboxId=box.Id,Type=operation.Type,Year=(short)operation.Date.Year};db.Sequences.Add(counter);}
         counter.LastNumber++;operation.ShiftId=shift.Id;operation.PostingSeq=seq;operation.DocumentNumber=$"{(operation.Type=="income"?"ПКО":"РКО")}-{box.Code}-{operation.Date.Year}-{counter.LastNumber:D6}";

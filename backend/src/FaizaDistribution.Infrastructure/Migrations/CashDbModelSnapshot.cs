@@ -1042,6 +1042,14 @@ namespace FaizaDistribution.Infrastructure.Migrations
 
                     b.HasIndex("CashboxId", "Date", "PostingSeq");
 
+                    b.HasIndex(new[] { "CashboxId", "Date" }, "IX_Operations_PendingApproval")
+                        .HasFilter("\"Status\" = 'pending_approval'");
+
+                    b.HasIndex(new[] { "CashboxId", "Date", "PostingSeq" }, "IX_Operations_PostedLedger")
+                        .HasFilter("\"Status\" = 'posted'");
+
+                    NpgsqlIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CashboxId", "Date", "PostingSeq" }, "IX_Operations_PostedLedger"), new[] { "Id", "Type", "Amount" });
+
                     b.ToTable("Operations", t =>
                         {
                             t.HasCheckConstraint("CK_Amount", "\"Amount\" > 0 AND \"Amount\" <= 9999999999999999.99");
@@ -1135,6 +1143,9 @@ namespace FaizaDistribution.Infrastructure.Migrations
 
                     b.HasIndex("CashboxId", "Date")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "CashboxId", "Date" }, "IX_Shifts_Open")
+                        .HasFilter("\"Status\" = 'open'");
 
                     b.ToTable("Shifts", t =>
                         {
@@ -3297,6 +3308,8 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("CustomerId", "Status");
+
+                    b.HasIndex("WarehouseId", "OrderDate");
 
                     b.HasIndex("WarehouseId", "Status");
 

@@ -98,6 +98,47 @@ public sealed class BalanceService(CashDb db) : IBalanceService
         return result;
     }
 
+    /// <summary>
+    /// SQL окна проведения. Знак движения — как в остальных методах сервиса (income: +, иначе −; CK_Type допускает только
+    /// income/expense). Порядок нарастающего итога совпадает с <see cref="BalanceRules.CanPost(decimal, IEnumerable{PostingItem}, PostingItem)"/>:
+    /// Date, затем PostingSeq (NULL первыми, как в LINQ), Id — только для детерминизма. Читается тот же набор строк
+    /// (CashboxId + Status='posted'), что и раньше, поэтому предикатные блокировки Serializable не меняются.
+    /// </summary>
+    public const string PostingWindowSql = """
+        SELECT COALESCE(MAX(r."PostingSeq"), 0)::bigint AS "MaxSeq",
+               COALESCE(SUM(r."Delta") FILTER (WHERE r."Date" <= @date), 0)::numeric AS "DeltaThroughDate",
+               MIN(r."Running") FILTER (WHERE r."Date" <= @date) AS "MinRunningThroughDate",
+               MIN(r."Running") FILTER (WHERE r."Date" > @date) AS "MinRunningAfterDate"
+        FROM (
+            SELECT o."Date", o."PostingSeq", o."Delta",
+                   SUM(o."Delta") OVER (ORDER BY o."Date", o."PostingSeq" NULLS FIRST, o."Id"
+                                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS "Running"
+            FROM (
+                SELECT "Id", "Date", "PostingSeq", CASE WHEN "Type" = 'income' THEN "Amount" ELSE -"Amount" END AS "Delta"
+                FROM "Operations"
+                WHERE "CashboxId" = @cashboxId AND "Status" = 'posted'
+            ) o
+        ) r
+        """;
+
+    public async Task<PostingWindow> PostingWindowAsync(long cashboxId, DateOnly date, CancellationToken ct = default)
+    {
+        var rows = await db.Database.SqlQueryRaw<PostingWindowRow>(PostingWindowSql,
+                new Npgsql.NpgsqlParameter("cashboxId", cashboxId),
+                new Npgsql.NpgsqlParameter("date", NpgsqlTypes.NpgsqlDbType.Date) { Value = date })
+            .ToListAsync(ct);
+        var row = rows.Single();
+        return new PostingWindow(row.MaxSeq, row.DeltaThroughDate, row.MinRunningThroughDate, row.MinRunningAfterDate);
+    }
+
+    private sealed class PostingWindowRow
+    {
+        public long MaxSeq { get; set; }
+        public decimal DeltaThroughDate { get; set; }
+        public decimal? MinRunningThroughDate { get; set; }
+        public decimal? MinRunningAfterDate { get; set; }
+    }
+
     private IQueryable<CashOperation> Posted(long[] ids) =>
         db.Operations.AsNoTracking().Where(x => ids.Contains(x.CashboxId) && x.Status == "posted");
 }

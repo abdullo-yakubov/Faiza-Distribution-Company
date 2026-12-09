@@ -9,6 +9,8 @@ internal sealed class CashShiftConfiguration : IEntityTypeConfiguration<CashShif
     public void Configure(EntityTypeBuilder<CashShift> builder)
     {
         builder.HasIndex(x => new { x.CashboxId, x.Date }).IsUnique();
+        // F-028: открытые смены (дашборд, проверка здоровья, открытие смены) — маленький частичный индекс.
+        builder.HasIndex(x => new { x.CashboxId, x.Date }, "IX_Shifts_Open").HasFilter("\"Status\" = 'open'");
         builder.HasOne<Cashbox>().WithMany().HasForeignKey(x => x.CashboxId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.OpeningBalance).HasPrecision(18, 2);
         builder.Property(x => x.ClosingBalance).HasPrecision(18, 2);
