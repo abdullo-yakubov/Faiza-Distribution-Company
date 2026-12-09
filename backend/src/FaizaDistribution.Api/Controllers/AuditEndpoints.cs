@@ -89,7 +89,7 @@ public static class AuditEndpoints
     /// <summary>Администратор видит весь журнал, остальные — свои действия, справочники и события назначенных касс.</summary>
     private static async Task<IQueryable<AuditEvent>> Visible(CashDb db,HttpContext ctx,ICashboxAccess access)
     {
-        if(ctx.User.IsInRole("admin"))return db.AuditEvents;
+        if(ctx.User.SeesAllBranches())return db.AuditEvents;
         var user=ctx.UserId();
         var boxes=await access.AllowedCashboxes(user,ctx.RequestAborted);
         var debts=db.Settlements.Visible(await BranchScope.Allowed(ctx,db,access)).Select(x=>x.Id);

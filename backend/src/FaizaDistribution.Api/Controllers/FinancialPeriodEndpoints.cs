@@ -22,7 +22,7 @@ public static partial class ApiEndpoints
             return Results.Ok(await query.OrderByDescending(x => x.EndDate).Take(200).ToListAsync(ctx.RequestAborted));
         });
 
-        app.MapPost("/api/financial-periods/close", [Authorize(Roles = Admin + "," + Accountant)] async
+        app.MapPost("/api/financial-periods/close", [Authorize(Roles = Admin + ",chief_accountant")] async
             (FinancialPeriodCloseInput x, HttpContext ctx, CashDb db, ICashboxAccess access, Audit audit) =>
         {
             var ct = ctx.RequestAborted;
@@ -59,7 +59,7 @@ public static partial class ApiEndpoints
             return Results.Created($"/api/financial-periods/{period.Id}", period);
         });
 
-        app.MapPost("/api/financial-periods/{id:long}/reopen", [Authorize(Roles = Admin + "," + Accountant)] async
+        app.MapPost("/api/financial-periods/{id:long}/reopen", [Authorize(Roles = Admin + ",chief_accountant")] async
             (long id, FinancialPeriodReopenInput x, HttpContext ctx, CashDb db, ICashboxAccess access, Audit audit) =>
         {
             var ct = ctx.RequestAborted;

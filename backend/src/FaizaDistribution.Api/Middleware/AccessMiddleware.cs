@@ -70,8 +70,8 @@ public sealed class AccessMiddleware(RequestDelegate next)
         if(FinancialDutyPolicy.Denies(c.Request.Method, c.Request.Path, roles, security.Value.SeparateAdminDuties))
         { await Deny(c,403,"Администратор не выполняет финансовые операции. Назначьте сотруднику роль бухгалтера или кассира.","separation_of_duties"); return; }
         // ERP-роли (кладовщик, торговый представитель, логист, маркетолог) не видят кассу, финансы и администрирование.
-        if(ErpRoles.ErpOnly(roles) && !ErpRoles.Allows(c.Request.Path,c.Request.Method)) { await Deny(c,403,"Раздел недоступен для вашей роли.","erp_scope"); return; }
-        if(claimAdmin) { await next(c); return; }
+        if(ErpRoles.ErpOnly(roles) && !ErpRoles.Allows(c.Request.Path,c.Request.Method,roles)) { await Deny(c,403,"Раздел недоступен для вашей роли.","erp_scope"); return; }
+        if(claimAdmin||roles.Contains("director")) { await next(c); return; }
         // Касса операции взята из той же выборки; несуществующая операция здесь не проверяется (обработчик вернёт 404).
         long? box = routeOperation.HasValue ? user.OperationCashboxId : requestedBox;
         var allowed = routeOperation.HasValue ? user.OperationCashboxAllowed : user.CashboxAllowed;

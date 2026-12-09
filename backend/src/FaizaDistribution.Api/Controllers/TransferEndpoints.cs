@@ -20,7 +20,7 @@ app.MapGet("/api/transfers", [Authorize] async (HttpContext ctx,CashDb db,ICashb
     if(from.HasValue&&to.HasValue&&from>to)return Results.BadRequest();
     if(status is not null&&!TransferApprovalRules.Statuses.Contains(status))return Results.Problem("Некорректный статус.",statusCode:400);
     var allowed=await access.AllowedCashboxes(ctx.UserId(),ctx.RequestAborted);
-    if(!ctx.User.IsInRole(Admin)&&!cashboxId.HasValue)throw new BusinessException("Выберите доступную кассу.",400);
+    if(!ctx.User.SeesAllBranches()&&!cashboxId.HasValue)throw new BusinessException("Выберите доступную кассу.",400);
     if(cashboxId.HasValue)await access.Require(ctx.UserId(),cashboxId.Value,ctx.RequestAborted);
     var query=db.Transfers.AsNoTracking().Where(t=>allowed.Contains(t.SourceCashboxId)&&allowed.Contains(t.TargetCashboxId)&&(!cashboxId.HasValue||t.SourceCashboxId==cashboxId||t.TargetCashboxId==cashboxId)&&(!from.HasValue||t.Date>=from)&&(!to.HasValue||t.Date<=to)&&(status==null||t.Status==status));
     return await Paged(query.OrderByDescending(t=>t.Date).ThenByDescending(t=>t.Id),page,pageSize,TransferView);

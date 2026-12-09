@@ -11,7 +11,7 @@ namespace FaizaDistribution.Api;
 // Согласование не изменяет остаток: деньги двигает только проведение, которое заново проверяет остаток и лимит.
 public static partial class ApiEndpoints
 {
-    private const string Approvers = Accountant + "," + Manager;
+    private const string Approvers = Accountant + "," + Manager + ",director";
 
     static void MapApproval(WebApplication app)
     {
@@ -48,7 +48,7 @@ public static partial class ApiEndpoints
             if (status is not (null or "pending_approval" or "approved" or "rejected" or "posted" or "all")) return Results.Problem("Некорректный статус.", statusCode: 400);
             var allowed = await access.AllowedCashboxes(ctx.UserId(), ctx.RequestAborted);
             if (cashboxId.HasValue) await access.Require(ctx.UserId(), cashboxId.Value, ctx.RequestAborted);
-            var approver = ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager) || ctx.User.IsInRole(Auditor);
+            var approver = ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager) || ctx.User.IsInRole(Auditor) || ctx.User.IsInRole("director");
             var me = ctx.UserId();
             var overdue = DateTime.UtcNow.AddHours(-24);
             var query = db.Operations.AsNoTracking().Include(x => x.Category).Include(x => x.Counterparty).Include(x => x.Author)
@@ -57,7 +57,7 @@ public static partial class ApiEndpoints
             page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
             var total = await query.CountAsync(ctx.RequestAborted);
             var rows = await query.OrderBy(x => x.SubmittedAt ?? x.CreatedAt).ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ctx.RequestAborted);
-            return Results.Ok(new { page, pageSize, total, items = rows.Select(x => new { operation = x.View(), canDecide = (ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager)) && x.Status == ApprovalRules.Pending && x.CreatedBy != me,
+            return Results.Ok(new { page, pageSize, total, items = rows.Select(x => new { operation = x.View(), canDecide = (ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager) || ctx.User.IsInRole("director")) && x.Status == ApprovalRules.Pending && x.CreatedBy != me,
                 overdue = x.Status == ApprovalRules.Pending && x.SubmittedAt < overdue }) });
         });
 

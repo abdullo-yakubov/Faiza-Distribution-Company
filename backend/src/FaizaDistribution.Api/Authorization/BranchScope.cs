@@ -10,7 +10,7 @@ public static class BranchScope
 {
     public static async Task<long[]?> Allowed(HttpContext ctx, CashDb db, ICashboxAccess access)
     {
-        if (ctx.User.IsInRole("admin")) return null;
+        if (ctx.User.SeesAllBranches()) return null;
         var boxes = await access.AllowedCashboxes(ctx.UserId(), ctx.RequestAborted);
         return await db.Cashboxes.Where(x => boxes.Contains(x.Id)).Select(x => x.BranchId).Distinct().ToArrayAsync(ctx.RequestAborted);
     }

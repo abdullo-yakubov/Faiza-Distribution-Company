@@ -12,13 +12,18 @@ public static class ErpRoles
     public static readonly string[] All = [Storekeeper, SalesRep, Logistician, Marketer];
 
     /// <summary>Роли V8.1, которым доступны кассовые и финансовые разделы (каждый маршрут проверяет их сам).</summary>
-    public static readonly string[] Core = ["admin", "accountant", "cashier", "manager", "auditor"];
+    public static readonly string[] Core = ["admin", "accountant", "cashier", "manager", "auditor", "superadmin", "director", "chief_accountant", "branch_manager"];
+
+    /// <summary>Роль «Кадры» (V11): только раздел сотрудников и собственный профиль, без финансов и кассы.</summary>
+    public const string Hr = "hr";
 
     /// <summary>Названия для первичного заполнения справочника ролей.</summary>
     public static readonly (string Code, string Name)[] Seed =
     [
         ("admin", "Администратор"), ("accountant", "Бухгалтер"), ("manager", "Руководитель"), ("auditor", "Аудитор"), ("cashier", "Кассир"),
         (Storekeeper, "Кладовщик"), (SalesRep, "Торговый представитель"), (Logistician, "Логист"), (Marketer, "Маркетолог"),
+        ("superadmin", "Супер-администратор"), ("director", "Директор"), ("chief_accountant", "Главный бухгалтер"),
+        ("branch_manager", "Руководитель филиала"), (Hr, "Кадры"),
     ];
 
     /// <summary>Маршруты, открытые сотруднику только с ERP-ролями. Остальное — 403 erp_scope.</summary>
@@ -31,6 +36,21 @@ public static class ErpRoles
     static readonly string[] AllowedReads = ["/api/settings", "/api/counterparties"];
 
     public static bool ErpOnly(IReadOnlyCollection<string> roles) => roles.Count > 0 && !roles.Any(Core.Contains);
+
+    /// <summary>Доступ роли «Кадры» (V11): справочник сотрудников только на чтение, раздел /api/hr, профиль и общие справочники.</summary>
+    public static bool Allows(PathString path, string method, IReadOnlyCollection<string> roles)
+    {
+        var read = method is "GET" or "HEAD";
+        var hr = roles.Contains(Hr);
+        if (hr && read && path.Equals("/api/users", StringComparison.OrdinalIgnoreCase)) return true;
+        if (hr && path.StartsWithSegments("/api/hr", StringComparison.OrdinalIgnoreCase)) return true;
+        if (hr && !roles.Any(All.Contains))
+        {
+            if (new[] { "/api/auth", "/api/time", "/api/currencies", "/api/branches", "/api/roles", "/api/profile" }.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase))) return true;
+            return read && (AllowedReads.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase)) || IsColleaguePhoto(path));
+        }
+        return Allows(path, method);
+    }
 
     public static bool Allows(PathString path, string method)
     {

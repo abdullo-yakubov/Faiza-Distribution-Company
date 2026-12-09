@@ -14,14 +14,18 @@ public static partial class ApiEndpoints
 {
     static void MapSecurity(WebApplication app, IConfiguration configuration)
     {
-        app.MapGet("/api/settings/security", [Authorize(Roles = Admin + "," + Auditor)] async (CashDb db, IOptions<SecuritySettings> security, CancellationToken ct) =>
+        app.MapGet("/api/settings/security", [Authorize(Roles = Admin + "," + Auditor + ",chief_accountant")] async (CashDb db, IOptions<SecuritySettings> security, CancellationToken ct) =>
         {
             var org = await db.Organizations.AsNoTracking().SingleAsync(ct);
             return Results.Ok(new { org.IdleLockMinutes, org.SessionAbsoluteHours, org.ApprovalThreshold, requireTwoFactor = security.Value.RequireTwoFactor,
                 separateAdminDuties = security.Value.SeparateAdminDuties });
         });
-        app.MapPut("/api/settings/security", [Authorize(Roles = Admin)] async (SecuritySettingsInput x, CashDb db, Audit audit, HttpContext ctx) =>
+        app.MapPut("/api/settings/security", [Authorize(Roles = Admin + ",chief_accountant")] async (SecuritySettingsInput x, CashDb db, Audit audit, HttpContext ctx) =>
         {
+            // Настройки безопасности меняет только супер-администратор; порог согласования — ещё и главный бухгалтер.
+            var thresholdOnly = x.IdleLockMinutes is null && x.SessionAbsoluteHours is null;
+            if (!ctx.User.IsSuperAdmin() && !(thresholdOnly && ctx.User.IsInRole("chief_accountant")))
+                return Results.Problem(RoleRules.SuperAdminOnly, statusCode: 403);
             if (x.IdleLockMinutes is < 1 or > 60 || x.SessionAbsoluteHours is < 1 or > 24 || x.ApprovalThreshold is not null && (!Money.IsValid(x.ApprovalThreshold.Value)))
                 return Results.Problem("Интервал блокировки 1–60 минут, срок сеанса 1–24 часа, порог согласования — положительная сумма.", statusCode: 400);
             var org = await db.Organizations.SingleAsync(ctx.RequestAborted);

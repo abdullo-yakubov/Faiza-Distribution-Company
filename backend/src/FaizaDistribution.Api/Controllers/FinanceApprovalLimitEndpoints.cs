@@ -16,7 +16,7 @@ public static partial class ApiEndpoints
             Results.Ok(await db.ApprovalLimits.AsNoTracking().OrderBy(x => x.Kind).ThenBy(x => x.Scope).ThenBy(x => x.Threshold)
                 .Select(x => new { x.Id, x.Kind, x.Scope, x.Role, x.UserId, x.BranchId, x.CategoryId, x.Threshold, x.Levels, x.Active, x.CreatedAt }).ToListAsync(ctx.RequestAborted)));
 
-        app.MapPost("/api/approval-limits", [Authorize(Roles = Admin)] async (ApprovalLimitInput x, CashDb db, Audit audit, HttpContext ctx) =>
+        app.MapPost("/api/approval-limits", [Authorize(Roles = Admin + ",chief_accountant")] async (ApprovalLimitInput x, CashDb db, Audit audit, HttpContext ctx) =>
         {
             var kind = x.Kind?.Trim().ToLowerInvariant();
             var scope = x.Scope?.Trim().ToLowerInvariant();
@@ -33,7 +33,7 @@ public static partial class ApiEndpoints
         });
 
         // Правило не удаляется (история решений должна объясняться), а отключается.
-        app.MapPost("/api/approval-limits/{id:long}/deactivate", [Authorize(Roles = Admin)] async (long id, CashDb db, Audit audit, HttpContext ctx) =>
+        app.MapPost("/api/approval-limits/{id:long}/deactivate", [Authorize(Roles = Admin + ",chief_accountant")] async (long id, CashDb db, Audit audit, HttpContext ctx) =>
         {
             var rule = await db.ApprovalLimits.SingleOrDefaultAsync(x => x.Id == id, ctx.RequestAborted);
             if (rule is null) return Results.NotFound();
