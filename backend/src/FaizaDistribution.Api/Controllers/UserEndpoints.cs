@@ -70,6 +70,12 @@ app.MapPatch("/api/users/{id:guid}", [Authorize(Roles = Admin)] async (Guid id, 
     var beforeName=u.FullName;var beforeActive=u.Active;var beforeEmail=u.Email;var beforeRoles=await db.UserRoles.Where(x=>x.UserId==id).Select(x=>x.Role.Code).OrderBy(x=>x).ToArrayAsync();
     var requestedRoles=input.Roles is null?null:RoleRules.Expand(input.Roles);
     var plannedRoles=requestedRoles??beforeRoles;var plannedActive=input.Active??u.Active;
+    // Сначала право на изменение (403), затем правило последнего супер-администратора (409): иначе отказ раскрывает лишнее.
+    if(id!=ctx.UserId()&&RoleRules.CanModify(ctx.User.IsSuperAdmin(),beforeRoles,requestedRoles) is {} denied)
+    {
+        await audit.Add(ctx.UserId(),"user_modify_denied","user",null,new{id,roles=requestedRoles,active=input.Active},new AuditScope(Result:"denied"));
+        return Results.Problem(denied.Message,statusCode:denied.Status);
+    }
     var activeSupers=await db.UserRoles.CountAsync(x=>x.Role.Code==RoleRules.SuperAdmin&&x.User.Active);
     if(RoleRules.KeepsLastSuperAdmin(activeSupers,beforeRoles.Contains(RoleRules.SuperAdmin)&&u.Active,plannedRoles.Contains(RoleRules.SuperAdmin)&&plannedActive) is {} last)
     {
@@ -77,11 +83,6 @@ app.MapPatch("/api/users/{id:guid}", [Authorize(Roles = Admin)] async (Guid id, 
         return Results.Problem(last.Message,statusCode:last.Status);
     }
     if(id==ctx.UserId() && (input.Active==false || requestedRoles!=null&&!requestedRoles.Contains(Admin))) return Results.Problem("Нельзя отключить собственную административную учётную запись.",statusCode:400);
-    if(id!=ctx.UserId()&&RoleRules.CanModify(ctx.User.IsSuperAdmin(),beforeRoles,requestedRoles) is {} denied)
-    {
-        await audit.Add(ctx.UserId(),"user_modify_denied","user",null,new{id,roles=requestedRoles,active=input.Active},new AuditScope(Result:"denied"));
-        return Results.Problem(denied.Message,statusCode:denied.Status);
-    }
     if(id==ctx.UserId()&&RoleRules.NeedsConfirmation(beforeRoles,plannedRoles)&&!ctx.User.IsSuperAdmin())return Results.Problem(RoleRules.SuperAdminOnly,statusCode:403);
     if(RoleRules.NeedsConfirmation(beforeRoles,plannedRoles)&&await ConfirmActor(db,ctx,input.ConfirmPassword,audit) is {} unconfirmed)return unconfirmed;
     if(input.FullName is not null && (string.IsNullOrWhiteSpace(input.FullName)||input.FullName.Trim().Length>160||input.FullName.Contains('\0'))) return Results.Problem("Укажите имя пользователя длиной до 160 символов.",statusCode:400);

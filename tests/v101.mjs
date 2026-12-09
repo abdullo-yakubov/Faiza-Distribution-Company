@@ -67,9 +67,9 @@ try {
   await expect(`/distribution/partners/${client}`, {method: 'PUT', ...as(manager), body: {isCustomer: true, isSupplier: false, isManufacturer: false, paymentTermsDays: 7, creditLimit: null, status: 'active', note: null}});
 
   // ---------- Роли ----------
-  await test('Roles: the directory lists all nine roles, including the ERP roles', async () => {
+  await test('Roles: the directory lists the nine base roles and the five V11 management roles', async () => {
     const codes = (await expect('/roles')).map(r => r.code).sort();
-    assert.deepEqual(codes, ['accountant', 'admin', 'auditor', 'cashier', 'logistician', 'manager', 'marketer', 'sales_rep', 'storekeeper']);
+    assert.deepEqual(codes, ['accountant', 'admin', 'auditor', 'branch_manager', 'cashier', 'chief_accountant', 'director', 'hr', 'logistician', 'manager', 'marketer', 'sales_rep', 'storekeeper', 'superadmin']);
   });
 
   // ---------- CRM (M06) ----------

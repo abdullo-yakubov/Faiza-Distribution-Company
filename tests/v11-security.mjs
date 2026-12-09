@@ -14,7 +14,7 @@ const integration = (client, secret) => ({auth: null, headers: {Authorization: `
 const party = (externalId, system = 'erp1') => ({system, externalId, name: 'ООО «Интеграция ' + externalId + '»', kind: 'client', taxCode: null});
 
 try {
-  await api.bootstrapAdmin();
+  const root = await api.bootstrapAdmin();
   const currency = (await expect('/currencies'))[0];
   const box = (await expect('/cashboxes', {method: 'POST', body: {name: 'Касса V11 security', currencyId: currency.id, branchId: 1}}, 201)).id;
   const service = await api.employee(['accountant'], [box]);
@@ -132,7 +132,8 @@ try {
   await test('F-016: /auth/permissions requires authentication and matches the UI matrix for all nine roles', async () => {
     assert.equal((await request('/auth/permissions', {auth: null})).status, 401);
     for (const role of ['admin', 'accountant', 'cashier', 'manager', 'auditor', 'storekeeper', 'sales_rep', 'logistician', 'marketer']) {
-      const user = role === 'admin' ? {token: api.state.token} : await api.employee([role], [box]);
+      // The seeded administrator is also superadmin (V11 roles); a plain admin is created by the superadmin with password confirmation.
+      const user = role === 'admin' ? await api.employee(['admin'], [], {confirmPassword: root.password}) : await api.employee([role], [box]);
       const effective = await expect('/auth/permissions', as(user));
       assert.deepEqual(effective.roles, [role]);
       const expected = Object.keys(sectionRoles).filter(page => sectionRoles[page].includes(role)).sort();

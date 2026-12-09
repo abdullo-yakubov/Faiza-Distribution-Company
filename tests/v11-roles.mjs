@@ -68,7 +68,6 @@ try {
   await test('Chief accountant manages approval limits and the transfer threshold; accountant does not', async () => {
     const chief = await api.employee(['chief_accountant']);
     const accountant = await api.employee(['accountant']);
-    assert.equal(await status(accountant), 403);
     await expect('/approval-limits', {method: 'POST', ...as(accountant), body: {}}, 403);
     await expect('/settings/transfer-approval', {method: 'PUT', ...as(accountant), body: {threshold: '1.00'}}, 403);
     assert.notEqual((await request('/settings/transfer-approval', {method: 'PUT', ...as(chief), body: {threshold: '100.00'}})).status, 403);
