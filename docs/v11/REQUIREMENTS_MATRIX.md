@@ -10,14 +10,14 @@
 | F-006 | Reconcile ledger, cashbook, balances, and closed shifts | VERIFIED | `/api/reports/cash-reconciliation` and 10 ledger checks pass |
 | F-007 | Validate accounting forms and legal compliance | BLOCKED_OWNER_ACTION | Educational label retained; official forms need external professional validation |
 | F-008 | Enforce authentication by default | VERIFIED | Fallback policy and public-route allowlist verified by security and catalog sweeps |
-| F-009 | Resolve refresh-token concurrency risks | NOT_STARTED | Cross-tab test and server reconciliation |
-| F-010 | Verify rate limiting, CSRF, and password hashing | PARTIAL | Reproduce current behavior and measure production configuration |
-| F-011 | Enforce AI read-only access | NOT_STARTED | Server-side capability allowlist and tests |
+| F-009 | Resolve refresh-token concurrency risks | IMPLEMENTED | 053e633: single-flight refresh per tab, Web Locks + localStorage cross-tab serialization, 409 refresh_superseded retry; reuse detection kept (race window default off). Evidence: `RefreshRotationTests`, `frontend/tests/api.test.js` pass; live multi-tab API run pending |
+| F-010 | Verify rate limiting, CSRF, and password hashing | IMPLEMENTED | Facts recorded in SECURITY_AUDIT.md (fixed-window per-IP limits, login lockout, CSRF header + Origin on cookie routes, PBKDF2-SHA512 600k). Hardened: Production refuses SameSite=None refresh cookie. `SecurityConfigurationTests` pass |
+| F-011 | Enforce AI read-only access | IMPLEMENTED | 20ac51b: read-only tool allowlist, mutation/injection/secret refusal before tools, per-tool scope check, audit `assistant_refused`. `AssistantPolicyTests` pass; API case in `tests/v11-security.mjs` written, not yet run |
 | F-012 | Implement or verify CRM branch isolation | VERIFIED | V10.1 suite proves positive and cross-branch isolation |
-| F-013 | Implement scoped integration authentication | NOT_STARTED | Design dedicated service identity and scopes |
+| F-013 | Implement scoped integration authentication | IMPLEMENTED | `IntegrationClient` service accounts: SHA-256 hashed 256-bit secret shown once, six scopes, own-system binding, two-secret rotation window, per-client limit, audit of calls/denials; admin API `/api/integration-clients`; migration `V11IntegrationClients`. xUnit pass; `tests/v11-security.mjs` not yet run |
 | F-014 | Scan secrets throughout Git history | NOT_STARTED | Preserve history; scan with redaction |
 | F-015 | Audit and safely update dependencies | NOT_STARTED | NuGet/npm audit and controlled upgrades |
-| F-016 | Establish server-authoritative permissions | NOT_STARTED | Server contract and UI parity tests |
+| F-016 | Establish server-authoritative permissions | IMPLEMENTED | `GET /api/auth/permissions` (`PermissionCatalog`, roles from DB, separation of duties); UI navigation/abilities consume it, local matrix only as fallback. xUnit + `frontend/tests/permissions.test.js` pass; API parity test written, not yet run; per-route ERP parity remains |
 | F-017 | Complete four ERP role workspaces | NOT_STARTED | Role workflows and server/UI acceptance tests |
 | F-018 | Complete sales, shipment, delivery, and return workflows | NOT_STARTED | End-to-end ERP workflow implementation |
 | F-019 | Complete warehouse documents and master data | NOT_STARTED | WMS API/UI and FIFO/FEFO/reservation tests |
