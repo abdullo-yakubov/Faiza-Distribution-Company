@@ -4,11 +4,13 @@ import {dateText, money, today} from '../utils/format.js';
 import {Loading, Select, boxOptions} from '../components/PageParts.jsx';
 import {ExportButtons, usePeriod} from '../components/Finance.jsx';
 import {Pager} from '../components/ui.jsx';
+import {StatusBadge} from '../components/StatusBadge.jsx';
+import {TransferApprovals} from '../components/TransferApprovals.jsx';
 import {t} from '../i18n/index.js';
 
-const emptyForm = () => ({sourceCashboxId: '', targetCashboxId: '', amount: '', description: '', date: today(), requestKey: crypto.randomUUID()});
+const emptyForm = () => ({sourceCashboxId: '', targetCashboxId: '', amount: '', description: '', date: today(), submitForApproval: false, requestKey: crypto.randomUUID()});
 
-export function TransfersPage({boxes, currency = 'TJS', admin = false, canWrite = false}) {
+export function TransfersPage({boxes, currency = 'TJS', admin = false, canWrite = false, userId = '', approver = false, showApprovals = false}) {
   const [rows, setRows] = useState(null);
   const [filterBox, setFilterBox] = useState(admin ? 'all' : String(boxes[0]?.id || ''));
   const [form, setForm] = useState(emptyForm);
@@ -16,6 +18,7 @@ export function TransfersPage({boxes, currency = 'TJS', admin = false, canWrite 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [page, setPage] = useState({index: 1, total: 0});
+  const [approvalRevision, setApprovalRevision] = useState(0);
   const [period, periodInputs] = usePeriod();
   const reportQuery = new URLSearchParams({...period, ...(filterBox === 'all' ? {} : {cashboxId: filterBox})}).toString();
   useEffect(() => setPage(current => ({...current, index: 1})), [reportQuery]);
@@ -45,8 +48,9 @@ export function TransfersPage({boxes, currency = 'TJS', admin = false, canWrite 
     setMessage('');
     try {
       const result = await api('/transfers', {method: 'POST', body: {...form, sourceCashboxId: Number(form.sourceCashboxId), targetCashboxId: Number(form.targetCashboxId)}});
-      setMessage(`${t('Перевод №')} ${result.id} ${t('проведён.')}`);
-      setForm(current => ({...current, amount: '', description: '', requestKey: crypto.randomUUID()}));
+      setMessage(result.status === 'pending_approval' ? `${t('Перевод №')} ${result.id} ${t('отправлен на согласование. Остатки изменятся после решения другого сотрудника.')}` : `${t('Перевод №')} ${result.id} ${t('проведён.')}`);
+      setForm(current => ({...current, amount: '', description: '', submitForApproval: false, requestKey: crypto.randomUUID()}));
+      setApprovalRevision(v => v + 1);
       await load();
     } catch (failure) {
       setMessage(failure.message);
@@ -66,22 +70,25 @@ export function TransfersPage({boxes, currency = 'TJS', admin = false, canWrite 
           <label className="field"><span>{t('Дата')}</span><input required type="date" max={today()} value={form.date} onChange={e => set('date')(e.target.value)}/></label>
         </div>
         <label className="field"><span>{t('Основание')}</span><textarea required maxLength={500} value={form.description} onChange={e => set('description')(e.target.value)}/></label>
-        <button className="button primary" disabled={busy}>{busy ? t('Проведение…') : t('Провести перевод')}</button>
+        <label className="checkbox-label"><input type="checkbox" checked={form.submitForApproval} onChange={e => set('submitForApproval')(e.target.checked)}/>{t('Отправить на согласование')}</label>
+        <button className="button primary" disabled={busy}>{busy ? t('Проведение…') : form.submitForApproval ? t('Отправить перевод') : t('Провести перевод')}</button>
         {message && <p className="form-hint" role="status">{message}</p>}
       </form>
-      <div className="v5-note"><h3>{t('Условия проведения')}</h3><p>{t('В обеих кассах должна быть открыта смена. Расход и приход создаются одновременно. Ошибочный перевод исправляется обратным переводом.')}</p></div>
+      <div className="v5-note"><h3>{t('Условия проведения')}</h3><p>{t('В обеих кассах должна быть открыта смена. Расход и приход создаются одновременно. Ошибочный перевод исправляется обратным переводом.')}</p><p>{t('Сумма от порога организации уходит на согласование: перевод проводит другой бухгалтер или администратор, автор не может согласовать свой перевод.')}</p></div>
     </div>}
+    {showApprovals && <TransferApprovals boxName={boxName} currency={currency} userId={userId} approver={approver} revision={approvalRevision} onChanged={() => load()}/>}
     <Select label={t('Касса в истории')} value={filterBox} onChange={setFilterBox} placeholder="" options={[...(admin ? [['all', t('Все кассы')]] : []), ...boxes.map(x => [x.id, x.name])]}/>
     <div className="table-filters report-period">{periodInputs}<ExportButtons path="transfers" name="Faiza-Transfers" query={reportQuery} onError={setError}/></div>
     {error && <p className="error" role="alert">{error}</p>}
     {rows === null ? <Loading/> : rows.length === 0 ? <div className="empty">{t('Переводов пока нет.')}</div> :
       <div className="table-scroll"><table>
-        <thead><tr><th>{t('Перевод')}</th><th>{t('Маршрут')}</th><th>{t('Сумма')}</th><th>{t('Основание')}</th><th>{t('Документы')}</th></tr></thead>
+        <thead><tr><th>{t('Перевод')}</th><th>{t('Маршрут')}</th><th>{t('Сумма')}</th><th>{t('Основание')}</th><th>{t('Состояние')}</th><th>{t('Документы')}</th></tr></thead>
         <tbody>{rows.map(x => <tr key={x.id}>
           <td><strong>№ {x.id}</strong><small>{dateText(x.date)}</small></td>
           <td>{boxName(x.sourceCashboxId)} → {boxName(x.targetCashboxId)}</td>
           <td>{money(x.amount)} {currency}</td><td className="details-text">{x.description}</td>
-          <td><small>{t('Расход №')} {x.sourceOperationId}{t(', приход №')} {x.targetOperationId}</small></td>
+          <td><StatusBadge status={x.status || 'posted'}/>{x.rejectionReason && <small>{x.rejectionReason}</small>}</td>
+          <td>{x.sourceOperationId ? <small>{t('Расход №')} {x.sourceOperationId}{t(', приход №')} {x.targetOperationId}</small> : <small className="muted">{t('Документы создаются при проведении')}</small>}</td>
         </tr>)}</tbody>
       </table><Pager index={page.index} total={page.total} onChange={index => setPage(current => ({...current, index}))}/></div>}
   </section>;

@@ -5,8 +5,9 @@ import {Select, boxOptions} from '../components/PageParts.jsx';
 import {ExportButtons, usePeriod} from '../components/Finance.jsx';
 import {t} from '../i18n/index.js';
 import {StatusBadge} from '../components/StatusBadge.jsx';
+import {FinancialPeriods} from '../components/FinancialPeriods.jsx';
 
-export function ShiftsPage({boxes, currency = 'TJS', canWrite}) {
+export function ShiftsPage({boxes, currency = 'TJS', canWrite, userId = '', showPeriods = false, canManagePeriods = false}) {
   const [box, setBox] = useState(String(boxes[0]?.id || ''));
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(null);
@@ -91,5 +92,6 @@ export function ShiftsPage({boxes, currency = 'TJS', canWrite}) {
         {['opening', 'income', 'expense', 'expected', 'actual'].map(name => <td className="numeric" key={name}>{money(x[name])}</td>)}<td>{money(x.difference)}<small>{x.note}</small></td><td><small>{x.openedBy}</small>{x.closedBy && <small>{x.closedBy}</small>}</td>
       </tr>)}</tbody>
     </table>{!rows.length && <div className="empty">{t('За выбранный период смен нет.')}</div>}</div>
+    {showPeriods && <FinancialPeriods boxes={boxes} userId={userId} canManage={canManagePeriods}/>}
   </section>;
 }
