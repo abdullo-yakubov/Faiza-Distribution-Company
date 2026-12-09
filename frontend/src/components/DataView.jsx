@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Search, RefreshCw, ServerCrash, ShieldAlert} from './icons.jsx';
+import {Search, RefreshCw, ServerCrash, ShieldAlert, ChevronLeft, ChevronRight} from './icons.jsx';
 import {Empty} from './ui.jsx';
 import {records} from '../utils/format.js';
 import {t} from '../i18n/index.js';
@@ -46,7 +46,28 @@ export function Tabs({tabs, value, onChange, label}) {
 
 // Таблица справочника или журнала: поиск по видимым полям, сортировка сервером, пустое и ошибочное состояния.
 // columns: [{key, label, render?, numeric?, search?}]; rows приходят из useResource.
-export function DataView({state, onRetry, columns, title, hint, empty, searchPlaceholder, toolbar, rowKey = row => row.id, onRow, serverSearch = false, query: controlledQuery, onQueryChange}) {
+// V11 (F-020): страницы серверного списка. Кнопки с подписью для экранного диктора, номер страницы объявляется вежливо.
+export function Pager({page, pageSize, total, onPage}) {
+  if (total == null) return null;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  return <nav className="pagination fz-pager" aria-label={t('Страницы списка')}>
+    <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={t('Предыдущая страница')} title={t('Предыдущая страница')}><ChevronLeft size={18} aria-hidden="true"/></button>
+    <span aria-live="polite">{t('Страница')} {Math.min(page, pages)} {t('из')} {pages}</span>
+    <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={t('Следующая страница')} title={t('Следующая страница')}><ChevronRight size={18} aria-hidden="true"/></button>
+  </nav>;
+}
+
+// Выбор порядка сортировки серверного списка: options — [[value, label]].
+export function SortSelect({value, onChange, options}) {
+  return <label className="fz-inline-select"><span>{t('Порядок')}</span>
+    <select value={value} onChange={event => onChange(event.target.value)}>{options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>;
+}
+
+export function DataView({state, onRetry, columns, title, hint, empty, searchPlaceholder, toolbar, rowKey = row => row.id, onRow, serverSearch: serverSearchProp = false, query: queryProp, onQueryChange: onQueryProp, paged, sortOptions}) {
+  // paged — результат usePagedList: поиск и сортировка выполняются сервером, внизу — страницы и общее число записей.
+  const serverSearch = serverSearchProp || Boolean(paged);
+  const controlledQuery = paged ? paged.query : queryProp;
+  const onQueryChange = paged ? paged.setQuery : onQueryProp;
   const [query, setQuery] = useState('');
   const rows = Array.isArray(state.data) ? state.data : [];
   const search = serverSearch ? (controlledQuery || '') : query;
@@ -61,19 +82,23 @@ export function DataView({state, onRetry, columns, title, hint, empty, searchPla
       <div>{title && <h2>{title}</h2>}{hint && <p>{hint}</p>}</div>
       <div className="fz-data-tools">
         {toolbar}
+        {paged && sortOptions && <SortSelect value={paged.sort} onChange={paged.setSort} options={sortOptions}/>}
         <label className="fz-search-field"><Search size={16} aria-hidden="true"/><span className="sr-only">{t('Поиск')}</span>
           <input type="search" value={search} onChange={e => serverSearch ? onQueryChange?.(e.target.value) : setQuery(e.target.value)} placeholder={searchPlaceholder || t('Поиск по таблице')}/></label>
       </div>
     </div>
     {state.status === 'loading' ? <Skeleton/> : state.status === 'error' ? <LoadError error={state.error} onRetry={onRetry}/> :
-      !visible.length ? <Empty text={search ? t('По запросу ничего не найдено. Измените условия поиска.') : (empty ?? t('Нет записей.'))}/> :
+      !visible.length ? <><Empty text={search ? t('По запросу ничего не найдено. Измените условия поиска.') : (empty ?? t('Нет записей.'))}/>
+        {paged && paged.page > 1 && <div className="table-footer"><span>{records(paged.total ?? 0)}</span><Pager page={paged.page} pageSize={paged.pageSize} total={Math.max(paged.total ?? 0, (paged.page - 1) * paged.pageSize + 1)} onPage={paged.setPage}/></div>}</> :
       <>
-        <div className="table-scroll"><table className="fz-table">
-          <thead><tr>{columns.map(c => <th key={c.key} className={c.numeric ? 'numeric' : undefined}>{c.label}</th>)}</tr></thead>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label={title || t('Таблица')}><table className="fz-table">{title && <caption className="sr-only">{title}</caption>}
+          <thead><tr>{columns.map(c => <th key={c.key} scope="col" className={c.numeric ? 'numeric' : undefined}>{c.label}</th>)}</tr></thead>
           <tbody>{visible.map(row => <tr key={rowKey(row)} className={onRow ? 'fz-row-link' : undefined} onClick={onRow ? () => onRow(row) : undefined}>
             {columns.map(c => <td key={c.key} data-label={c.label} className={c.numeric ? 'numeric' : undefined}>{c.render ? c.render(row) : row[c.key] ?? '—'}</td>)}</tr>)}</tbody>
         </table></div>
-        <div className="table-footer"><span>{records(visible.length)}{visible.length !== rows.length ? ' ' + t('из') + ' ' + rows.length : ''}</span></div>
+        <div className="table-footer">{paged && paged.total != null
+          ? <><span>{records(paged.total)}</span><Pager page={paged.page} pageSize={paged.pageSize} total={paged.total} onPage={paged.setPage}/></>
+          : <span>{records(visible.length)}{visible.length !== rows.length ? ' ' + t('из') + ' ' + rows.length : ''}</span>}</div>
       </>}
   </section>;
 }

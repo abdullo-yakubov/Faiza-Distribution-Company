@@ -11,8 +11,11 @@ public static partial class DistributionApi
     static void MapPartners(RouteGroupBuilder api)
     {
         // Профиль партнёра расширяет существующего контрагента (D-004), второго справочника нет.
-        api.MapGet("/partners", async (string? role, string? segment, string? channel, CashDb db, CancellationToken ct) =>
+        // V11 (F-020): q (название, ИНН, контакт, регион), status, sort (name_asc | name_desc), page, pageSize; без page — прежний массив до 1000 строк.
+        api.MapGet("/partners", async (string? role, string? segment, string? channel, string? status, string? q, string? sort, int? page, int? pageSize, CashDb db, CancellationToken ct) =>
         {
+            var term = ListQuery.Search(q);
+            var order = ListQuery.Sort(sort, "name_asc", "name_asc", "name_desc");
             var query = db.Set<PartnerProfile>().AsNoTracking();
             query = role switch
             {
@@ -21,11 +24,18 @@ public static partial class DistributionApi
             };
             if (!string.IsNullOrEmpty(segment)) query = query.Where(p => p.Segment == segment);
             if (!string.IsNullOrEmpty(channel)) query = query.Where(p => p.Channel == channel);
-            return Results.Ok(await query.OrderBy(p => p.Counterparty.Name).Take(1000).Select(p => new
+            if (!string.IsNullOrEmpty(status)) query = query.Where(p => p.Status == status);
+            if (term is not null)
+            {
+                var t = term.ToUpper();
+                query = query.Where(p => p.Counterparty.Name.ToUpper().Contains(t) || p.Counterparty.TaxCode == term || p.Counterparty.Contact!.ToUpper().Contains(t) || p.Region!.ToUpper().Contains(t));
+            }
+            query = order == "name_desc" ? query.OrderByDescending(p => p.Counterparty.Name).ThenByDescending(p => p.CounterpartyId) : query.OrderBy(p => p.Counterparty.Name).ThenBy(p => p.CounterpartyId);
+            return await ListResult(query.Select(p => new
             {
                 p.CounterpartyId, name = p.Counterparty.Name, p.Counterparty.TaxCode, p.Counterparty.Contact, counterpartyActive = p.Counterparty.Active,
                 p.IsCustomer, p.IsSupplier, p.IsManufacturer, p.PaymentTermsDays, p.CreditLimit, p.Status, p.Note, p.Segment, p.Channel, p.Region, p.Address,
-            }).ToListAsync(ct));
+            }), page, pageSize, 1000, ct);
         }).RequireAuthorization(p => p.RequireRole(PartnerReaders.Split(',')));
         // V10.1.1: сводка клиентской базы по ABC-сегментам и каналам продаж (для CRM и маркетинга).
         api.MapGet("/partners/segments", async (CashDb db, CancellationToken ct) =>
@@ -144,9 +154,12 @@ public static partial class DistributionApi
     static void MapStock(RouteGroupBuilder api)
     {
         // Сводный остаток: в наличии, в резерве, доступно, карантин, заблокировано, в пути (перемещения между складами).
-        api.MapGet("/stock", async (long? warehouseId, long? productId, bool? belowMinimum, HttpContext ctx, CashDb db) =>
+        // V11 (F-020): q (товар, артикул), sort (product_asc | product_desc | available_asc | available_desc), page, pageSize.
+        api.MapGet("/stock", async (long? warehouseId, long? productId, bool? belowMinimum, string? q, string? sort, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
             var ct = ctx.RequestAborted;
+            var term = ListQuery.Search(q);
+            var order = ListQuery.Sort(sort, "product_asc", "product_asc", "product_desc", "available_asc", "available_desc");
             var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
             var balances = db.Set<StockBalance>().AsNoTracking().Where(b => warehouses.Contains(b.WarehouseId));
             if (warehouseId.HasValue) balances = balances.Where(b => b.WarehouseId == warehouseId);
@@ -167,30 +180,100 @@ public static partial class DistributionApi
             var products = await db.Set<Product>().AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
             var keys = rows.Select(r => (r.WarehouseId, r.ProductId)).Union(transit.Select(t => (t.WarehouseId, t.ProductId)))
                 .Where(k => (!warehouseId.HasValue || k.WarehouseId == warehouseId) && (!productId.HasValue || k.ProductId == productId));
+            var byKey = rows.ToDictionary(x => (x.WarehouseId, x.ProductId));
+            var transitByKey = transit.GroupBy(x => (x.WarehouseId, x.ProductId)).ToDictionary(g => g.Key, g => g.Sum(x => x.quantity));
             var result = keys.Select(k =>
             {
-                var r = rows.SingleOrDefault(x => x.WarehouseId == k.WarehouseId && x.ProductId == k.ProductId);
+                var r = byKey.GetValueOrDefault(k);
                 var p = products[k.ProductId];
                 var available = (r?.onHand ?? 0) - (r?.reserved ?? 0);
                 return new
                 {
                     k.WarehouseId, k.ProductId, product = p.Name, p.Sku, unit = p.BaseUnit, onHand = r?.onHand ?? 0, reserved = r?.reserved ?? 0, available,
-                    quarantine = r?.quarantine ?? 0, blocked = r?.blocked ?? 0, inTransit = transit.Where(t => t.WarehouseId == k.WarehouseId && t.ProductId == k.ProductId).Sum(t => t.quantity),
+                    quarantine = r?.quarantine ?? 0, blocked = r?.blocked ?? 0, inTransit = transitByKey.GetValueOrDefault(k),
                     minStock = p.MinStock, belowMinimum = p.MinStock > 0 && available < p.MinStock,
                 };
-            }).Where(x => belowMinimum != true || x.belowMinimum).OrderBy(x => x.product).ToList();
-            return Results.Ok(result);
+            }).Where(x => (belowMinimum != true || x.belowMinimum)
+                && (term == null || x.product.Contains(term, StringComparison.CurrentCultureIgnoreCase) || x.Sku.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            var sorted = (order switch
+            {
+                "product_desc" => result.OrderByDescending(x => x.product).ThenByDescending(x => x.WarehouseId),
+                "available_asc" => result.OrderBy(x => x.available).ThenBy(x => x.product),
+                "available_desc" => result.OrderByDescending(x => x.available).ThenBy(x => x.product),
+                _ => result.OrderBy(x => x.product).ThenBy(x => x.WarehouseId),
+            }).ToList();
+            return ListResult(sorted, page, pageSize);
         }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
-        api.MapGet("/stock/lots", async (long warehouseId, long? productId, HttpContext ctx, CashDb db) =>
+        // V11 (F-019, F-020): партии по FEFO; expiringDays — только партии со сроком не позже сегодня + N (включая просроченные);
+        // q (товар, партия), page, pageSize. Без page — прежний массив до 2000 строк. expiry: expired | expiring | ok | none.
+        api.MapGet("/stock/lots", async (long warehouseId, long? productId, int? expiringDays, string? q, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
             if (!await VisibleWarehouses(db, await Branches(ctx, db)).AnyAsync(w => w.Id == warehouseId, ctx.RequestAborted)) return Results.NotFound();
+            var term = ListQuery.Search(q);
+            if (expiringDays is < 0 or > 3650) throw new BusinessException("Горизонт сроков годности: от 0 до 3650 дней.", 400);
+            var today = Local.Today;
             var query = db.Set<StockBalance>().AsNoTracking().Where(b => b.WarehouseId == warehouseId && b.OnHand > 0);
             if (productId.HasValue) query = query.Where(b => b.ProductId == productId);
-            return Results.Ok(await query.OrderBy(b => b.ProductId).ThenBy(b => b.Lot.ExpiryDate).Select(b => new
+            if (expiringDays is { } days) { var until = today.AddDays(days); query = query.Where(b => b.Lot.ExpiryDate != null && b.Lot.ExpiryDate <= until); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(b => b.Product.Name.ToUpper().Contains(t) || b.Lot.LotNumber.ToUpper().Contains(t)); }
+            var rows = query.OrderBy(b => b.ProductId).ThenBy(b => b.Lot.ExpiryDate).ThenBy(b => b.Id).Select(b => new
             {
                 balanceId = b.Id, b.ProductId, product = b.Product.Name, b.LotId, b.Lot.LotNumber, b.Lot.ExpiryDate, b.LocationId, location = b.Location.Code, zone = b.Location.Zone.Code,
                 b.State, b.OnHand, b.Reserved, available = b.OnHand - b.Reserved,
-            }).Take(2000).ToListAsync(ctx.RequestAborted));
+            });
+            return await ListResult(rows, page, pageSize, 2000, ctx.RequestAborted, b => new
+            {
+                b.balanceId, b.ProductId, b.product, b.LotId, b.LotNumber, b.ExpiryDate, b.LocationId, b.location, b.zone, b.State, b.OnHand, b.Reserved, b.available,
+                expiry = ExpiryRules.Status(b.ExpiryDate, today, ExpiryRules.WarningDays),
+            });
+        }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
+
+        // V11 (F-019): журнал активных резервов по видимым складам — что, под какой заказ и из какой партии (FEFO) отложено.
+        // Торговый представитель видит только резервы своих заказов. q (заказ, клиент, товар, партия), page, pageSize.
+        api.MapGet("/stock/reservations", async (long? warehouseId, long? productId, string? q, HttpContext ctx, CashDb db, int page = 1, int pageSize = 50) =>
+        {
+            var term = ListQuery.Search(q);
+            var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
+            var query = db.StockReservations.AsNoTracking().Where(r => r.Status == "active" && warehouses.Contains(r.StockBalance.WarehouseId)
+                && (warehouseId == null || r.StockBalance.WarehouseId == warehouseId) && (productId == null || r.StockBalance.ProductId == productId));
+            if (OwnOrdersOnly(ctx) is { } rep) query = query.Where(r => r.SalesOrderLine.SalesOrder.RepresentativeId == rep || r.SalesOrderLine.SalesOrder.CreatedBy == rep);
+            if (term is not null)
+            {
+                var t = term.ToUpper();
+                query = query.Where(r => r.SalesOrderLine.SalesOrder.Number.ToUpper().Contains(t) || r.SalesOrderLine.SalesOrder.Customer.Name.ToUpper().Contains(t)
+                    || r.StockBalance.Product.Name.ToUpper().Contains(t) || r.StockBalance.Lot.LotNumber.ToUpper().Contains(t));
+            }
+            (page, pageSize) = ListQuery.Normalize(page, pageSize);
+            var total = await query.CountAsync(ctx.RequestAborted);
+            var items = await query.OrderBy(r => r.StockBalance.Lot.ExpiryDate == null).ThenBy(r => r.StockBalance.Lot.ExpiryDate).ThenBy(r => r.Id)
+                .Skip((page - 1) * pageSize).Take(pageSize).Select(r => new
+                {
+                    r.Id, r.SalesOrderLine.SalesOrderId, order = r.SalesOrderLine.SalesOrder.Number, customer = r.SalesOrderLine.SalesOrder.Customer.Name,
+                    r.StockBalance.WarehouseId, r.StockBalance.ProductId, product = r.StockBalance.Product.Name, lot = r.StockBalance.Lot.LotNumber, r.StockBalance.Lot.ExpiryDate,
+                    location = r.StockBalance.Location.Zone.Code + " / " + r.StockBalance.Location.Code, remaining = r.Quantity - r.ConsumedQuantity, r.CreatedAt,
+                }).ToListAsync(ctx.RequestAborted);
+            return Results.Ok(new { page, pageSize, total, items });
+        }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
+
+        // V11 (F-019, F-022): сигналы кладовщика по видимым складам — просроченные и истекающие партии с остатком,
+        // черновики и перемещения в пути. Числа считаются из остатков и документов, без оценок.
+        api.MapGet("/stock/alerts", async (HttpContext ctx, CashDb db) =>
+        {
+            var ct = ctx.RequestAborted;
+            var today = Local.Today;
+            var until = today.AddDays(ExpiryRules.WarningDays);
+            var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
+            var lots = db.Set<StockBalance>().AsNoTracking().Where(b => warehouses.Contains(b.WarehouseId) && b.OnHand > 0 && b.Lot.ExpiryDate != null);
+            var documents = db.Set<StockDocument>().AsNoTracking().Where(d => warehouses.Contains(d.WarehouseId) || d.TargetWarehouseId != null && warehouses.Contains(d.TargetWarehouseId.Value));
+            return Results.Ok(new
+            {
+                warningDays = ExpiryRules.WarningDays,
+                expiredLots = await lots.CountAsync(b => b.Lot.ExpiryDate < today, ct),
+                expiringLots = await lots.CountAsync(b => b.Lot.ExpiryDate >= today && b.Lot.ExpiryDate <= until, ct),
+                draftDocuments = await documents.CountAsync(d => d.Status == "draft", ct),
+                inTransitDocuments = await documents.CountAsync(d => d.Status == "in_transit", ct),
+                activeReservations = await db.StockReservations.CountAsync(r => r.Status == "active" && warehouses.Contains(r.StockBalance.WarehouseId), ct),
+            });
         }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
         api.MapGet("/stock/movements", async (long? warehouseId, long? productId, string? documentType, long? documentId, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
@@ -220,16 +303,28 @@ public static partial class DistributionApi
             return Results.Ok(new { checkedBalances = balances.Count, consistent = differences.Count == 0 && orphan.Count == 0, differences, orphan });
         }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
 
-        api.MapGet("/stock-documents", async (string? kind, string? status, long? warehouseId, HttpContext ctx, CashDb db) =>
+        // V11 (F-020): q (номер, основание), from, to, sort (id_desc | date_desc | date_asc), page, pageSize; без page — прежний массив до 500 строк.
+        api.MapGet("/stock-documents", async (string? kind, string? status, long? warehouseId, DateOnly? from, DateOnly? to, string? q, string? sort, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
+            var term = ListQuery.Search(q);
+            var order = ListQuery.Sort(sort, "id_desc", "id_desc", "date_desc", "date_asc");
             var branches = await Branches(ctx, db);
             var warehouses = VisibleWarehouses(db, branches).Select(w => w.Id);
             var query = db.Set<StockDocument>().AsNoTracking().Where(d => warehouses.Contains(d.WarehouseId) || d.TargetWarehouseId != null && warehouses.Contains(d.TargetWarehouseId.Value));
             if (!string.IsNullOrEmpty(kind)) query = query.Where(d => d.Kind == kind);
             if (!string.IsNullOrEmpty(status)) query = query.Where(d => d.Status == status);
             if (warehouseId.HasValue) query = query.Where(d => d.WarehouseId == warehouseId || d.TargetWarehouseId == warehouseId);
-            return Results.Ok(await query.OrderByDescending(d => d.Id).Take(500)
-                .Select(d => new { d.Id, d.Number, d.Kind, d.WarehouseId, d.TargetWarehouseId, d.Date, d.Status, d.Reason, d.CorrectsDocumentId, lines = d.Lines.Count }).ToListAsync(ctx.RequestAborted));
+            if (from.HasValue) query = query.Where(d => d.Date >= from);
+            if (to.HasValue) query = query.Where(d => d.Date <= to);
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(d => d.Number.ToUpper().Contains(t) || d.Reason!.ToUpper().Contains(t)); }
+            query = order switch
+            {
+                "date_desc" => query.OrderByDescending(d => d.Date).ThenByDescending(d => d.Id),
+                "date_asc" => query.OrderBy(d => d.Date).ThenBy(d => d.Id),
+                _ => query.OrderByDescending(d => d.Id),
+            };
+            return await ListResult(query.Select(d => new { d.Id, d.Number, d.Kind, d.WarehouseId, d.TargetWarehouseId, d.Date, d.Status, d.Reason, d.CorrectsDocumentId, lines = d.Lines.Count }),
+                page, pageSize, 500, ctx.RequestAborted);
         }).RequireAuthorization(p => p.RequireRole(StockDocumentReaders.Split(',')));
         api.MapGet("/stock-documents/{id:long}", async (long id, HttpContext ctx, CashDb db) =>
         {

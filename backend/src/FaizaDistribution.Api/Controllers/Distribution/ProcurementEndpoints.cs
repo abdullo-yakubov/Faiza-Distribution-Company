@@ -11,16 +11,27 @@ public static partial class DistributionApi
 {
     private static void MapProcurement(RouteGroupBuilder api)
     {
-        api.MapGet("/purchase-orders", async (string? status, HttpContext ctx, CashDb db) =>
+        // V11 (F-020): q (номер, поставщик), sort (id_desc | date_desc | date_asc | expected_asc), page, pageSize; без page — прежний массив до 500 строк.
+        api.MapGet("/purchase-orders", async (string? status, string? q, string? sort, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
+            var term = ListQuery.Search(q);
+            var order = ListQuery.Sort(sort, "id_desc", "id_desc", "date_desc", "date_asc", "expected_asc");
             var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(x => x.Id);
             var query = db.PurchaseOrders.AsNoTracking().Where(x => warehouses.Contains(x.WarehouseId));
             if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
-            return Results.Ok(await query.OrderByDescending(x => x.Id).Take(500).Select(x => new
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(x => x.Number.ToUpper().Contains(t) || x.Supplier.Name.ToUpper().Contains(t)); }
+            query = order switch
+            {
+                "date_desc" => query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id),
+                "date_asc" => query.OrderBy(x => x.OrderDate).ThenBy(x => x.Id),
+                "expected_asc" => query.OrderBy(x => x.ExpectedDate == null).ThenBy(x => x.ExpectedDate).ThenBy(x => x.Id),
+                _ => query.OrderByDescending(x => x.Id),
+            };
+            return await ListResult(query.Select(x => new
             {
                 x.Id, x.Number, x.SupplierId, supplier = x.Supplier.Name, x.WarehouseId, x.OrderDate, x.ExpectedDate, x.Status,
                 lines = x.Lines.Select(l => new { l.Id, l.ProductId, product = l.Product.Name, l.OrderedQuantity, l.ReceivedQuantity, l.UnitPrice })
-            }).ToListAsync(ctx.RequestAborted));
+            }), page, pageSize, 500, ctx.RequestAborted);
         }).RequireAuthorization(p => p.RequireRole(ProcurementReaders.Split(',')));
 
         api.MapPost("/purchase-orders", async (PurchaseOrderInput input, HttpContext ctx, CashDb db, ProcurementService procurement) =>

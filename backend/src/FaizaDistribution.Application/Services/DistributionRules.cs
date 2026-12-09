@@ -55,6 +55,20 @@ public static class StockAllocator
         }
         return left == 0 ? picks : null;
     }
+
+    /// <summary>V11 (F-019): сколько можно зарезервировать к дате отгрузки — без просроченных партий; для текста ошибки о нехватке.</summary>
+    public static decimal Usable(IEnumerable<StockCandidate> candidates, DateOnly shipDate) =>
+        candidates.Where(c => c.Available > 0 && (c.ExpiryDate is null || c.ExpiryDate >= shipDate)).Sum(c => c.Available);
+}
+
+/// <summary>V11 (F-019): сигнал по сроку годности партии для кладовщика (FEFO и списание просрочки).</summary>
+public static class ExpiryRules
+{
+    public const int WarningDays = 30;
+
+    /// <summary>none — срок не задан; expired — срок прошёл (день окончания срока ещё годен); expiring — истекает в ближайшие N дней.</summary>
+    public static string Status(DateOnly? expiry, DateOnly today, int warningDays = WarningDays) =>
+        expiry is not { } date ? "none" : date < today ? "expired" : date <= today.AddDays(warningDays) ? "expiring" : "ok";
 }
 
 /// <summary>Допустимые переходы состояний документов дистрибуции. Всё, чего нет в таблице, запрещено.</summary>
@@ -66,17 +80,23 @@ public static class DocumentStates
         {
             ["draft"] = ["submitted", "cancelled"], ["submitted"] = ["approved", "rejected"], ["approved"] = ["ordered", "cancelled"],
         },
+        // V11 (F-019): статусы совпадают с ProcurementService; частично принятый заказ при отмене закрывается как «received».
         ["purchase_order"] = new()
         {
-            ["draft"] = ["confirmed", "cancelled"], ["confirmed"] = ["partially_received", "received", "cancelled"],
-            ["partially_received"] = ["partially_received", "received", "closed"], ["received"] = ["closed"],
+            ["draft"] = ["ordered", "cancelled"], ["ordered"] = ["partial", "received", "cancelled"],
+            ["partial"] = ["partial", "received"],
         },
         ["sales_order"] = new()
         {
             ["draft"] = ["confirmed", "cancelled"], ["confirmed"] = ["reserved", "cancelled"],
-            ["reserved"] = ["picking", "cancelled", "confirmed"], ["picking"] = ["partially_shipped", "shipped", "reserved"],
+            ["reserved"] = ["picking", "partially_shipped", "shipped", "cancelled", "confirmed"], ["picking"] = ["partially_shipped", "shipped", "reserved"],
             ["partially_shipped"] = ["partially_shipped", "shipped", "closed"], ["shipped"] = ["delivered", "closed"],
             ["delivered"] = ["closed"],
+        },
+        // V11 (F-018): отгрузка → доставка → возврат. Возврат с маршрута — только до подтверждения доставки.
+        ["shipment"] = new()
+        {
+            ["posted"] = ["delivered", "returned"], ["delivered"] = ["returned"],
         },
         ["trip"] = new()
         {
@@ -92,9 +112,25 @@ public static class DocumentStates
     public static bool CanMove(string document, string from, string to) =>
         Map.TryGetValue(document, out var states) && states.TryGetValue(from, out var next) && next.Contains(to);
 
+    /// <summary>Состояния, в которые документ может перейти из текущего; интерфейс показывает только эти действия.</summary>
+    public static IReadOnlyList<string> Next(string document, string from) =>
+        Map.TryGetValue(document, out var states) && states.TryGetValue(from, out var next) ? next : [];
+
+    static readonly Dictionary<string, string> Labels = new()
+    {
+        ["draft"] = "черновик", ["submitted"] = "на согласовании", ["approved"] = "согласован", ["rejected"] = "отклонён", ["ordered"] = "заказан",
+        ["partial"] = "частично получен", ["received"] = "получен", ["confirmed"] = "подтверждён", ["reserved"] = "зарезервирован", ["picking"] = "комплектуется",
+        ["partially_shipped"] = "частично отгружен", ["shipped"] = "отгружен", ["delivered"] = "доставлен", ["closed"] = "закрыт", ["cancelled"] = "отменён",
+        ["posted"] = "отгружен", ["returned"] = "возвращён", ["planned"] = "запланирован", ["loading"] = "загрузка", ["in_progress"] = "в пути",
+        ["completed"] = "завершён", ["active"] = "активна", ["done"] = "выполнено",
+    };
+
+    /// <summary>Русское название состояния для текста ошибки; неизвестный код возвращается как есть.</summary>
+    public static string Label(string state) => Labels.TryGetValue(state, out var label) ? label : state;
+
     public static void Require(string document, string from, string to)
     {
-        if (!CanMove(document, from, to)) throw new BusinessException($"Переход документа из состояния «{from}» в «{to}» запрещён.", 409);
+        if (!CanMove(document, from, to)) throw new BusinessException($"Переход документа из состояния «{Label(from)}» в «{Label(to)}» запрещён.", 409);
     }
 
     /// <summary>Статус заказа поставщику после приёмки: всё заказанное принято или отклонено — «received».</summary>
@@ -102,11 +138,40 @@ public static class DocumentStates
     {
         var list = lines.ToList();
         if (list.All(l => l.Received + l.Rejected >= l.Ordered)) return "received";
-        return list.Any(l => l.Received + l.Rejected > 0) ? "partially_received" : "confirmed";
+        return list.Any(l => l.Received + l.Rejected > 0) ? "partial" : "ordered";
     }
 
     public static string SalesStatusAfterShipment(IEnumerable<(decimal Ordered, decimal Shipped)> lines) =>
         lines.All(l => l.Shipped >= l.Ordered) ? "shipped" : "partially_shipped";
+}
+
+/// <summary>
+/// V11 (F-020): параметры серверных списков. Страница от 1, размер от 1 до max;
+/// строка поиска до 100 символов без нулевого байта. Без page и pageSize список отдаётся прежним массивом.
+/// </summary>
+public static class ListQuery
+{
+    public const int MaxSearch = 100;
+
+    public static bool IsPaged(int? page, int? pageSize) => page is not null || pageSize is not null;
+
+    public static (int Page, int PageSize) Normalize(int? page, int? pageSize, int fallback = 50, int max = 100) =>
+        (Math.Max(1, page ?? 1), Math.Clamp(pageSize ?? fallback, 1, max));
+
+    public static string? Search(string? q)
+    {
+        if (q is null) return null;
+        if (q.Length > MaxSearch || q.Contains('\0')) throw new BusinessException("Слишком длинный запрос.", 400);
+        var term = q.Trim();
+        return term.Length == 0 ? null : term;
+    }
+
+    /// <summary>Разрешённая сортировка; неизвестное значение — 400, а не молчаливый порядок по умолчанию.</summary>
+    public static string Sort(string? sort, string fallback, params string[] allowed)
+    {
+        if (string.IsNullOrWhiteSpace(sort)) return fallback;
+        return allowed.Contains(sort) ? sort : throw new BusinessException("Неизвестный порядок сортировки.", 400);
+    }
 }
 
 public static class TripRules
@@ -117,6 +182,9 @@ public static class TripRules
     /// <summary>Охлаждаемый и замороженный товар можно везти только рефрижератором.</summary>
     public static bool ConditionAllowed(bool refrigerated, IEnumerable<string> storageConditions) =>
         refrigerated || storageConditions.All(c => c == "dry");
+
+    /// <summary>V11 (F-018): состав рейса (добавление и снятие отгрузок) меняется только до выезда — «запланирован» и «загрузка».</summary>
+    public static bool LoadEditable(string tripStatus) => tripStatus is "planned" or "loading";
 }
 
 /// <summary>Результат кампании. Показатели считаются только при достаточных данных и описанной методике.</summary>

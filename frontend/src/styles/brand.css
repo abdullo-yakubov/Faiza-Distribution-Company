@@ -196,3 +196,23 @@ table thead th { color: var(--muted); }
 .company-contact a { min-width: 0; overflow-wrap: anywhere; }
 .company-facts .stat-value { overflow-wrap: anywhere; }
 @media (max-width: 420px) { .stats.company-facts { grid-template-columns: minmax(0, 1fr); } }
+
+/* V11 (F-017, F-020, F-022, F-023): действия ERP-строк, страницы списков и стартовые показатели ролей, 320–1920 px. */
+.fz-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fz-row-actions .button { min-height: 36px; padding: 7px 11px; }
+.fz-pager button { min-width: 36px; min-height: 36px; justify-content: center; align-items: center; }
+.fz-pager button:focus-visible, .fz-kpi-link:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--royal, #2457D6); outline-offset: 2px; }
+.fz-inline-select select { max-width: 220px; }
+.fz-inline-select input[type=checkbox] { width: 18px; height: 18px; }
+.fz-role-kpis { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+.fz-kpi-link { color: inherit; text-decoration: none; transition: border-color .15s; }
+.fz-kpi-link:hover { border-color: var(--royal, #2457D6); }
+.fz-kpi-link strong { overflow-wrap: anywhere; }
+.fz-workflow-note { margin: 12px 2px 0; }
+@media (max-width: 760px) {
+  .fz-inline-select { flex: 1 1 100%; justify-content: space-between; }
+  .fz-inline-select select { flex: 1; max-width: none; }
+  .fz-row-actions .button { flex: 1 1 auto; }
+  .table-footer { flex-wrap: wrap; gap: 8px; }
+}
+@media (min-width: 1600px) { .fz-role-kpis { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
