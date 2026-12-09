@@ -36,6 +36,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapApproval(app);
     MapFinance(app);
     MapFinancialPeriods(app);
+    MapNumbering(app);
     MapSecurity(app, configuration);
     app.MapDistributionApi();
 }
@@ -61,7 +62,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
         return null;
     }
 static Task CaptureDocumentSnapshot(CashDb db,CashOperation operation,CancellationToken cancellationToken) => DocumentSupport.CaptureSnapshot(db,operation,cancellationToken);
-static object TransferView(CashTransfer x) => new { x.Id,x.Number,x.SourceCashboxId,x.TargetCashboxId,x.Date,x.Amount,x.Description,x.SourceOperationId,x.TargetOperationId,x.CreatedAt,status="posted" };
+static object TransferView(CashTransfer x) => new { x.Id,x.Number,x.SourceCashboxId,x.TargetCashboxId,x.Date,x.Amount,x.Description,x.SourceOperationId,x.TargetOperationId,x.CreatedAt,x.Status,authorId=x.CreatedBy,x.RequiredApprovals,x.DecidedBy,x.DecidedAt,x.RejectionReason };
 static async Task<IResult> Paged<T, R>(IQueryable<T> q, int page, int size, Func<T, R> map) { page = Math.Max(1, page); size = Math.Clamp(size, 1, 100); var count = await q.CountAsync(); var rows = await q.Skip((page - 1) * size).Take(size).ToListAsync(); return Results.Ok(new { page, pageSize = size, total = count, items = rows.Select(map) }); }
 public static async Task Seed(CashDb db, SeedSettings seed, ILogger log)
 {
