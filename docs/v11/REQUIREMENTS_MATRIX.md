@@ -25,11 +25,11 @@
 | F-021 | Virtualize large lists where justified | NOT_STARTED | Benchmark then implement justified virtualization |
 | F-022 | Complete nine role-specific dashboards | NOT_STARTED | Role dashboard inventory and implementation |
 | F-023 | Validate accessibility, responsiveness, browser UX | PARTIAL | Existing UI audit; add V11 regression gates |
-| F-024 | Move complex endpoint logic into services | NOT_STARTED | Extract prioritized financial/ERP endpoints |
-| F-025 | Optimize ledger posting queries | NOT_STARTED | Query plan and benchmark; preserve reconciliation |
-| F-026 | Optimize AccessMiddleware database access | NOT_STARTED | Cache/reshape session and permission reads safely |
-| F-027 | Improve concurrency, conflict handling, idempotency | NOT_STARTED | Preserve existing identical retry semantics |
-| F-028 | Optimize SQL, indexes, BI, and report generation | NOT_STARTED | Baseline plans and targeted indexes |
+| F-024 | Move complex endpoint logic into services | PARTIAL | Settlement and representative receipt logic in IDebtDocumentService/IRepresentativeReceiptService (07c7958), DI registered, unit/source tests; API suite tests/v11-performance.mjs not run; other ERP endpoints pending |
+| F-025 | Optimize ledger posting queries | IN_PROGRESS | Aggregated posting window (7299f6e), equivalence proven on 5000 random ledgers; scripts/perf/ledger-bench.mjs ready, not run; no timings claimed |
+| F-026 | Optimize AccessMiddleware database access | IN_PROGRESS | One-query AccessSnapshot (1ca492c): 4-6 reads to 1 by code analysis, no cache; revocation checks in tests/v11-performance.mjs not run; latency not measured |
+| F-027 | Improve concurrency, conflict handling, idempotency | IN_PROGRESS | 40001/40P01 classified at any depth (a96026f), 409 without automatic write retry, RequestKey/expectedVersion idempotency unchanged; concurrent API checks not run |
+| F-028 | Optimize SQL, indexes, BI, and report generation | IN_PROGRESS | Index-only migration V11PerformanceIndexes via dotnet ef, snapshot consistent (47f6a00); EXPLAIN evidence and BI/report work pending |
 | F-029 | Optimize frontend bundles and icon dependencies | VERIFIED | `lucide-react` removed; Phosphor-only icon implementation |
 | F-030 | Implement 3-2-1 backup | NOT_STARTED | Infrastructure and automation; no off-host secret exposure |
 | F-031 | Verify disaster recovery and measure RPO/RTO | NOT_STARTED | Isolated restore, timed recovery evidence |
