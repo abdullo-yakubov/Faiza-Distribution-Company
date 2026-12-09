@@ -2,10 +2,12 @@
 // see docs/v8.1/LOCALIZATION_REPORT.md for terms pending review.
 import {enV10} from './en-v10.js';
 import {enV1011} from './en-v1011.js';
+import {enV11Erp} from './en-v11-erp.js';
 
 export const en = {
   'Перевод требует согласования. Прямое проведение запрещено.': 'The transfer requires approval. Direct posting is not allowed.',
   'Нельзя открыть смену задним числом после более поздней смены.': 'A shift cannot be opened before a later existing shift.',
+  ...enV11Erp,
   ...enV1011,
   ...enV10,
   "24 ч": "24 h",

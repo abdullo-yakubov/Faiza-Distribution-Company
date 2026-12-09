@@ -6,6 +6,8 @@ import {DataView, useResource, Tabs, Badge, quantity} from '../components/DataVi
 import {EnterpriseAction, OptionField} from '../components/EnterpriseAction.jsx';
 import {Field} from '../components/ui.jsx';
 import {Dialog} from '../components/Dialog.jsx';
+import {usePagedList} from '../hooks/usePagedList.js';
+import {erpAbilities} from '../app/erpAccess.js';
 import {t} from '../i18n/index.js';
 
 // Каналы продаж CRM (V10.1.1); функции, чтобы подпись бралась на текущем языке.
@@ -18,14 +20,34 @@ const active = row => row.active === false ? <Badge tone="muted">{t('Отклю�
 const stockDocKinds = {receipt: t('Приёмка'), transfer: t('Перемещение'), writeoff: t('Списание'), count: t('Инвентаризация'), state_change: t('Смена состояния')};
 const docStatus = {
   draft: [t('Черновик'), 'muted'], posted: [t('Проведён'), 'ok'], in_transit: [t('В пути'), 'info'], received: [t('Получен'), 'ok'],
-  cancelled: [t('Отменён'), 'muted'], reversed: [t('Сторнирован'), 'warn'], ordered: [t('Заказан'), 'info'], partial: [t('Частично получен'), 'warn'], closed: [t('Закрыт'), 'muted']
+  cancelled: [t('Отменён'), 'muted'], reversed: [t('Сторнирован'), 'warn'], ordered: [t('Заказан'), 'info'], partial: [t('Частично получен'), 'warn'], closed: [t('Закрыт'), 'muted'],
+  // V11 (F-018): состояния заказа клиента и рейса — те же коды, что в DocumentStates (Application).
+  confirmed: [t('Подтверждён'), 'info'], reserved: [t('Зарезервирован'), 'info'], picking: [t('Комплектуется'), 'info'],
+  partially_shipped: [t('Частично отгружен'), 'warn'], shipped: [t('Отгружен'), 'ok'], delivered: [t('Доставлен'), 'ok'],
+  planned: [t('Запланирован'), 'muted'], loading: [t('Загрузка'), 'info'], in_progress: [t('В рейсе'), 'info'], completed: [t('Завершён'), 'ok'],
+  active: [t('Активен'), 'ok'], suspended: [t('Приостановлен'), 'warn']
 };
 const status = value => { const [label, tone] = docStatus[value] || [value, 'neutral']; return <Badge tone={tone}>{label}</Badge>; };
+const statusOptions = codes => codes.map(code => [code, docStatus[code][0]]);
+// Отгрузка: «posted» — товар списан со склада и находится у водителя или ждёт рейса.
+const shipmentStatus = {posted: [t('В доставке'), 'info'], delivered: [t('Доставлено'), 'ok'], returned: [t('Возвращено'), 'warn']};
+const shipmentBadge = value => { const [label, tone] = shipmentStatus[value] || [value, 'neutral']; return <Badge tone={tone}>{label}</Badge>; };
 const units = {pcs: t('шт.'), kg: t('кг'), l: t('л'), m: t('м'), pack: t('уп.')};
 const unit = code => units[code] || code || '—';
 const stockStates = {available: t('Доступен'), quarantine: t('Карантин'), blocked: t('Заблокирован')};
+const expiryBadge = {expired: [t('Просрочена'), 'danger'], expiring: [t('Срок истекает'), 'warn'], ok: [t('В сроке'), 'ok'], none: [t('Без срока'), 'muted']};
 
 const channels = {call: t('Звонок'), visit: t('Визит'), meeting: t('Встреча'), email: t('Письмо'), message: t('Сообщение')};
+
+// Фильтр серверного списка: пустое значение — «все».
+function FilterSelect({label, value, onChange, options, all = t('Все')}) {
+  return <label className="fz-inline-select"><span>{label}</span>
+    <select value={value} onChange={event => onChange(event.target.value)}>
+      <option value="">{all}</option>
+      {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+    </select></label>;
+}
+const rowActions = children => <div className="fz-row-actions">{children}</div>;
 
 function NextActions({canManage, version}) {
   const [state, retry] = useResource('crm-next-actions:' + version, signal => api('/distribution/interactions/next-actions', {signal}));
@@ -75,14 +97,26 @@ function InteractionJournal({partner, canManage, onClose, onChanged}) {
   </>;
 }
 
-export function PartnerProfilesPage({parties = [], canManageDistribution}) {
+
+// V11 (F-020): страницы ERP-списков читают сервер постранично (usePagedList); кнопки действий — по правам роли (erpAbilities),
+// сервер проверяет каждое действие повторно. Небольшие справочники (склады, бренды, автопарк) остаются целым списком.
+export function PartnerProfilesPage({parties = [], roles = []}) {
+  const can = erpAbilities(roles);
   const [draft, setDraft] = useState(null);
   const [journal, setJournal] = useState(null);
   const [crmVersion, setCrmVersion] = useState(0);
-  const [state, retry] = useResource('partner-profiles', signal => api('/distribution/partners', {signal}));
-  const profiles = rowsOf(state);
-  return <><DataView state={state} onRetry={retry} title={t('Профили партнёров')} rowKey={row => row.counterpartyId}
-    toolbar={canManageDistribution && actionButton(t('Добавить профиль'), () => setDraft({}))}
+  const [role, setRole] = useState('');
+  const [state, setState] = useState('');
+  const list = usePagedList('/distribution/partners', {sort: 'name_asc', filters: {role, status: state}});
+  // Для нового профиля нужен полный список уже оформленных партнёров, а не только текущая страница.
+  const choosing = Boolean(draft && !draft.counterpartyId);
+  const [existing] = useResource('partner-profile-ids:' + choosing, signal => choosing ? api('/distribution/partners', {signal}) : Promise.resolve([]));
+  const profiles = rowsOf(existing);
+  return <><DataView state={list.state} onRetry={list.retry} paged={list} title={t('Профили партнёров')} rowKey={row => row.counterpartyId}
+    sortOptions={[['name_asc', t('Название А–Я')], ['name_desc', t('Название Я–А')]]} searchPlaceholder={t('Название, ИНН, контакт или регион')}
+    toolbar={<>{can.manage && actionButton(t('Добавить профиль'), () => setDraft({}))}
+      <FilterSelect label={t('Роль')} value={role} onChange={setRole} options={[['customer', t('Клиент')], ['supplier', t('Поставщик')], ['manufacturer', t('Производитель')]]}/>
+      <FilterSelect label={t('Состояние')} value={state} onChange={setState} options={statusOptions(['active', 'suspended', 'closed'])}/></>}
     columns={[
       {key: 'name', label: t('Название')},
       {key: 'roles', label: t('Роли'), render: row =>
@@ -90,17 +124,17 @@ export function PartnerProfilesPage({parties = [], canManageDistribution}) {
       {key: 'segment', label: t('Сегмент и канал'), render: row => [row.segment, channelLabels[row.channel]?.()].filter(Boolean).join(', ') || '—'},
       {key: 'paymentTermsDays', label: t('Отсрочка платежа, дней'), numeric: true},
       {key: 'status', label: t('Состояние'), render: row => status(row.status)},
-      {key: 'actions', label: t('Действия'), render: row => <>
+      {key: 'actions', label: t('Действия'), render: row => rowActions(<>
         {actionButton(t('Журнал'), () => setJournal(row))}
-        {canManageDistribution && actionButton(t('Изменить'), () => setDraft(row))}
-      </>}
+        {can.manage && actionButton(t('Изменить'), () => setDraft(row))}
+      </>)}
     ]}/>
-    <NextActions canManage={canManageDistribution} version={crmVersion}/>
-    {journal && <InteractionJournal partner={journal} canManage={canManageDistribution}
+    <NextActions canManage={can.sales} version={crmVersion}/>
+    {journal && <InteractionJournal partner={journal} canManage={can.sales}
       onClose={() => setJournal(null)} onChanged={() => setCrmVersion(v => v + 1)}/>}
     {draft && <EnterpriseAction title={t('Профили партнёров')} method="PUT"
       path={values => '/distribution/partners/' + Number(draft.counterpartyId || values.counterpartyId)}
-      onClose={() => setDraft(null)} onSaved={retry}
+      onClose={() => setDraft(null)} onSaved={list.retry}
       serialize={values => ({
         isCustomer: Boolean(values.isCustomer), isSupplier: Boolean(values.isSupplier), isManufacturer: Boolean(values.isManufacturer),
         paymentTermsDays: Number(values.paymentTermsDays), creditLimit: values.creditLimit || null,
@@ -179,45 +213,178 @@ function OrderDraft({sale, onClose, onSaved}) {
   </EnterpriseAction>;
 }
 
-export function SalesPage({currency = 'TJS', canManageDistribution}) {
+// ---------- Продажи (F-018): заказ → подтверждение → резерв FEFO → отгрузка → доставка → возврат ----------
+
+const salesOrderStates = ['draft', 'confirmed', 'reserved', 'partially_shipped', 'shipped', 'delivered', 'closed', 'cancelled'];
+
+// Лист подбора кладовщика: какие партии и ячейки зарезервированы под заказ (порядок FEFO — ближайший срок первым).
+function PickingList({order, onClose}) {
+  const [state, retry] = useResource('picking:' + order.id, async signal =>
+    (await api('/distribution/stock/reservations?' + new URLSearchParams({q: order.number, pageSize: '100'}), {signal})).items.filter(row => row.salesOrderId === order.id));
+  return <Dialog title={t('Лист подбора') + ': ' + order.number} onClose={onClose}
+    footer={<button type="button" className="button secondary" onClick={onClose}>{t('Закрыть')}</button>}>
+    <DataView state={state} onRetry={retry} title={t('Резерв по партиям')} hint={t('Партии отсортированы по сроку годности: первой отгружается партия с ближайшим сроком.')}
+      empty={t('Активного резерва по заказу нет.')}
+      columns={[
+        {key: 'product', label: t('Товар'), render: r => <strong>{r.product}</strong>},
+        {key: 'lot', label: t('Партия')},
+        {key: 'expiryDate', label: t('Годен до'), render: r => r.expiryDate ? dateText(r.expiryDate) : '—'},
+        {key: 'location', label: t('Ячейка')},
+        {key: 'remaining', label: t('Количество'), numeric: true, render: r => quantity(r.remaining)}
+      ]}/>
+  </Dialog>;
+}
+
+function SalesOrders({currency, can}) {
   const [creating, setCreating] = useState(false);
   const [action, setAction] = useState(null);
-  const [page, setPage] = useState(1);
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState('date_desc');
-  const params = new URLSearchParams({page: String(page), pageSize: '50', sort});
-  if (query.trim()) params.set('q', query.trim());
-  const [response, retry] = useResource('sales:' + params.toString(), signal => api('/distribution/sales-orders?' + params, {signal}));
-  const {items, total, pageSize} = response.data || {};
-  return <><DataView state={{...response, data: items}} onRetry={retry} title={t('Продажи')}
-    serverSearch query={query} onQueryChange={value => {setQuery(value); setPage(1);}}
-    toolbar={<>{canManageDistribution && actionButton(t('Новый заказ клиента'), () => setCreating(true))}
-      <label>{t('Порядок')} <select value={sort} onChange={event => {setSort(event.target.value); setPage(1);}}>
-        <option value="date_desc">{t('Сначала новые')}</option><option value="date_asc">{t('Сначала старые')}</option>
-        <option value="amount_desc">{t('Сумма по убыванию')}</option><option value="amount_asc">{t('Сумма по возрастанию')}</option>
-      </select></label><div className="pagination">
-      <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('Предыдущая страница')}</button>
-      <span>{t('Страница')} {page}</span>
-      <button type="button" disabled={!(page * pageSize < total)} onClick={() => setPage(page + 1)}>{t('Следующая страница')}</button>
-    </div></>}
+  const [picking, setPicking] = useState(null);
+  const [filter, setFilter] = useState('');
+  const list = usePagedList('/distribution/sales-orders', {sort: 'date_desc', filters: {status: filter}});
+  const customers = new Map((list.response.customers || []).map(row => [row.id, row.name]));
+  const next = order => order.nextStates || [];
+  const open = (kind, order, title) => setAction({kind, order, title});
+  return <><DataView state={list.state} onRetry={list.retry} paged={list} title={t('Заказы клиентов')}
+    hint={t('Доступные действия зависят от состояния заказа и вашей роли.')} searchPlaceholder={t('Номер заказа, клиент или примечание')}
+    empty={t('Заказов пока нет.')}
+    sortOptions={[['date_desc', t('Сначала новые')], ['date_asc', t('Сначала старые')], ['amount_desc', t('Сумма по убыванию')], ['amount_asc', t('Сумма по возрастанию')]]}
+    toolbar={<>{can.sales && actionButton(t('Новый заказ клиента'), () => setCreating(true))}
+      <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(salesOrderStates)}/></>}
     columns={[
-      {key: 'number', label: t('Номер')},
+      {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+      {key: 'customer', label: t('Клиент'), render: row => customers.get(row.customerId) || '№' + row.customerId},
       {key: 'orderDate', label: t('Дата'), render: row => dateText(row.orderDate)},
       {key: 'totalAmount', label: t('Сумма'), numeric: true, render: row => money(row.totalAmount) + ' ' + currency},
       {key: 'status', label: t('Состояние'), render: row => status(row.status)},
-      ...(canManageDistribution ? [{key: 'actions', label: t('Действия'), render: order => <>
-        {order.status === 'draft' && actionButton(t('Подтвердить заказ'), () => setAction({kind: 'confirm', order, title: t('Подтвердить заказ')}))}
-        {order.status === 'confirmed' && actionButton(t('Зарезервировать'), () => setAction({kind: 'reserve', order, title: t('Зарезервировать')}))}
-      </>}] : [])
+      {key: 'actions', label: t('Действия'), render: order => rowActions(<>
+        {can.sales && order.status === 'draft' && actionButton(t('Подтвердить заказ'), () => open('confirm', order, t('Подтвердить заказ')))}
+        {can.sales && order.status === 'confirmed' && actionButton(t('Зарезервировать'), () => open('reserve', order, t('Зарезервировать')))}
+        {can.warehouse && next(order).includes('shipped') && actionButton(t('Отгрузить'), () => open('ship', order, t('Отгрузить')))}
+        {['reserved', 'partially_shipped'].includes(order.status) && actionButton(t('Лист подбора'), () => setPicking(order))}
+        {can.sales && order.status === 'reserved' && actionButton(t('Снять резерв'), () => open('release', order, t('Снять резерв')))}
+        {can.sales && next(order).includes('closed') && actionButton(t('Закрыть заказ'), () => open('close', order, t('Закрыть заказ')))}
+        {can.sales && next(order).includes('cancelled') && actionButton(t('Отменить'), () => open('cancel', order, t('Отменить заказ')))}
+      </>)}
     ]}/>
-    {creating && <OrderDraft sale onClose={() => setCreating(false)} onSaved={() => {setPage(1); retry();}}/>}
+    {creating && <OrderDraft sale onClose={() => setCreating(false)} onSaved={() => { list.setPage(1); list.retry(); }}/>}
+    {picking && <PickingList order={picking} onClose={() => setPicking(null)}/>}
     {action && <EnterpriseAction title={action.title}
-      path={'/distribution/sales-orders/' + action.order.id + '/' + action.kind}
-      onClose={() => setAction(null)} onSaved={retry} serialize={() => ({expectedVersion: action.order.version})}>
-      <p>{action.order.number}</p>
+      path={'/distribution/sales-orders/' + action.order.id + '/' + (action.kind === 'ship' ? 'shipments' : action.kind)}
+      onClose={() => setAction(null)} onSaved={list.retry}
+      serialize={action.kind === 'ship'
+        ? (values, requestKey) => ({requestKey, date: values.date, lines: null})
+        : values => ({expectedVersion: action.order.version, reason: values.reason || null})}>
+      <p>{action.order.number} · {customers.get(action.order.customerId) || ''} · {money(action.order.totalAmount)} {currency}</p>
+      {action.kind === 'confirm' && <p className="muted">{t('Сервер проверит кредитный лимит клиента с учётом открытой задолженности.')}</p>}
+      {action.kind === 'reserve' && <p className="muted">{t('Резерв подбирается по FEFO: сначала партии с ближайшим сроком годности, просроченные не резервируются.')}</p>}
+      {action.kind === 'ship' && <>
+        <Field label={t('Дата отгрузки')}><input name="date" type="date" required min={action.order.orderDate} max={today()} defaultValue={today()}/></Field>
+        <p className="muted">{t('Отгружается весь зарезервированный остаток заказа; создаётся задолженность клиента.')}</p>
+      </>}
+      {['cancel', 'close'].includes(action.kind) && <Field label={t('Причина')}><textarea name="reason" required={action.kind === 'cancel'} minLength={3} maxLength={500}/></Field>}
     </EnterpriseAction>}
   </>;
 }
+
+// Подтверждение доставки: логист или водитель фиксирует, кто принял товар.
+function DeliverDialog({shipment, onClose, onSaved}) {
+  return <EnterpriseAction title={t('Подтвердить доставку')} path={'/distribution/shipments/' + shipment.id + '/deliver'}
+    onClose={onClose} onSaved={onSaved} serialize={values => ({receivedByName: values.receivedByName, note: values.note || null})}>
+    <p>{shipment.number}</p>
+    <Field label={t('Кто принял товар')}><input name="receivedByName" required maxLength={120} autoComplete="off"/></Field>
+    <Field label={t('Примечание')}><textarea name="note" maxLength={500}/></Field>
+  </EnterpriseAction>;
+}
+
+// Возврат по отгрузке: товар возвращается в выбранную ячейку склада, задолженность клиента уменьшается.
+function ReturnDialog({shipment, onClose, onSaved}) {
+  const lines = (shipment.lines || []).filter(line => Number(line.returnedQuantity || 0) < Number(line.quantity));
+  const ids = [...new Set(lines.map(line => line.productId))];
+  const [zones] = useResource('return-zones:' + shipment.warehouseId, signal => api('/distribution/warehouses/' + shipment.warehouseId + '/zones', {signal}));
+  const [products] = useResource('return-products:' + ids.join(','), signal => Promise.all(ids.map(id => api('/distribution/products/' + id, {signal}))));
+  const productName = id => rowsOf(products).find(row => row.id === id)?.name || '№' + id;
+  const error = zones.error || products.error;
+  return <EnterpriseAction title={t('Возврат от клиента')} path={'/distribution/shipments/' + shipment.id + '/returns'}
+    onClose={onClose} onSaved={onSaved} serialize={(values, requestKey) => ({
+      requestKey, date: values.date, reason: values.reason, fromRoute: Boolean(values.fromRoute),
+      lines: [{shipmentLineId: Number(values.lineId), quantity: values.quantity, locationId: Number(values.locationId), state: values.state}]
+    })}>
+    <p>{shipment.number}</p>
+    {error && <p className="error" role="alert">{error.message}</p>}
+    <OptionField label={t('Товар')} name="lineId" options={lines.map(line => [line.id,
+      productName(line.productId) + ' · ' + t('отгружено') + ' ' + quantity(line.quantity) + ', ' + t('возвращено') + ' ' + quantity(line.returnedQuantity || 0)])}/>
+    <Field label={t('Количество')}><input name="quantity" type="number" required min="0.001" step="0.001"/></Field>
+    <OptionField label={t('Ячейка')} name="locationId" options={rowsOf(zones).filter(zone => zone.active).flatMap(zone =>
+      zone.locations.filter(location => location.active).map(location => [location.id, zone.code + ' / ' + location.code]))}/>
+    <Field label={t('Состояние товара')}><select name="state" defaultValue="quarantine">
+      {Object.entries(stockStates).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select></Field>
+    <Field label={t('Дата')}><input name="date" type="date" required min={shipment.date} max={today()} defaultValue={today()}/></Field>
+    <Field label={t('Причина')}><textarea name="reason" required minLength={3} maxLength={500}/></Field>
+    {shipment.status === 'posted' && <Field label={t('Возврат с маршрута (до подтверждения доставки)')}><input name="fromRoute" type="checkbox"/></Field>}
+  </EnterpriseAction>;
+}
+
+function Shipments({currency, can}) {
+  const [filter, setFilter] = useState('');
+  const [unassigned, setUnassigned] = useState(false);
+  const [action, setAction] = useState(null);
+  const list = usePagedList('/distribution/shipments', {sort: 'id_desc', filters: {status: filter, unassigned}});
+  const orders = new Map((list.response.orders || []).map(row => [row.id, row]));
+  const next = row => row.nextStates || [];
+  return <><DataView state={list.state} onRetry={list.retry} paged={list} title={t('Отгрузки и доставка')}
+    hint={t('Отгрузка списывает товар по резерву. Доставку подтверждает логист, возврат оформляет кладовщик.')}
+    searchPlaceholder={t('Номер отгрузки, заказа или клиент')} empty={t('Отгрузок пока нет.')}
+    sortOptions={[['id_desc', t('Сначала новые')], ['date_desc', t('По дате, новые')], ['date_asc', t('По дате, старые')], ['amount_desc', t('Сумма по убыванию')], ['amount_asc', t('Сумма по возрастанию')]]}
+    toolbar={<>
+      <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={Object.entries(shipmentStatus).map(([code, [label]]) => [code, label])}/>
+      <label className="fz-inline-select"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)}/><span>{t('Без рейса')}</span></label></>}
+    columns={[
+      {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+      {key: 'order', label: t('Заказ и клиент'), render: row => <>{orders.get(row.salesOrderId)?.number || '№' + row.salesOrderId}<small className="fz-sub">{orders.get(row.salesOrderId)?.customer}</small></>},
+      {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
+      {key: 'amount', label: t('Сумма'), numeric: true, render: row => money(row.amount) + ' ' + currency},
+      {key: 'weightKg', label: t('Вес, кг'), numeric: true, render: row => quantity(row.weightKg)},
+      {key: 'tripId', label: t('Рейс'), render: row => row.tripId ? '№' + row.tripId : t('Без рейса')},
+      {key: 'status', label: t('Состояние'), render: row => shipmentBadge(row.status)},
+      {key: 'actions', label: t('Действия'), render: row => rowActions(<>
+        {can.logistics && next(row).includes('delivered') && actionButton(t('Подтвердить доставку'), () => setAction({kind: 'deliver', row}))}
+        {can.warehouse && next(row).includes('returned') && actionButton(t('Оформить возврат'), () => setAction({kind: 'return', row}))}
+      </>)}
+    ]}/>
+    {action?.kind === 'deliver' && <DeliverDialog shipment={action.row} onClose={() => setAction(null)} onSaved={list.retry}/>}
+    {action?.kind === 'return' && <ReturnDialog shipment={action.row} onClose={() => setAction(null)} onSaved={list.retry}/>}
+  </>;
+}
+
+function CustomerReturns({currency}) {
+  const list = usePagedList('/distribution/customer-returns', {sort: 'id_desc'});
+  return <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Возвраты клиентов')}
+    hint={t('Возврат уменьшает задолженность клиента и возвращает товар на склад.')} searchPlaceholder={t('Номер возврата, отгрузки или причина')}
+    empty={t('Возвратов пока нет.')}
+    sortOptions={[['id_desc', t('Сначала новые')], ['date_desc', t('По дате, новые')], ['date_asc', t('По дате, старые')], ['amount_desc', t('Сумма по убыванию')], ['amount_asc', t('Сумма по возрастанию')]]}
+    columns={[
+      {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+      {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
+      {key: 'shipment', label: t('Отгрузка')},
+      {key: 'order', label: t('Заказ и клиент'), render: row => <>{row.order}<small className="fz-sub">{row.customer}</small></>},
+      {key: 'reason', label: t('Причина')},
+      {key: 'fromRoute', label: t('Источник'), render: row => row.fromRoute ? <Badge tone="info">{t('С маршрута')}</Badge> : <Badge tone="muted">{t('После доставки')}</Badge>},
+      {key: 'amount', label: t('Сумма'), numeric: true, render: row => money(row.amount) + ' ' + currency}
+    ]}/>;
+}
+
+export function SalesPage({currency = 'TJS', roles = []}) {
+  const can = erpAbilities(roles);
+  const [tab, setTab] = useState('orders');
+  return <>
+    <Tabs label={t('Продажи')} value={tab} onChange={setTab} tabs={[['orders', t('Заказы')], ['shipments', t('Отгрузки и доставка')], ['returns', t('Возвраты')]]}/>
+    {tab === 'orders' ? <SalesOrders currency={currency} can={can}/> : tab === 'shipments' ? <Shipments currency={currency} can={can}/> : <CustomerReturns currency={currency}/>}
+    <p className="muted fz-workflow-note">{t('Порядок работы: заказ → подтверждение с проверкой кредитного лимита → резерв FEFO → отгрузка → доставка → возврат. Сервер проверяет каждый переход.')}</p>
+  </>;
+}
+
+// ---------- Логистика ----------
 
 function Fleet({writable}) {
   const [creating, setCreating] = useState(false);
@@ -266,34 +433,101 @@ function TripDraft({onClose, onSaved}) {
   </EnterpriseAction>;
 }
 
-export function LogisticsPage({canManageDistribution}) {
+// Переходы рейса повторяют DocumentStates["trip"]; сервер проверяет их сам и отвечает 409 с русским текстом.
+const tripNext = {planned: ['loading', 'cancelled'], loading: ['in_progress', 'planned', 'cancelled'], in_progress: ['completed']};
+const tripActions = {loading: t('Начать загрузку'), in_progress: t('Выезд'), completed: t('Завершить рейс'), planned: t('Вернуть в план'), cancelled: t('Отменить рейс')};
+const tripStates = ['planned', 'loading', 'in_progress', 'completed', 'cancelled'];
+
+// Состав рейса: отгрузки в рейсе и свободные отгрузки; состав меняется только до выезда (TripRules.LoadEditable).
+function TripLoad({trip, can, onClose, onChanged, onDeliver}) {
+  const editable = can.logistics && ['planned', 'loading'].includes(trip.status);
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [inTrip, retryInTrip] = useResource('trip-load:' + trip.id + ':' + version, async signal =>
+    (await api('/distribution/shipments?' + new URLSearchParams({tripId: String(trip.id), pageSize: '100'}), {signal})).items);
+  const [free, retryFree] = useResource('trip-free:' + trip.id + ':' + version + ':' + editable, async signal => editable
+    ? (await api('/distribution/shipments?' + new URLSearchParams({status: 'posted', unassigned: 'true', pageSize: '100'}), {signal})).items : []);
+  async function change(method, shipmentId) {
+    setBusy(true); setError('');
+    try { await api('/distribution/trips/' + trip.id + '/shipments/' + shipmentId, {method}); setVersion(v => v + 1); onChanged(); }
+    catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  }
+  const button = (label, run) => <button type="button" className="button secondary" disabled={busy} onClick={run}>{label}</button>;
+  const base = [
+    {key: 'number', label: t('Отгрузка'), render: row => <strong>{row.number}</strong>},
+    {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
+    {key: 'weightKg', label: t('Вес, кг'), numeric: true, render: row => quantity(row.weightKg)}
+  ];
+  return <Dialog title={t('Состав рейса') + ': ' + trip.number} busy={busy} onClose={onClose}
+    footer={<button type="button" className="button secondary" onClick={onClose}>{t('Закрыть')}</button>}>
+    <p className="muted">{trip.route} · {dateText(trip.date)} · {t('Загрузка')} {quantity(trip.loadKg ?? 0)} / {quantity(trip.capacityKg ?? 0)} {t('кг')}</p>
+    {error && <p className="error" role="alert">{error}</p>}
+    <DataView state={inTrip} onRetry={retryInTrip} title={t('Отгрузки в рейсе')} empty={t('В рейсе нет отгрузок.')}
+      columns={[...base, {key: 'status', label: t('Состояние'), render: row => shipmentBadge(row.status)},
+        {key: 'actions', label: t('Действия'), render: row => rowActions(<>
+          {editable && button(t('Убрать из рейса'), () => change('DELETE', row.id))}
+          {can.logistics && trip.status === 'in_progress' && row.status === 'posted' && button(t('Подтвердить доставку'), () => onDeliver(row))}
+        </>)}]}/>
+    {editable && <DataView state={free} onRetry={retryFree} title={t('Отгрузки без рейса')} hint={t('Сервер проверит филиал, грузоподъёмность и температурный режим.')}
+      empty={t('Свободных отгрузок нет.')}
+      columns={[...base, {key: 'actions', label: t('Действия'), render: row => button(t('Добавить в рейс'), () => change('POST', row.id))}]}/>}
+  </Dialog>;
+}
+
+export function LogisticsPage({roles = []}) {
+  const can = erpAbilities(roles);
   const [tab, setTab] = useState('trips');
   const [creating, setCreating] = useState(false);
-  const [state, retry] = useResource('delivery-trips', async signal =>
-    (await api('/distribution/trips', {signal})).map(({trip, ...stats}) => ({...trip, ...stats})));
+  const [filter, setFilter] = useState('');
+  const [move, setMove] = useState(null);
+  const [load, setLoad] = useState(null);
+  const [delivering, setDelivering] = useState(null);
+  const list = usePagedList('/distribution/trips', {filters: {status: filter}, map: ({trip, ...stats}) => ({...trip, ...stats})});
   return <><Tabs label={t('Логистика')} value={tab} onChange={setTab} tabs={[['trips', t('Рейсы')], ['fleet', t('Автопарк')]]}/>
-    {tab === 'fleet' ? <Fleet writable={canManageDistribution}/> :
-    <DataView state={state} onRetry={retry} title={t('Логистика')}
-    toolbar={canManageDistribution && actionButton(t('Создать рейс'), () => setCreating(true))}
-    columns={[
-      {key: 'number', label: t('Номер')},
-      {key: 'route', label: t('Маршрут')},
-      {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
-      {key: 'shipments', label: t('Доставки'), numeric: true, render: row => row.delivered + ' / ' + row.shipments},
-      {key: 'status', label: t('Состояние'), render: row => status(row.status)}
-    ]}/>}
-    {creating && <TripDraft onClose={() => setCreating(false)} onSaved={retry}/>}
+    {tab === 'fleet' ? <Fleet writable={can.logistics}/> :
+    <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Рейсы')} searchPlaceholder={t('Номер рейса или маршрут')}
+      hint={t('Планирование → загрузка → выезд → доставка каждой отгрузки → завершение рейса.')} empty={t('Рейсов пока нет.')}
+      toolbar={<>{can.logistics && actionButton(t('Создать рейс'), () => setCreating(true))}
+        <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(tripStates)}/></>}
+      columns={[
+        {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+        {key: 'route', label: t('Маршрут')},
+        {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
+        {key: 'shipments', label: t('Доставки'), numeric: true, render: row => row.delivered + ' / ' + row.shipments},
+        {key: 'loadKg', label: t('Загрузка, кг'), numeric: true, render: row => quantity(row.loadKg ?? 0) + ' / ' + quantity(row.capacityKg ?? 0)},
+        {key: 'status', label: t('Состояние'), render: row => status(row.status)},
+        {key: 'actions', label: t('Действия'), render: row => rowActions(<>
+          {actionButton(t('Состав рейса'), () => setLoad(row))}
+          {can.logistics && (tripNext[row.status] || []).map(target => <button key={target} type="button" className="button secondary"
+            onClick={() => setMove({trip: row, target})}>{tripActions[target]}</button>)}
+        </>)}
+      ]}/>}
+    {creating && <TripDraft onClose={() => setCreating(false)} onSaved={list.retry}/>}
+    {load && <TripLoad trip={load} can={can} onClose={() => setLoad(null)} onChanged={list.retry}
+      onDeliver={shipment => { setLoad(null); setDelivering(shipment); }}/>}
+    {delivering && <DeliverDialog shipment={delivering} onClose={() => setDelivering(null)} onSaved={list.retry}/>}
+    {move && <EnterpriseAction title={tripActions[move.target]} path={'/distribution/trips/' + move.trip.id + '/status'}
+      onClose={() => setMove(null)} onSaved={list.retry}
+      serialize={values => ({status: move.target, odometer: values.odometer ? Number(values.odometer) : null, note: values.note || null})}>
+      <p>{move.trip.number} · {move.trip.route}</p>
+      {['in_progress', 'completed'].includes(move.target) && <Field label={t('Показание одометра, км')}><input name="odometer" type="number" min="0" step="1" inputMode="numeric"/></Field>}
+      {move.target === 'completed' && <p className="muted">{t('Рейс завершается, когда каждая отгрузка доставлена или возвращена.')}</p>}
+      <Field label={t('Примечание')}><textarea name="note" maxLength={500}/></Field>
+    </EnterpriseAction>}
   </>;
 }
 
-export function MarketingPage({currency = 'TJS', canManageDistribution}) {
+export function MarketingPage({currency = 'TJS', roles = []}) {
+  const can = erpAbilities(roles);
   const [creating, setCreating] = useState(false);
   const [branches] = useResource('campaign-branches', signal =>
-    canManageDistribution ? api('/branches', {signal}) : Promise.resolve([]));
+    can.marketing ? api('/branches', {signal}) : Promise.resolve([]));
   const [state, retry] = useResource('marketing-campaigns', async signal =>
     (await api('/distribution/campaigns', {signal})).map(({campaign, ...stats}) => ({...campaign, ...stats})));
   return <><DataView state={state} onRetry={retry} title={t('Маркетинг')}
-    toolbar={canManageDistribution && actionButton(t('Создать кампанию'), () => setCreating(true))}
+    toolbar={can.marketing && actionButton(t('Создать кампанию'), () => setCreating(true))}
     columns={[
       {key: 'name', label: t('Название')},
       {key: 'startDate', label: t('Период'), render: row => dateText(row.startDate) + ' — ' + dateText(row.endDate)},
@@ -320,24 +554,30 @@ export function MarketingPage({currency = 'TJS', canManageDistribution}) {
   </>;
 }
 
-export function ProductsPage({canManageDistribution}) {
+// ---------- Склад (F-019) ----------
+
+export function ProductsPage({roles = []}) {
+  const can = erpAbilities(roles);
   const [creating, setCreating] = useState(false);
-  const [state, retry] = useResource('products', signal => api('/distribution/products', {signal}));
-  return <><DataView state={state} onRetry={retry} title={t('Каталог товаров')} hint={t('Карточки товаров с брендом, категорией и условиями хранения.')}
-    toolbar={canManageDistribution && actionButton(t('Создать товар'), () => setCreating(true))}
+  const [activeOnly, setActiveOnly] = useState('');
+  const list = usePagedList('/distribution/products', {sort: 'name_asc', filters: {active: activeOnly}});
+  return <><DataView state={list.state} onRetry={list.retry} paged={list} title={t('Каталог товаров')} hint={t('Карточки товаров с брендом, категорией и условиями хранения.')}
+    sortOptions={[['name_asc', t('Название А–Я')], ['name_desc', t('Название Я–А')], ['sku_asc', t('Артикул по возрастанию')], ['sku_desc', t('Артикул по убыванию')]]}
+    toolbar={<>{can.manage && actionButton(t('Создать товар'), () => setCreating(true))}
+      <FilterSelect label={t('Состояние')} value={activeOnly} onChange={setActiveOnly} options={[['true', t('Активен')], ['false', t('Отключён')]]}/></>}
     empty={t('Товаров пока нет. Карточки создаёт менеджер или администратор.')} searchPlaceholder={t('Артикул, название или штрихкод')}
     columns={[
       {key: 'sku', label: t('Артикул')},
       {key: 'name', label: t('Товар'), render: r => <strong>{r.name}</strong>},
       {key: 'brand', label: t('Бренд')},
       {key: 'category', label: t('Категория')},
-      {key: 'baseUnit', label: t('Ед.'), render: r => unit(r.baseUnit), search: r => unit(r.baseUnit)},
+      {key: 'baseUnit', label: t('Ед.'), render: r => unit(r.baseUnit)},
       {key: 'minStock', label: t('Мин. запас'), numeric: true, render: r => quantity(r.minStock)},
       {key: 'barcode', label: t('Штрихкод')},
-      {key: 'active', label: t('Состояние'), render: active, search: () => ''}
+      {key: 'active', label: t('Состояние'), render: active}
     ]}/>
     {creating && <EnterpriseAction title={t('Создать товар')} path="/distribution/products"
-      onClose={() => setCreating(false)} onSaved={retry} serialize={({shelfLifeDays, trackLots, ...values}) => ({
+      onClose={() => setCreating(false)} onSaved={list.retry} serialize={({shelfLifeDays, trackLots, ...values}) => ({
         ...values, shelfLifeDays: shelfLifeDays ? Number(shelfLifeDays) : null, trackLots: Boolean(trackLots)
       })}>
       <Field label={t('Артикул')}><input name="sku" required maxLength={40}/></Field>
@@ -354,70 +594,119 @@ export function ProductsPage({canManageDistribution}) {
   </>;
 }
 
+function WarehousePicker({warehouses, value, onChange, all}) {
+  if (!warehouses.length) return null;
+  return <label className="fz-inline-select"><span>{t('Склад')}</span>
+    <select value={value} onChange={event => onChange(event.target.value)}>
+      {all && <option value="">{t('Все склады')}</option>}
+      {warehouses.map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
+    </select></label>;
+}
+
+function StockBalances({warehouses, name}) {
+  const [warehouseId, setWarehouseId] = useState('');
+  const [below, setBelow] = useState(false);
+  const list = usePagedList('/distribution/stock', {sort: 'product_asc', filters: {warehouseId, belowMinimum: below}});
+  return <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Остатки по складам')}
+    hint={t('Доступно = на складе − резерв. В пути — перемещения, ещё не принятые складом.')}
+    empty={below ? t('Товаров ниже минимального запаса нет.') : t('Остатков нет. Они появятся после проведения приёмки.')} rowKey={r => r.warehouseId + ':' + r.productId}
+    searchPlaceholder={t('Товар или артикул')}
+    sortOptions={[['product_asc', t('Товар А–Я')], ['product_desc', t('Товар Я–А')], ['available_asc', t('Сначала меньший остаток')], ['available_desc', t('Сначала больший остаток')]]}
+    toolbar={<><WarehousePicker warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} all/>
+      <label className="fz-inline-select"><input type="checkbox" checked={below} onChange={event => setBelow(event.target.checked)}/><span>{t('Ниже минимума')}</span></label></>}
+    columns={[
+      {key: 'product', label: t('Товар'), render: r => <><strong>{r.product}</strong><small className="fz-sub">{r.sku}</small></>},
+      {key: 'warehouseId', label: t('Склад'), render: r => name(r.warehouseId)},
+      {key: 'onHand', label: t('На складе'), numeric: true, render: r => quantity(r.onHand) + ' ' + unit(r.unit)},
+      {key: 'reserved', label: t('Резерв'), numeric: true, render: r => quantity(r.reserved)},
+      {key: 'available', label: t('Доступно'), numeric: true, render: r => <strong className={r.belowMinimum ? 'fz-negative' : ''}>{quantity(r.available)}</strong>},
+      {key: 'inTransit', label: t('В пути'), numeric: true, render: r => quantity(r.inTransit)},
+      {key: 'belowMinimum', label: t('Запас'), render: r => r.belowMinimum ? <Badge tone="danger">{t('Ниже минимума')}</Badge> : <Badge tone="ok">{t('Норма')}</Badge>}
+    ]}/>;
+}
+
+function StockLots({warehouses}) {
+  const [warehouseId, setWarehouseId] = useState('');
+  const [horizon, setHorizon] = useState('');
+  const chosen = warehouseId || String(warehouses[0].id);
+  const list = usePagedList('/distribution/stock/lots?warehouseId=' + chosen, {filters: {expiringDays: horizon}});
+  return <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Партии на складе')}
+    hint={t('Партии отсортированы по сроку годности: первой отгружается партия с ближайшим сроком.')}
+    empty={horizon ? t('Партий с истекающим сроком нет.') : t('На выбранном складе партий нет.')} rowKey={r => r.balanceId} searchPlaceholder={t('Товар или партия')}
+    toolbar={<><WarehousePicker warehouses={warehouses} value={chosen} onChange={setWarehouseId}/>
+      <FilterSelect label={t('Срок годности')} value={horizon} onChange={setHorizon} all={t('Все партии')}
+        options={[['0', t('Просроченные')], ['30', t('Истекают в 30 дней')], ['90', t('Истекают в 90 дней')]]}/></>}
+    columns={[
+      {key: 'product', label: t('Товар'), render: r => <strong>{r.product}</strong>},
+      {key: 'lotNumber', label: t('Партия')},
+      {key: 'expiryDate', label: t('Годен до'), render: r => r.expiryDate ? dateText(r.expiryDate) : '—'},
+      {key: 'expiry', label: t('Срок'), render: r => { const [label, tone] = expiryBadge[r.expiry] || ['—', 'muted']; return <Badge tone={tone}>{label}</Badge>; }},
+      {key: 'location', label: t('Ячейка'), render: r => r.zone + ' / ' + r.location},
+      {key: 'state', label: t('Состояние'), render: r => stockStates[r.state] || r.state},
+      {key: 'onHand', label: t('На складе'), numeric: true, render: r => quantity(r.onHand)},
+      {key: 'available', label: t('Доступно'), numeric: true, render: r => quantity(r.available)}
+    ]}/>;
+}
+
+function StockReservations({warehouses, name}) {
+  const [warehouseId, setWarehouseId] = useState('');
+  const list = usePagedList('/distribution/stock/reservations', {filters: {warehouseId}});
+  return <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Резервы под заказы')}
+    hint={t('Активный резерв уменьшает доступный остаток. Отгрузка расходует резерв, отмена заказа снимает его.')}
+    empty={t('Активных резервов нет.')} searchPlaceholder={t('Заказ, клиент, товар или партия')}
+    toolbar={<WarehousePicker warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} all/>}
+    columns={[
+      {key: 'order', label: t('Заказ и клиент'), render: r => <><strong>{r.order}</strong><small className="fz-sub">{r.customer}</small></>},
+      {key: 'product', label: t('Товар')},
+      {key: 'lot', label: t('Партия')},
+      {key: 'expiryDate', label: t('Годен до'), render: r => r.expiryDate ? dateText(r.expiryDate) : '—'},
+      {key: 'warehouseId', label: t('Склад'), render: r => name(r.warehouseId)},
+      {key: 'location', label: t('Ячейка')},
+      {key: 'remaining', label: t('Количество'), numeric: true, render: r => quantity(r.remaining)}
+    ]}/>;
+}
+
 export function StockPage() {
   const [tab, setTab] = useState('balances');
   const [warehouses] = useResource('warehouses', signal => api('/distribution/warehouses', {signal}));
-  const list = Array.isArray(warehouses.data) ? warehouses.data : [];
-  const [warehouseId, setWarehouseId] = useState('');
-  const chosen = warehouseId || (list[0] ? String(list[0].id) : '');
+  const list = rowsOf(warehouses);
   const name = id => list.find(w => w.id === id)?.name || '№' + id;
-  const [balances, retryBalances] = useResource('stock', signal => api('/distribution/stock', {signal}));
-  const [lots, retryLots] = useResource('lots:' + chosen + ':' + tab, signal => tab !== 'lots' ? Promise.resolve([]) : chosen ? api('/distribution/stock/lots?warehouseId=' + chosen, {signal}) : Promise.resolve([]));
-  const below = Array.isArray(balances.data) ? balances.data.filter(r => r.belowMinimum).length : null;
-  const picker = tab === 'lots' && list.length > 0 && <label className="fz-inline-select"><span>{t('Склад')}</span>
-    <select value={chosen} onChange={e => setWarehouseId(e.target.value)}>{list.map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></label>;
   return <>
-    <Tabs label={t('Остатки и партии')} value={tab} onChange={setTab} tabs={[['balances', t('Остатки')], ['lots', t('Партии и сроки годности')]]}/>
-    {tab === 'balances' ? <DataView state={balances} onRetry={retryBalances} title={t('Остатки по складам')}
-      hint={below ? t('Ниже минимального запаса:') + ' ' + below : t('Доступно = на складе − резерв. В пути — перемещения, ещё не принятые складом.')}
-      empty={t('Остатков нет. Они появятся после проведения приёмки.')} rowKey={r => r.warehouseId + ':' + r.productId}
-      columns={[
-        {key: 'product', label: t('Товар'), render: r => <><strong>{r.product}</strong><small className="fz-sub">{r.sku}</small></>, search: r => r.product + ' ' + r.sku},
-        {key: 'warehouseId', label: t('Склад'), render: r => name(r.warehouseId), search: r => name(r.warehouseId)},
-        {key: 'onHand', label: t('На складе'), numeric: true, render: r => quantity(r.onHand) + ' ' + unit(r.unit)},
-        {key: 'reserved', label: t('Резерв'), numeric: true, render: r => quantity(r.reserved)},
-        {key: 'available', label: t('Доступно'), numeric: true, render: r => <strong className={r.belowMinimum ? 'fz-negative' : ''}>{quantity(r.available)}</strong>},
-        {key: 'inTransit', label: t('В пути'), numeric: true, render: r => quantity(r.inTransit)},
-        {key: 'belowMinimum', label: t('Запас'), render: r => r.belowMinimum ? <Badge tone="danger">{t('Ниже минимума')}</Badge> : <Badge tone="ok">{t('Норма')}</Badge>, search: () => ''}
-      ]}/> :
-      <DataView state={chosen ? lots : {status: 'success', data: []}} onRetry={retryLots} title={t('Партии на складе')} toolbar={picker}
-        hint={t('Партии отсортированы по сроку годности: первой отгружается партия с ближайшим сроком.')}
-        empty={list.length ? t('На выбранном складе партий нет.') : t('Складов нет. Сначала администратор создаёт склад филиала.')} rowKey={r => r.balanceId}
-        columns={[
-          {key: 'product', label: t('Товар'), render: r => <strong>{r.product}</strong>},
-          {key: 'lotNumber', label: t('Партия')},
-          {key: 'expiryDate', label: t('Годен до'), render: r => r.expiryDate ? dateText(r.expiryDate) : '—'},
-          {key: 'location', label: t('Ячейка'), render: r => r.zone + ' / ' + r.location},
-          {key: 'state', label: t('Состояние'), render: r => stockStates[r.state] || r.state},
-          {key: 'onHand', label: t('На складе'), numeric: true, render: r => quantity(r.onHand)},
-          {key: 'available', label: t('Доступно'), numeric: true, render: r => quantity(r.available)}
-        ]}/>}
+    <Tabs label={t('Остатки и партии')} value={tab} onChange={setTab} tabs={[['balances', t('Остатки')], ['lots', t('Партии и сроки годности')], ['reservations', t('Резервы')]]}/>
+    {tab === 'balances' ? <StockBalances warehouses={list} name={name}/>
+      : tab === 'reservations' ? <StockReservations warehouses={list} name={name}/>
+      : list.length ? <StockLots warehouses={list}/>
+      : <DataView state={warehouses} onRetry={() => {}} title={t('Партии на складе')} columns={[]} empty={t('Складов нет. Сначала администратор создаёт склад филиала.')}/>}
   </>;
 }
 
-export function StockDocumentsPage({canManageDistribution}) {
+export function StockDocumentsPage({roles = []}) {
+  const can = erpAbilities(roles);
   const [action, setAction] = useState(null);
   const [kind, setKind] = useState('');
-  const [state, retry] = useResource('stockdocs:' + kind, signal => api('/distribution/stock-documents' + (kind ? '?kind=' + kind : ''), {signal}));
+  const [filter, setFilter] = useState('');
+  const list = usePagedList('/distribution/stock-documents', {sort: 'id_desc', filters: {kind, status: filter}});
   return <>
     <Tabs label={t('Вид документа')} value={kind} onChange={setKind} tabs={[['', t('Все')], ...Object.entries(stockDocKinds)]}/>
-    <DataView state={state} onRetry={retry} title={t('Складские документы')} hint={t('Приёмка, перемещение, списание и инвентаризация. Проведённый документ исправляется сторно.')}
+    <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Складские документы')} hint={t('Приёмка, перемещение, списание и инвентаризация. Проведённый документ исправляется сторно.')}
       empty={t('Документов этого вида нет.')} searchPlaceholder={t('Номер или основание')}
+      sortOptions={[['id_desc', t('Сначала новые')], ['date_desc', t('По дате, новые')], ['date_asc', t('По дате, старые')]]}
+      toolbar={<FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(['draft', 'posted', 'in_transit', 'received', 'cancelled', 'reversed'])}/>}
       columns={[
         {key: 'number', label: t('Номер'), render: r => <strong>{r.number}</strong>},
         {key: 'date', label: t('Дата'), render: r => dateText(r.date)},
-        {key: 'kind', label: t('Вид'), render: r => stockDocKinds[r.kind] || r.kind, search: r => stockDocKinds[r.kind] || r.kind},
-        {key: 'status', label: t('Состояние'), render: r => status(r.status), search: r => docStatus[r.status]?.[0] || r.status},
+        {key: 'kind', label: t('Вид'), render: r => stockDocKinds[r.kind] || r.kind},
+        {key: 'status', label: t('Состояние'), render: r => status(r.status)},
         {key: 'lines', label: t('Строк'), numeric: true},
         {key: 'reason', label: t('Основание')},
-        ...(canManageDistribution ? [{key: 'actions', label: t('Действия'), render: row => <>
+        ...(can.warehouse ? [{key: 'actions', label: t('Действия'), render: row => rowActions(<>
           {row.status === 'draft' && actionButton(t('Провести'), () => setAction({kind: 'post', row, title: t('Провести')}))}
           {row.status === 'draft' && actionButton(t('Отменить'), () => setAction({kind: 'cancel', row, title: t('Отменить')}))}
           {row.status === 'in_transit' && actionButton(t('Принять'), () => setAction({kind: 'receive', row, title: t('Принять')}))}
-        </>}] : [])
+        </>)}] : [])
       ]}/>
     {action && <EnterpriseAction title={action.title} path={'/distribution/stock-documents/' + action.row.id + '/' + action.kind}
-      onClose={() => setAction(null)} onSaved={retry} serialize={action.kind === 'cancel' ? values => values : undefined}>
+      onClose={() => setAction(null)} onSaved={list.retry} serialize={action.kind === 'cancel' ? values => values : undefined}>
       <p>{action.row.number}</p>
       {action.kind === 'cancel' && <Field label={t('Причина')}><textarea name="reason" required minLength={3} maxLength={500}/></Field>}
     </EnterpriseAction>}
@@ -450,10 +739,12 @@ export function CatalogPage() {
   </>;
 }
 
-export function PurchasesPage({currency = 'TJS', canManageDistribution}) {
+export function PurchasesPage({currency = 'TJS', roles = []}) {
+  const can = erpAbilities(roles);
   const [action, setAction] = useState(null);
   const [creating, setCreating] = useState(false);
-  const [state, retry] = useResource('purchases', signal => api('/distribution/purchase-orders', {signal}));
+  const [filter, setFilter] = useState('');
+  const list = usePagedList('/distribution/purchase-orders', {sort: 'id_desc', filters: {status: filter}});
   const warehouse = action?.kind === 'receive' ? action.order.warehouseId : null;
   const [zones] = useResource('receipt-zones:' + warehouse, signal =>
     warehouse ? api('/distribution/warehouses/' + warehouse + '/zones', {signal}) : Promise.resolve([]));
@@ -469,26 +760,28 @@ export function PurchasesPage({currency = 'TJS', canManageDistribution}) {
     const sign = cents < 0n ? '-' : '', abs = cents < 0n ? -cents : cents;
     return sign + (abs / 100n) + '.' + String(abs % 100n).padStart(2, '0');
   };
-  return <><DataView state={state} onRetry={retry} title={t('Заказы поставщикам')} hint={t('Приёмка по заказу создаёт складской документ и обновляет полученное количество.')}
-    toolbar={canManageDistribution && actionButton(t('Новый заказ поставщику'), () => setCreating(true))}
+  return <><DataView state={list.state} onRetry={list.retry} paged={list} title={t('Заказы поставщикам')} hint={t('Приёмка по заказу создаёт складской документ и обновляет полученное количество.')}
+    sortOptions={[['id_desc', t('Сначала новые')], ['date_desc', t('По дате, новые')], ['date_asc', t('По дате, старые')], ['expected_asc', t('По ожидаемой дате')]]}
+    toolbar={<>{can.manage && actionButton(t('Новый заказ поставщику'), () => setCreating(true))}
+      <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(['draft', 'ordered', 'partial', 'received', 'cancelled'])}/></>}
     empty={t('Заказов поставщикам пока нет.')} searchPlaceholder={t('Номер заказа или поставщик')}
     columns={[
       {key: 'number', label: t('Номер'), render: r => <strong>{r.number}</strong>},
       {key: 'supplier', label: t('Поставщик')},
       {key: 'orderDate', label: t('Дата заказа'), render: r => dateText(r.orderDate)},
       {key: 'expectedDate', label: t('Ожидается'), render: r => r.expectedDate ? dateText(r.expectedDate) : '—'},
-      {key: 'status', label: t('Состояние'), render: r => status(r.status), search: r => docStatus[r.status]?.[0] || r.status},
-      {key: 'lines', label: t('Позиций'), numeric: true, render: r => r.lines?.length ?? 0, search: () => ''},
-      {key: 'total', label: t('Сумма'), numeric: true, render: r => money(total(r)) + ' ' + currency, search: () => ''},
-      ...(canManageDistribution ? [{key: 'actions', label: t('Действия'), render: order => <>
-        {order.status === 'draft' && actionButton(t('Отправить заказ'), () => setAction({kind: 'order', order}))}
-        {['ordered', 'partial'].includes(order.status) && actionButton(t('Приёмка'), () => setAction({kind: 'receive', order}))}
-      </>}] : [])
+      {key: 'status', label: t('Состояние'), render: r => status(r.status)},
+      {key: 'lines', label: t('Позиций'), numeric: true, render: r => r.lines?.length ?? 0},
+      {key: 'total', label: t('Сумма'), numeric: true, render: r => money(total(r)) + ' ' + currency},
+      ...(can.manage || can.warehouse ? [{key: 'actions', label: t('Действия'), render: order => rowActions(<>
+        {can.manage && order.status === 'draft' && actionButton(t('Отправить заказ'), () => setAction({kind: 'order', order}))}
+        {can.warehouse && ['ordered', 'partial'].includes(order.status) && actionButton(t('Приёмка'), () => setAction({kind: 'receive', order}))}
+      </>)}] : [])
     ]}/>
-    {creating && <OrderDraft onClose={() => setCreating(false)} onSaved={retry}/>}
+    {creating && <OrderDraft onClose={() => setCreating(false)} onSaved={list.retry}/>}
     {action && <EnterpriseAction title={action.kind === 'receive' ? t('Приёмка') : t('Отправить заказ')}
       path={'/distribution/purchase-orders/' + action.order.id + '/' + action.kind}
-      onClose={() => setAction(null)} onSaved={retry} serialize={action.kind === 'receive' ? (values, requestKey) => ({
+      onClose={() => setAction(null)} onSaved={list.retry} serialize={action.kind === 'receive' ? (values, requestKey) => ({
         requestKey, date: values.date, reason: values.reason,
         lines: [{productId: Number(values.productId), quantity: values.quantity, locationId: Number(values.locationId),
           lotNumber: values.lotNumber || null, expiryDate: values.expiryDate || null}]
