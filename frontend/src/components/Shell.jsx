@@ -39,7 +39,7 @@ const groupOf = Object.fromEntries(navigation.flatMap(group => group.items.map((
 export const iconOf = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, , Icon]) => [id, Icon])));
 
 export function Sidebar({user, org, page, open, onGo, onClose}) {
-  const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles))})).filter(group => group.items.length);
+  const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles, user.permissions))})).filter(group => group.items.length);
   return <>
     {open && <button className="menu-scrim" aria-label={t('Закрыть меню')} onClick={onClose}/>}
     <aside className={'sidebar fc-sidebar' + (open ? ' open' : '')} aria-label={t('Основная навигация')}>
@@ -226,7 +226,7 @@ export function CommandPalette({user, onClose, onGo, actions, onDocument}) {
   const input = useRef(null);
   const search = useServerSearch(query);
   const items = useMemo(() => {
-    const pages = navigation.flatMap(group => group.items.filter(([id]) => canSee(id, user.roles)).map(([id, label, Icon]) => ({id: 'page:' + id, label, hint: group.label, Icon, run: () => onGo(id)})));
+    const pages = navigation.flatMap(group => group.items.filter(([id]) => canSee(id, user.roles, user.permissions)).map(([id, label, Icon]) => ({id: 'page:' + id, label, hint: group.label, Icon, run: () => onGo(id)})));
     const all = [...actions, ...pages];
     const q = query.trim().toLocaleLowerCase();
     const local = q ? all.filter(item => (item.label + ' ' + item.hint).toLocaleLowerCase().includes(q)) : all;

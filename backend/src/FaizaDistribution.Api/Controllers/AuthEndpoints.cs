@@ -121,6 +121,13 @@ app.MapPost("/api/auth/logout", [Authorize] async (HttpContext ctx, CashDb db, A
     return Results.NoContent();
 });
 app.MapGet("/api/auth/me", [Authorize] async (HttpContext ctx, CashDb db) => Results.Ok((await db.Users.Include(x => x.UserRoles).ThenInclude(x => x.Role).SingleAsync(x => x.Id == ctx.UserId())).Public()));
+// F-016: эффективные права по текущим ролям из базы (а не из токена) — источник истины для скрытия элементов интерфейса.
+app.MapGet("/api/auth/permissions", [Authorize] async (HttpContext ctx, CashDb db, Microsoft.Extensions.Options.IOptions<FaizaDistribution.Infrastructure.Settings.SecuritySettings> security) =>
+{
+    var roles = await db.UserRoles.AsNoTracking().Where(x => x.UserId == ctx.UserId()).Select(x => x.Role.Code).ToListAsync(ctx.RequestAborted);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(PermissionCatalog.For(roles, security.Value.SeparateAdminDuties));
+}).RequireRateLimiting(RateLimitPolicies.Session);
 app.MapPost("/api/auth/change-password", [Authorize] async (PasswordDto input, HttpContext ctx, CashDb db, Audit audit, RecoveryMail mail, TokenIssuer tokens) =>
 {
     await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);

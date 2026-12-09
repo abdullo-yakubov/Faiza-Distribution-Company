@@ -51,11 +51,16 @@ export default function App(){
   const pending=useRef(false);
   const roles=user?.roles||[];
   const [separated,setSeparated]=useState(false);
-  const can=abilities(roles,separated);
+  // F-016: эффективные права с сервера (GET /api/auth/permissions); до ответа — локальная матрица ролей.
+  const [permissions,setPermissions]=useState(null);
+  const can=abilities(roles,separated,permissions);
   const {admin,accountant}=can,auditAllowed=can.audit,canWrite=can.writeDocuments,canCollect=can.collect;
   const enabled=Boolean(user&&!user.mustChangePassword&&!user.twoFactorSetupRequired);
   const signIn=useCallback(()=>{setToken(null);clearAvatars();setUser(null);setModal(null);},[]);
   const lock=useWorkplaceLock({enabled,onRevoked:signIn});
+  const serverPermissions=usePageData('permissions:'+user?.id+':'+roles.join(','),signal=>api('/auth/permissions',{signal}),enabled&&!lock.locked);
+  useEffect(()=>{setPermissions(serverPermissions.status==='success'?serverPermissions.data:null);},[serverPermissions.status,serverPermissions.data]);
+  const viewer=useMemo(()=>user&&{...user,permissions},[user,permissions]);
   useEffect(()=>{let active=true;restoreSession().then(u=>active&&setUser(u)).catch(()=>{}).finally(()=>active&&setBoot(false));return()=>{active=false;};},[]);
   useEffect(()=>{
     const system=window.matchMedia('(prefers-color-scheme: dark)');
@@ -90,7 +95,7 @@ export default function App(){
   },[modal]);
   // Новый вход другого сотрудника не наследует фильтры и кассу прежнего.
   const previousUser=useRef(null);
-  useEffect(()=>{if(user&&previousUser.current&&previousUser.current!==user.id)navigate({page:homePage(user.roles),box:'',q:'',index:1},{replace:true});if(user)previousUser.current=user.id;},[user?.id]);
+  useEffect(()=>{if(user&&previousUser.current&&previousUser.current!==user.id)navigate({page:homePage(user.roles,permissions),box:'',q:'',index:1},{replace:true});if(user)previousUser.current=user.id;},[user?.id]);
   const refresh=()=>setRevision(v=>v+1);
   const resources=usePageData('resources:'+user?.id+':'+revision,async signal=>{
     const [boxes,categories,parties,org,roleList,access,auditOptions,representatives,security]=await Promise.all([...['/cashboxes','/categories','/counterparties','/settings','/roles'].map(path=>erpOnly(roles)&&(path==='/cashboxes'||path==='/categories')?Promise.resolve([]):api(path,{signal})),admin?api('/access',{signal}):Promise.resolve([]),auditAllowed?api('/audit/options',{signal}):Promise.resolve(null),canCollect?api('/representatives',{signal}):Promise.resolve([]),admin?api('/settings/security',{signal}).catch(()=>null):Promise.resolve(null)]);
@@ -99,7 +104,7 @@ export default function App(){
   },enabled&&!lock.locked);
   const refs=resources.data||{boxes:[],categories:[],parties:[],org:{name:t('ООО «Фаиза»'),currency:'TJS'},roles:[]};
   useEffect(()=>{if(resources.status==='success'&&!refs.boxes.some(b=>String(b.id)===route.box)){navigate({box:String(refs.boxes[0]?.id||''),index:1},{replace:true});}},[resources.status,resources.data,route.box,navigate]);
-  const allowed=route.page!=='notfound'&&canSee(route.page,roles);
+  const allowed=route.page!=='notfound'&&canSee(route.page,roles,permissions);
   const key=JSON.stringify({route,user:user?.id,revision,ready:resources.status});
   const page=usePageData(key,async signal=>{
     if(route.page==='notfound')throw new ApiError(t('Страница не найдена.'),404,{},'not_found_page');
@@ -196,11 +201,11 @@ export default function App(){
   const title=route.page==='notfound'?t('Страница не найдена'):titles[route.page];
   return <div className="app-shell">
     <a className="skip-link" href="#main-title" onClick={e=>{e.preventDefault();document.getElementById('main-title')?.focus();}}>{t('Перейти к содержимому')}</a>
-    <Sidebar user={user} org={refs.org} page={route.page} open={mobile} onGo={go} onClose={()=>setMobile(false)}/>
+    <Sidebar user={viewer} org={refs.org} page={route.page} open={mobile} onGo={go} onClose={()=>setMobile(false)}/>
     <main><Header user={user} page={route.page} route={route} boxes={refs.boxes} theme={theme} onTheme={setTheme} onGo={go} onMenu={()=>setMobile(v=>!v)} menuOpen={mobile}
       onLock={lock.lock} lockSupported={lock.supported===true} onLogout={logout} onSearch={()=>setPalette(true)} busy={busy}/>
     <div className="content page-enter" key={route.page}>{!statusPage&&route.page==='overview'?<OverviewHero user={user} box={currentBox}>{canWrite&&<><button className="button secondary" disabled={busy||!writable} onClick={()=>startOperation('expense')}><ArrowUpRight size={18}/>{t('Новый расход')}</button><button className="button primary" disabled={busy||!writable} onClick={()=>startOperation('income')}><Plus size={18}/>{t('Новый приход')}</button></>}</OverviewHero>:<div className={'page-heading'+(route.page==='representatives'?' with-photo':'')}><div><h1 id="main-title" tabIndex={-1}>{title}</h1>{!statusPage&&<p>{subtitles[route.page]}</p>}</div><PagePhoto page={statusPage?'':route.page}/><div className="heading-actions">{!statusPage&&route.page==='operations'&&canWrite&&<><button className="button secondary" disabled={busy||!writable} onClick={()=>startOperation('expense')}><ArrowUpRight size={18}/>{t('Новый расход')}</button><button className="button primary" disabled={busy||!writable} onClick={()=>startOperation('income')}><Plus size={18}/>{t('Новый приход')}</button></>}{!statusPage&&['cashboxes','categories','counterparties','users'].includes(route.page)&&(admin||accountant&&['categories','counterparties'].includes(route.page))&&<button className="button primary" disabled={busy||resources.status!=='success'} onClick={addDirectory}><Plus size={18}/>{route.page==='users'?t('Добавить сотрудника'):route.page==='cashboxes'?t('Добавить кассу'):t('Добавить')}</button>}</div></div>}
-    {!statusPage&&(route.page==='overview'||(erpOnly(roles)&&route.page===homePage(roles)))&&<RoleFocus roles={roles} onGo={go}/>}
+    {!statusPage&&(route.page==='overview'||(erpOnly(roles)&&route.page===homePage(roles,permissions)))&&<RoleFocus roles={roles} permissions={permissions} onGo={go}/>}
     {actionError&&<div className="error" role="alert"><span>{actionError}</span><button className="icon-btn" title={t('Закрыть сообщение')} aria-label={t('Закрыть сообщение')} onClick={()=>setActionError('')}><X size={18}/></button></div>}
     {notice&&<div role="status" className="toast"><Check size={20}/><span>{notice}</span><button aria-label={t('Закрыть уведомление')} title={t('Закрыть уведомление')} onClick={()=>setNotice('')}><X size={18}/></button></div>}
     {busyLabel&&<div className="action-progress" role="status">{busyLabel}</div>}
@@ -209,7 +214,7 @@ export default function App(){
     {allowed&&resources.status==='success'&&route.page==='users'&&<div className="table-filters"><label className="search-label">{t('Поиск сотрудников')}<input value={route.q} onChange={e=>change({q:e.target.value,index:1})} placeholder={t('Имя или логин')}/></label></div>}
     {allowed&&resources.status==='success'&&['categories','counterparties'].includes(route.page)&&<div className="table-filters"><label className="search-label">{t('Поиск по названию')}<input value={route.q} onChange={e=>change({q:e.target.value,index:1})} placeholder={t('Введите название')}/></label></div>}
     {allowed&&resources.status==='success'&&route.page==='audit'&&<AuditFilters route={route} options={refs.auditOptions} onChange={change}/>}
-    <ErrorBoundary resetKey={route.page+':'+revision} onRetry={refresh} onHome={()=>go(homePage(roles))}>{statusPage?<StatusPage code={statusPage} onHome={()=>go(homePage(roles))} onBack={()=>window.history.back()}/>:<PageState state={state} onRetry={refresh} onLogin={signIn}><Suspense fallback={<Loading/>}>
+    <ErrorBoundary resetKey={route.page+':'+revision} onRetry={refresh} onHome={()=>go(homePage(roles,permissions))}>{statusPage?<StatusPage code={statusPage} onHome={()=>go(homePage(roles,permissions))} onBack={()=>window.history.back()}/>:<PageState state={state} onRetry={refresh} onLogin={signIn}><Suspense fallback={<Loading/>}>
       {body?.emptyCashbox?<section className="panel"><Empty text={admin?t('Добавьте первую кассу в разделе «Кассы». Затем создайте категории и зарегистрируйте приход.'):t('Доступных касс нет. Попросите администратора назначить вам доступ.')}/></section>:<>
       {route.page==='dashboard'&&resources.status==='success'&&<DashboardPage onDocument={details} currency={refs.org.currency} boxes={refs.boxes} categories={refs.categories} parties={refs.parties}/>}
       {route.page==='approvals'&&body&&<ApprovalsPage route={route} onChange={change} boxes={refs.boxes} currency={refs.org.currency} onDocument={details}/>}
@@ -234,7 +239,7 @@ export default function App(){
       {route.page==='settings'&&body&&<section className="panel settings-panel"><h2>{t('Организация')}</h2><p className="muted">{t('Учёт в сомони (TJS). Часовой пояс — Душанбе (UTC+5).')}</p><form key={revision} onSubmit={e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));data.currency='TJS';task(()=>api('/settings',{method:'PUT',body:data}),{form:false});}}><Field label={t('Название организации *')}><input name="name" required maxLength={160} defaultValue={body.name} disabled={!admin}/></Field><Field label={t('Валюта учёта')}><input value={t('TJS — сомони')} readOnly aria-describedby="currency-hint"/></Field><p id="currency-hint" className="field-hint">{t('В проекте используется одна валюта — TJS. Изменение валюты после начала учёта запрещено.')}</p>{admin?<button className="button primary" disabled={busy}>{t('Сохранить настройки')}</button>:<p className="muted">{t('Настройки организации изменяет администратор.')}</p>}</form><hr/><h2>{t('Безопасность учётной записи')}</h2><p className="muted">{t('Пароль, двухфакторный вход, сеансы и параметры автоблокировки находятся в разделе «Безопасность».')}</p><button className="button secondary" onClick={()=>go('security')}>{t('Открыть раздел «Безопасность»')}</button><hr/><h2>{t('О системе')}</h2><p className="muted">{t('Интерфейс React передаёт запросы в API ASP.NET Core. Бизнес-правила проверяют операцию, PostgreSQL хранит документы и аудит. Учебное приложение; документы не являются официальными бухгалтерскими формами.')}</p></section>}
       </>}
     </Suspense></PageState>}</ErrorBoundary><footer className="page-footer"><span>FAIZA Distribution Company · Enterprise Management System · v{APP_VERSION}</span><span>{t('Независимый дипломный проект. Не является официальной системой компании.')}</span></footer></div></main>
-    {palette&&<CommandPalette user={user} onClose={()=>setPalette(false)} onGo={go} actions={actions} onDocument={details}/>}
+    {palette&&<CommandPalette user={viewer} onClose={()=>setPalette(false)} onGo={go} actions={actions} onDocument={details}/>}
     {modal?.kind==='password'?<Dialog title={t('Смена пароля')} onClose={()=>setModal(null)}><PasswordForm onDone={()=>{setModal(null);setNotice(t('Пароль изменён. При следующем входе используйте новый пароль.'));}}/></Dialog>:modal?.kind==='twoFactor'?<Dialog title={t('Двухфакторный вход')} onClose={()=>setModal(null)}><TwoFactorPanel enabled={user.twoFactorEnabled} onDone={session=>{setModal(null);setUser(session?{...session.user,twoFactorSetupRequired:session.twoFactorSetupRequired}:{...user,twoFactorEnabled:true});setNotice(session?t('Двухфакторный вход отключён.'):t('Двухфакторный вход включён.'));}}/></Dialog>:modal&&<OperationDialog key={modal.key+':'+modal.kind} modal={modal} boxes={refs.boxes} currency={refs.org.currency} user={user} roles={refs.roles} financeWrite={canWrite} busy={busy} error={formError} onClose={()=>!busy&&setModal(null)} onSave={saveModal} onModal={openModal} onDownload={(path,name)=>task(()=>download(path,name),{close:false,message:t('Файл подготовлен для скачивания'),form:true,reload:false})}/>}
   </div>;
 }

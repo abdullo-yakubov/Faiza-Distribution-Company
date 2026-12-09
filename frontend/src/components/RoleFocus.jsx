@@ -26,11 +26,11 @@ const focus = {
     [['marketing', t('Кампании и бюджеты'), Megaphone], ['profiles', t('Клиенты и сегменты'), Users], ['catalog', t('Бренды и товары'), Package]]],
 };
 
-export function RoleFocus({roles = [], onGo}) {
+export function RoleFocus({roles = [], permissions = null, onGo}) {
   const own = roles.filter(role => focus[role]);
   if (!own.length) return null;
   const seen = new Set();
-  const tasks = own.flatMap(role => focus[role][2]).filter(([page]) => canSee(page, roles) && !seen.has(page) && seen.add(page)).slice(0, 6);
+  const tasks = own.flatMap(role => focus[role][2]).filter(([page]) => canSee(page, roles, permissions) && !seen.has(page) && seen.add(page)).slice(0, 6);
   return <section className="fz-role-focus" aria-labelledby="role-focus-title">
     <div className="fz-role-focus-text">
       <h2 id="role-focus-title">{own.map(role => focus[role][0]).join(', ')}</h2>
