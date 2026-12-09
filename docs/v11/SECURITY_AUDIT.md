@@ -28,8 +28,8 @@
 - Tool: `gitleaks` is not installed on the workstation, so the repository scanner
   `scripts/security/scan-secrets.mjs` was used (CI runs both: the scanner as a gate, gitleaks `dir` as a gate and
   gitleaks `git` over history as an informational step until the owner reviews its baseline).
-- Scope: every commit reachable from any ref (`git log --all -p`, added lines): 165 commits, 202 086 lines at the
-  time of the scan; plus the HEAD tree (`--tree`, 95 289 lines). History was **not** rewritten.
+- Scope: every commit reachable from any ref (`git log --all -p`, added lines): 180 commits, 205 281 lines in the last
+  run (the count grows while parallel V11 branches commit); plus the HEAD tree (`--tree`, 96 015 lines). History was **not** rewritten.
 - Output is redacted by design: a finding shows rule, commit, path, line and a 16-hex sha256 fingerprint; values
   are never printed or stored. Reviewed findings are listed in `scripts/security/secret-scan-allowlist.json`
   (fingerprint + reason only).
