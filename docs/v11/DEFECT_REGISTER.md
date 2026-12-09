@@ -15,8 +15,8 @@
 | D-V11-011 | AccessMiddleware database cost may be excessive | Per-request query count and latency measurement | OPEN |
 | D-V11-012 | ERP server pagination/filtering is incomplete or inconsistent | Role-by-role API contract and UI test | OPEN |
 | D-V11-013 | Large tables lack justified virtualization | 320-1920 px UI and large-dataset interaction test | OPEN |
-| D-V11-014 | Backup/restore and off-host recovery are not demonstrated | Isolated restore and 3-2-1 evidence | OPEN |
-| D-V11-015 | Monitoring, tracing, and alerting are incomplete | Health, metrics, logs, trace, and alert evidence | OPEN |
-| D-V11-016 | Real Ollama validation remains incomplete | Controlled real-model test in available environment | OPEN |
-| D-V11-017 | Dependencies, license, and repository metadata require resolution | Audits, LICENSE, SECURITY.md, Release, and owner decisions | OPEN |
+| D-V11-014 | Backup/restore and off-host recovery are not demonstrated | 3-2-1 and restore-drill scripts with RTO/RPO measurement and unit tests added; drill not executed yet; off-host target and independent host BLOCKED_OWNER_ACTION | PARTIAL |
+| D-V11-015 | Monitoring, tracing, and alerting are incomplete | Correlation ids, protected `/metrics`, optional OTLP, health probes and Prometheus alert rules (promtool check in CI); live alert delivery not demonstrated | IMPLEMENTED |
+| D-V11-016 | Real Ollama validation remains incomplete | Controlled real-model test needs a resource-capable environment (see NOT_IMPLEMENTED); not in this stream | BLOCKED_OWNER_ACTION |
+| D-V11-017 | Dependencies, license, and repository metadata require resolution | Audits clean, patch updates applied, SECURITY.md added; LICENSE, QuestPDF terms and Release are owner decisions | PARTIAL |
 
