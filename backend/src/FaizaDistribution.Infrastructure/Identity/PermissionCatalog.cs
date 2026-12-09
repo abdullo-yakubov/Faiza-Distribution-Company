@@ -36,7 +36,7 @@ public static class PermissionCatalog
         ["backups"] = [A],
         ["settings"] = [A],
         ["security"] = [A, B, C, M, U, K, S, L, R, H],
-        ["hr"] = [A, H],
+        ["hr"] = [A, H, "director", "branch_manager"],
         ["banks"] = [A, B, M, U],
         ["budgets"] = [A, B, M, U],
         ["catalog"] = [A, B, M, U, K, S, L, R],

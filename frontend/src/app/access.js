@@ -29,7 +29,7 @@ export const sectionRoles = {
   categories: [A, B, C, M, U],
   audit: [A, B, M, U],
   users: [A],
-  hr: [A, 'hr'],
+  hr: [A, 'hr', 'director', 'branch_manager'],
   backups: [A],
   settings: [A],
   security: [A, B, C, M, U, K, S, L, R, 'hr'],

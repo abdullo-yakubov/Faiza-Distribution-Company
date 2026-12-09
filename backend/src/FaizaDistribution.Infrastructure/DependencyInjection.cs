@@ -35,6 +35,7 @@ public static class DependencyInjection
         AddDataProtection(services, configuration);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TwoFactor>();
+        services.AddSingleton<HrProtector>();
         services.AddSingleton<RecoveryLinks>();
 
         services.AddScoped<ICashboxAccess, CashboxAccessService>();

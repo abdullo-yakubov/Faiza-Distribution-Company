@@ -22,6 +22,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapRepresentativePdf(app);
     MapAuth(app);
     MapProfile(app);
+    MapHr(app);
     MapUser(app, configuration);
     MapReference(app, configuration);
     MapOpening(app);

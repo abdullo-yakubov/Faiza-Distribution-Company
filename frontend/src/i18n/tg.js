@@ -6,6 +6,7 @@ import {tgV82} from './tg-v82.js';
 import {tgV1011} from './tg-v1011.js';
 import {tgV11Erp} from './tg-v11-erp.js';
 import {tgV11} from './tg-v11.js';
+import {tgV11Hr} from './tg-v11-hr.js';
 import {tgNotifications} from './tg-notifications.js';
 
 export const tg = {
@@ -31,6 +32,7 @@ export const tg = {
   'Нельзя открыть смену задним числом после более поздней смены.': 'Пеш аз басти дертар мавҷудбуда кушодани баст бо санаи гузашта мумкин нест.',
   ...tgV11Erp,
   ...tgV11,
+  ...tgV11Hr,
   ...tgNotifications,
   ...tgV1011,
   // V10 идут первыми: уже переведённые строки сохраняют прежний перевод.

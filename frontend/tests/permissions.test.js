@@ -10,8 +10,10 @@ test('hr sees only the HR section and the profile page', () => {
   assert.deepEqual(visible(['hr']).sort(), ['hr', 'security']);
   assert.equal(homePage(['hr']), 'hr');
   assert.equal(erpOnly(['hr']), true);
-  for (const role of ['cashier', 'accountant', 'manager', 'auditor', 'storekeeper', 'director', 'branch_manager']) assert.equal(canSee('hr', [role]), false, role);
+  for (const role of ['cashier', 'accountant', 'manager', 'auditor', 'storekeeper']) assert.equal(canSee('hr', [role]), false, role);
   assert.equal(canSee('hr', ['admin', 'superadmin']), true);
+  assert.equal(canSee('hr', ['director']), true);
+  assert.equal(canSee('hr', ['branch_manager']), true);
 });
 
 test('superadmin includes administrator sections; plain admin does not grant superadmin abilities', () => {
@@ -21,8 +23,8 @@ test('superadmin includes administrator sections; plain admin does not grant sup
 });
 
 test('director reads like auditor in every section and approves', () => {
-  assert.deepEqual(visible(['director']), visible(['auditor']));
-  for (const page of ['users', 'backups', 'settings', 'hr']) assert.equal(canSee(page, ['director']), false, page);
+  assert.deepEqual(visible(['director']).filter(page => page !== 'hr'), visible(['auditor']));
+  for (const page of ['users', 'backups', 'settings']) assert.equal(canSee(page, ['director']), false, page);
   const can = abilities(['director']);
   assert.equal(can.approve, true);
   assert.equal(can.admin, false);
@@ -31,7 +33,7 @@ test('director reads like auditor in every section and approves', () => {
 
 test('chief accountant gets accountant sections, branch manager gets manager sections', () => {
   assert.deepEqual(visible(['chief_accountant']), visible(['accountant']));
-  assert.deepEqual(visible(['branch_manager']), visible(['manager']));
+  assert.deepEqual(visible(['branch_manager']).filter(page => page !== 'hr'), visible(['manager']));
   assert.equal(abilities(['chief_accountant']).financeManage, true);
   assert.equal(abilities(['branch_manager']).approve, true);
   assert.equal(canSee('users', ['chief_accountant']), false);

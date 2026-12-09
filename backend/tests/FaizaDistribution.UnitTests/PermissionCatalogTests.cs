@@ -11,7 +11,7 @@ public sealed class PermissionCatalogTests
     [Fact]
     public void EverySectionNamesOnlyKnownRolesAndEveryRoleSeesSecurity()
     {
-        Assert.All(PermissionCatalog.Sections.Values.SelectMany(x => x), role => Assert.Contains(role, AllRoles));
+        Assert.All(PermissionCatalog.Sections.Values.SelectMany(x => x), role => Assert.Contains(role, AllRoles.Append("director").Append("branch_manager")));
         Assert.All(AllRoles, role => Assert.Contains("security", PermissionCatalog.For([role], false).Sections));
     }
 
