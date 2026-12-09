@@ -14,11 +14,9 @@ public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access,
             await tx.CommitAsync(cancellationToken);
             return result;
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure)
-        {
-            throw new BusinessException("Проведение документа конфликтует с другой транзакцией. Повторите попытку.", 409);
-        }
-        catch (InvalidOperationException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == PostgresErrorCodes.SerializationFailure)
+        // F-027: 40001 и 40P01 на любой глубине цепочки (раньше — только 40001 напрямую или на один уровень).
+        // Транзакция уже откатана; автоматического повтора нет, клиент повторяет запрос сам (Post идемпотентен по версии).
+        catch (Exception ex) when (PostgresConflicts.IsTransient(ex))
         {
             throw new BusinessException("Проведение документа конфликтует с другой транзакцией. Повторите попытку.", 409);
         }
