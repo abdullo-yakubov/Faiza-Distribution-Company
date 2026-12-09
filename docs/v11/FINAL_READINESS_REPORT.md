@@ -1,48 +1,78 @@
-# FAIZA Distribution Company — V11 release readiness
+# FAIZA Distribution Company — V11 readiness report
 
-Date: 2026-12-09. Integration branch: `feature/v11-global-enterprise-upgrade`. Official release `v1.0.0` has **not** been published or merged into `main`.
+Date: 2026-12-09. Branch `feature/v11-global-enterprise-upgrade` (latest commits `1e44536`, `68897fd`, `5a507d1`). Public version `1.0.0`, internal milestone V11.0.0. The release is **not** published: no merge into `main`, no tag, no GitHub Release.
 
-## Delivered in this completion pass
+## Verdict
 
-- Added the cash order numbering screen to Reports. It filters accessible cashboxes by branch and year, shows gaps, duplicates, numbers beyond the counter, unparsed numbers and unnumbered drafts, and exports a spreadsheet-safe UTF-8 CSV.
-- Corrected the numbering API so a posted document without a number is reported as an anomaly.
-- Added an admin-only integration client screen to Security: create a client with a separate service account, choose scopes and rate limit, rotate and revoke credentials, finish rotation and view audit history. Newly issued secrets are displayed only in the create/rotate response and can be dismissed.
-- Added Russian interface strings to English and Tajik dictionaries. Tajik copy still requires a qualified native-speaker review.
-- Increased the cold-start wait in the PostgreSQL integration suite from 20 to 40 seconds after a first run timed out while applying migrations. Assertions were not changed.
+| Target | Status |
+|---|---|
+| Diploma demonstration | READY with documented limitations (see below and [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)) |
+| Production | **NOT READY**: Docker run not executed, no off-host backups, licensing undecided, write-load targets missed, accounting forms not validated |
 
-## Evidence available in this pass
+No claim of 100% readiness is made. Requirement totals in the [matrix](REQUIREMENTS_MATRIX.md) (40 items): 13 VERIFIED, 23 PARTIAL, 3 BLOCKED, 1 NOT_STARTED.
+
+## Test results (2026-12-09)
 
 | Check | Result |
 |---|---|
-| Release backend build before the final numbering API change | PASS, 0 warnings, 0 errors |
-| Debug backend build after the numbering API change | PASS, 0 warnings, 0 errors |
-| xUnit Release | PASS, 446/446 |
-| Frontend tests | PASS, 31/31 |
-| Frontend production build | PASS |
-| PostgreSQL integration suite after startup-wait fix | PASS, 67 checks including access isolation and concurrency |
-| Backup crypto/manifest unit tests | PASS, 5/5 |
-| Secret scan over 194 commits | 0 unreviewed findings; 17 reviewed allowlisted fixtures/placeholders |
-| Full `tests/run-all.mjs` | PARTIAL: initial run timed out on cold migration; subsequent run passed build, xUnit, frontend, and integration suite before this report, remaining API suites not yet confirmed here |
+| Backend Debug and Release build | 0 warnings, 0 errors |
+| xUnit | 446/446 |
+| Frontend tests | 31/31; production build OK |
+| `node tests/run-all.mjs` (full) | integration, security, catalog, ledger-integrity, features, v81 pass |
+| V10 / V10.1 / V10.1.1 / V10.1.2 | 15/15, 32/32, 10/10, 16/16 |
+| `v11-performance` | pass |
+| V11 finance | 10/10 (new: 20 concurrent postings get unique consecutive PKO numbers) |
+| V11 ERP | 9/9 |
+| V11 security | 10/10 (after a harness fix) |
+| V11 isolation (new `tests/v11-isolation.mjs`) | 9/9: anonymous 401; cross-branch IDOR read/write/create refused with rows unchanged; audit hidden across branches; CRM interactions isolated; admin routes 403 for non-admin roles; integration client secret shown once and scope enforced; rate-limit regression |
+| Browser E2E workday | 17/17 (new steps: PKO/RKO numbering screen with CSV export; integration client create, one-time secret, rotate, finish, deactivate, history) |
+| Backup crypto/manifest unit tests | 5/5 |
+| Secret scan, full Git history | 0 unreviewed findings (17 reviewed, allowlisted); `.env.example` has empty `SEED__ADMINPASSWORD` |
 
-The previous V11 integration run recorded 15 PostgreSQL suites and browser workday 15/15 in [TEST_RESULTS.md](TEST_RESULTS.md). Those are historical evidence and are not presented as a fresh pass for this code change.
+## Defects found and fixed in this pass
 
-## Requirement status
+- **D1** `/api/integration-clients` shared the password rate limit, so listing and revoking clients returned 429 during normal admin work. A separate `credentials` policy now applies only to create/rotate; regression test added.
+- **D2** False serialization conflicts: postings into independent cashboxes were refused with 409 (151 of 200). `SerializableRetry` (whole-transaction retry, max 6) now wraps `LedgerService.Post` and transfer create/approve/reject (27 of 200 after; details in [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+- **D3** Select controls lacked accessible names; focus outline restored.
+- Earlier in the pass: numbering API now reports a posted document without a number; cold-start wait in the integration suite raised from 20 to 40 s.
 
-The [40-item requirements matrix](REQUIREMENTS_MATRIX.md) assigns each original V11 item one of VERIFIED, PARTIAL, BLOCKED or NOT_STARTED. Current totals: 12 VERIFIED, 25 PARTIAL, 1 BLOCKED, 2 NOT_STARTED. F-005 remains PARTIAL until the new screen and concurrency allocation are checked end to end. F-013 API controls are VERIFIED in the earlier PostgreSQL suite; the new administrator screen requires browser verification.
+## Measured performance and recovery
 
-## Release gates still open
+- Performance: [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md), section "Phase 03 measurements". Reads meet p95 <= 500 ms. Write p95 at 25/50 virtual users is 0.94 s / 1.98 s and the conflict rate 32% / 58%: both exceed targets, so F-025, F-027 and F-033 stay PARTIAL.
+- Backup and recovery: [BACKUP_RESTORE.md](BACKUP_RESTORE.md). Restore into a separate database, RTO 5.7 s on 121 MB, balances equal, tampering detected.
 
-- Docker Compose production build, startup, smoke test and restart persistence need a completed isolated Compose run. A Docker Engine is available only with elevated local access.
-- Restoration of a newly made backup into an isolated database, financial balance comparison, and measured RTO/RPO remain open. Off-host storage and independent recovery host require owner infrastructure.
-- Synthetic performance benchmarks, PostgreSQL EXPLAIN evidence, concurrent write-load measurements and accessibility browser audit remain open.
-- Real Ollama model response and AI boundary validation remain open; installed models were detected but no response has been verified in this pass.
-- Commercial deployment needs a confirmed QuestPDF entitlement, accounting/form review, Tajik linguistic review, staging and CI/branch-protection evidence. See [QuestPDF's license selection guide](https://www.questpdf.com/license/guide.html); no assumption about the organisation's eligibility is made.
-- No merge, tag or GitHub Release is authorized until the acceptance gates pass and the owner approves the final release.
+## Blockers and open items (owner action unless noted)
 
-## Local startup and demo access
+| Item | Status | Detail |
+|---|---|---|
+| Docker build, compose, smoke, restart persistence | BLOCKED | Docker Desktop service stopped and ~0.5 GB free RAM; not executed. Start Docker Desktop with enough free RAM and run the stand. Image tags `faiza-distribution-api/web/migrator:1.0.0` are set in the compose files |
+| Off-host backup (S3 via rclone), independent recovery host | BLOCKED | rclone not installed; storage and credentials needed |
+| Real Ollama answer | PARTIAL | `qwen-coding:4b` installed, `/api/tags` responds; not validated (needs ~3 GB RAM, ~0.5 GB free). Fake-server checks pass |
+| Licensing | BLOCKED | No LICENSE file: project license and copyright owner need a decision. QuestPDF 2026.2.4 Community license is set in code; eligibility not confirmed. Inventory: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md), regenerate with `node scripts/license-inventory.mjs` |
+| Pull request, branch protection | BLOCKED | Draft PR not created (GitHub integration 403, `gh` not installed). Open manually: https://github.com/abdullo-yakubov/Faiza-Distribution-Company/compare/main...feature/v11-global-enterprise-upgrade?expand=1 . Branch protection not configured (no permission) |
+| Accounting/legal validation of forms (F-007) | BLOCKED | Educational label retained; professional review needed |
+| Accessibility | PARTIAL | Static audit only ([ACCESSIBILITY_REPORT.md](ACCESSIBILITY_REPORT.md)); input border contrast 1.4:1 needs a decision; no axe or screen-reader run |
+| Tajik localization | NOT_STARTED | 216 strings need native-speaker review ([TAJIK_REVIEW.md](TAJIK_REVIEW.md)) |
+| Write-load targets | PARTIAL | Needs a ledger design change (shared predicate-lock hot spots), a separate decision |
 
-From the repository root run `npm run setup`, configure `.runtime/local.json` as described in [README](../../README.md), then `npm run dev`. Default UI: `http://127.0.0.1:5173`; default API: `http://localhost:5080`. Use `FAIZA_API_PORT` and `FAIZA_WEB_PORT` for occupied ports. Create demo accounts with the documented seed/setup scripts and change the initial administrator password at first login; do not place demo credentials in Git.
+## Local startup
 
-## Readiness assessment
+From the repository root:
 
-The project has substantial diploma demonstration coverage and a verified financial/API baseline. The official production release is **PARTIAL** because restoration, Docker, performance, accessibility, licensing and external reviews are not yet fully verified. Do not claim 100% readiness.
+```
+node scripts/pg-start.mjs
+npm run setup
+FAIZA_API_PORT=5090 FAIZA_WEB_PORT=5190 npm run dev
+```
+
+UI: http://127.0.0.1:5190, API: http://localhost:5090 (defaults without the port variables: 5173 and 5080). See [README](../../README.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Secure demo accounts
+
+1. Create the first administrator through setup; it is created with `MustChangePassword` and mandatory two-factor authentication, so the first login forces a new password and 2FA enrolment.
+2. Create demo users in the UI (Users) and set their own passwords; assign cashboxes and roles per [RBAC_MATRIX.md](RBAC_MATRIX.md).
+3. Never commit credentials, `.runtime/` files or demo password lists. Keep `SEED__ADMINPASSWORD` empty in `.env.example`.
+
+## Diploma readiness vs production readiness
+
+Diploma: the cash, ERP, security and AI-assistant scope is demonstrable end to end on a local stand (browser workday 17/17, 446 unit tests, 15+ PostgreSQL suites); limitations are listed openly. Production: not ready until Docker evidence, off-host backup and restore on an independent host, licensing decisions, load targets and accounting-form validation are closed.
