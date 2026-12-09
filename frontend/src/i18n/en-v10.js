@@ -274,5 +274,21 @@ export const enV10 = {
   "Коэффициент поступлений": "Inflow factor",
   "Коэффициент расходов": "Expense factor",
   "Комментарий": "Comment",
-  "Сценарии": "Scenarios"
+  "Сценарии": "Scenarios",
+  "Супер-администратор": "Super administrator",
+  "Директор": "Director",
+  "Главный бухгалтер": "Chief accountant",
+  "Руководитель филиала": "Branch manager",
+  "Кадры": "HR",
+  "Справочник сотрудников": "Employee directory",
+  "Только просмотр: данные безопасности и доступ к кассам для роли «Кадры» не показываются.": "View only: security data and cash desk access are not shown to the HR role.",
+  "Табельный номер": "Employee number",
+  "Сотрудники не найдены.": "No employees found.",
+  "Ваш пароль для подтверждения": "Your password to confirm",
+  "Пароль нужен, только если вы назначаете или снимаете роль администратора или супер-администратора.": "The password is required only when you grant or revoke the administrator or super administrator role.",
+  "Роли администратора и супер-администратора назначает только супер-администратор.": "Only a super administrator assigns administrator and super administrator roles.",
+  "Учётную запись администратора или супер-администратора изменяет только супер-администратор.": "Only a super administrator changes an administrator or super administrator account.",
+  "Нельзя отключить или лишить роли последнего активного супер-администратора.": "The last active super administrator cannot be disabled or stripped of the role.",
+  "Подтвердите изменение административных ролей своим паролем.": "Confirm the change of administrative roles with your password.",
+  "Это действие доступно только супер-администратору.": "This action is available only to a super administrator."
 };

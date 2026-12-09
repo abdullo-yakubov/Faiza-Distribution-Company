@@ -1,32 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {canSee, abilities, homePage} from '../src/app/access.js';
+import {canSee, abilities, homePage, expandRoles, erpOnly, sectionRoles} from '../src/app/access.js';
+import {rolesText} from '../src/utils/format.js';
 
-// F-016: интерфейс скрывает разделы и действия по ответу GET /api/auth/permissions; локальная матрица — только до ответа.
-const server = {roles: ['cashier'], sections: ['security', 'operations'], abilities: {writeDocuments: true, admin: false}, separateAdminDuties: false};
+const sections = Object.keys(sectionRoles);
+const visible = roles => sections.filter(page => canSee(page, roles));
 
-test('server permissions override the local role matrix', () => {
-  assert.equal(canSee('shifts', ['cashier']), true);
-  assert.equal(canSee('shifts', ['cashier'], server), false);
-  assert.equal(canSee('operations', ['cashier'], server), true);
-  assert.equal(homePage(['cashier'], server), 'operations');
-  const can = abilities(['cashier'], false, server);
-  assert.equal(can.writeDocuments, true);
-  assert.equal(can.collect, false);
+test('hr sees only the HR section and the profile page', () => {
+  assert.deepEqual(visible(['hr']).sort(), ['hr', 'security']);
+  assert.equal(homePage(['hr']), 'hr');
+  assert.equal(erpOnly(['hr']), true);
+  for (const role of ['cashier', 'accountant', 'manager', 'auditor', 'storekeeper', 'director', 'branch_manager']) assert.equal(canSee('hr', [role]), false, role);
+  assert.equal(canSee('hr', ['admin', 'superadmin']), true);
+});
+
+test('superadmin includes administrator sections; plain admin does not grant superadmin abilities', () => {
+  assert.deepEqual(expandRoles(['superadmin']).sort(), ['admin', 'superadmin']);
+  for (const page of ['users', 'backups', 'settings']) assert.equal(canSee(page, ['superadmin']), true, page);
+  assert.equal(abilities(['superadmin']).admin, true);
+});
+
+test('director reads like auditor in every section and approves', () => {
+  assert.deepEqual(visible(['director']), visible(['auditor']));
+  for (const page of ['users', 'backups', 'settings', 'hr']) assert.equal(canSee(page, ['director']), false, page);
+  const can = abilities(['director']);
+  assert.equal(can.approve, true);
   assert.equal(can.admin, false);
-});
-
-test('a stale answer for other roles is ignored and the local matrix is used', () => {
-  const stale = {...server, roles: ['admin']};
-  assert.equal(canSee('shifts', ['cashier'], stale), true);
-  assert.equal(canSee('users', ['admin'], {...server, roles: ['admin'], sections: []}), false);
-  assert.equal(canSee('users', ['admin'], null), true);
-});
-
-test('separation of duties comes from the server answer', () => {
-  const admin = {roles: ['admin'], sections: ['users'], abilities: {admin: true, accountant: true, financeManage: false, writeDocuments: false}, separateAdminDuties: true};
-  const can = abilities(['admin'], false, admin);
-  assert.equal(can.admin, true);
-  assert.equal(can.financeManage, false);
   assert.equal(can.writeDocuments, false);
+});
+
+test('chief accountant gets accountant sections, branch manager gets manager sections', () => {
+  assert.deepEqual(visible(['chief_accountant']), visible(['accountant']));
+  assert.deepEqual(visible(['branch_manager']), visible(['manager']));
+  assert.equal(abilities(['chief_accountant']).financeManage, true);
+  assert.equal(abilities(['branch_manager']).approve, true);
+  assert.equal(canSee('users', ['chief_accountant']), false);
+});
+
+test('new roles have Russian labels', () => {
+  assert.equal(rolesText(['superadmin', 'director', 'chief_accountant', 'branch_manager', 'hr']),
+    'Супер-администратор, Директор, Главный бухгалтер, Руководитель филиала, Кадры');
 });

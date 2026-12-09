@@ -17,6 +17,7 @@ const alerts = pick => (get, signal) => get(D + '/stock/alerts', signal).then(pi
 
 const tiles = {
   users: [t('Сотрудники'), 'users', paged('/users')],
+  employees: [t('Сотрудники'), 'hr', paged('/users')],
   backup: [t('Последняя резервная копия'), 'backups', (get, signal) => get('/backups/status', signal)
     .then(s => s.lastSuccessfulAt ? dateText(localDate(s.lastSuccessfulAt)) : t('Ещё не выполнялась'))],
   warnings: [t('Требуют внимания'), 'dashboard', dashboard(d => d.warnings?.length ?? 0)],
@@ -54,7 +55,12 @@ export const roleTiles = {
   storekeeper: ['toShip', 'toReceive', 'expired', 'expiring', 'belowMin', 'stockDrafts'],
   sales_rep: ['draftOrders', 'confirmedOrders', 'inDelivery', 'crm'],
   logistician: ['noTrip', 'plannedTrips', 'activeTrips', 'inDelivery'],
-  marketer: ['campaigns', 'plannedCampaigns', 'equipment', 'crm']
+  marketer: ['campaigns', 'plannedCampaigns', 'equipment', 'crm'],
+  superadmin: ['users', 'backup', 'warnings'],
+  director: ['approvals', 'balance', 'overdue', 'auditToday'],
+  chief_accountant: ['approvals', 'overdue', 'openShifts', 'balance'],
+  branch_manager: ['approvals', 'balance', 'overdue', 'draftOrders'],
+  hr: ['employees']
 };
 
 export function RoleDashboard({roles = [], onGo}) {

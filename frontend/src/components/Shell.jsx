@@ -35,7 +35,7 @@ export const navigation = [
   {label: t('Дистрибуция'), items: [['logistics', t('Логистика'), Route], ['marketing', t('Маркетинг'), Megaphone], ['equipment', t('Торговое оборудование'), Refrigerator]]},
   {label: t('Настройки'), items: [
     ['company', t('О компании'), Building], ['branches', t('Филиалы'), Building2], ['categories', t('Категории'), FolderTree],
-    ['users', t('Сотрудники'), UsersRound], ['audit', t('Журнал аудита'), History], ['backups', t('Резервные копии'), Database],
+    ['users', t('Сотрудники'), UsersRound], ['hr', t('Кадры'), UsersRound], ['audit', t('Журнал аудита'), History], ['backups', t('Резервные копии'), Database],
     ['settings', t('Настройки'), Settings], ['security', t('Безопасность'), ShieldCheck]]}
 ];
 export const titles = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, title]) => [id, title])));

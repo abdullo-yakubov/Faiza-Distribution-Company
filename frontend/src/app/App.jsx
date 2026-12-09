@@ -34,6 +34,7 @@ const DashboardPage=lazy(()=>import('../pages/DashboardPage.jsx').then(m=>({defa
 const BranchesPage=lazy(()=>import('../pages/BranchesPage.jsx').then(m=>({default:m.BranchesPage})));
 const ApprovalsPage=lazy(()=>import('../pages/ApprovalsPage.jsx').then(m=>({default:m.ApprovalsPage})));
 const AuditPage=lazy(()=>import('../pages/AuditPage').then(m=>({default:m.AuditPage})));
+const HrPage=lazy(()=>import('../pages/HrPage').then(m=>({default:m.HrPage})));
 const UsersPage=lazy(()=>import('../pages/UsersPage').then(m=>({default:m.UsersPage})));
 const SecurityPage=lazy(()=>import('../pages/SecurityPage.jsx').then(m=>({default:m.SecurityPage})));
 const ReportsPage=lazy(()=>import('../pages/ReportsPage').then(m=>({default:m.ReportsPage})));
@@ -125,6 +126,7 @@ export default function App(){
     if(['transfers','shifts'].includes(route.page))return {boxes:refs.boxes};
     if(route.page==='debts')return {parties:refs.parties,boxes:refs.boxes};
     if(route.page==='representatives')return {users:refs.representatives,parties:refs.parties,boxes:refs.boxes};
+    if(route.page==='hr')return await api('/users?'+new URLSearchParams({page:route.index,pageSize:15}),{signal});
     if(route.page==='users')return usersPageContract(await api('/users?'+new URLSearchParams({page:route.index,pageSize:15,...(route.q?{q:route.q}:{})}),{signal}));
     if(route.page==='audit'){
       const filter=new URLSearchParams({page:route.index,pageSize:15,from:route.from+'T00:00:00+05:00',to:route.to+'T23:59:59.9999999+05:00',includeTechnical:route.technical});
@@ -166,7 +168,7 @@ export default function App(){
     if(m.kind==='access'){path='/access';payload={userId:data.userId,cashboxId:Number(data.cashboxId)};}
     if(m.kind==='revokeAccess'){path='/access/'+m.access.userId+'/'+m.access.cashboxId;method='DELETE';payload=undefined;}
     if(m.kind==='directoryEdit'){path='/'+m.directory+'/'+m.row.id;method='PATCH';payload={name:data.name,active:data.active==='true'};}
-    if(m.kind==='editUser'){path='/users/'+m.row.id;method='PATCH';payload={fullName:data.fullName,roles:data.roles};}
+    if(m.kind==='editUser'){path='/users/'+m.row.id;method='PATCH';payload={fullName:data.fullName,roles:data.roles,confirmPassword:data.confirmPassword||undefined};}
     const result=await task(()=>api(path,{method,body:payload}),{close:!['operation','confirm','reverse','submit','resetPassword'].includes(m.kind),message:m.kind==='operation'?t('Черновик сохранён. Проверьте и проведите документ.'):m.kind==='confirm'?t('Документ проведён. Остаток обновлён.'):m.kind==='submit'?t('Документ отправлен на согласование.'):m.kind==='reverse'?t('Обратный черновик создан. Проведите его для изменения остатка.'):m.kind==='resetPassword'?t('Ссылка для сброса пароля создана.'):m.kind==='resetTwoFactor'?t('Двухфакторный вход сотрудника сброшен, его сеансы завершены.'):m.kind==='revokeAccess'?t('Доступ к кассе отозван.'):t('Изменения сохранены')});
     if(result&&m.kind==='resetPassword'){openModal({kind:'resetLinkResult',row:m.row,result});return;}
     if(result&&['operation','confirm','reverse','submit'].includes(m.kind)){try{openModal({kind:'details',row:await api('/operations/'+result.id),categories:refs.categories,parties:refs.parties});}catch(e){setFormError(e.message);}}
@@ -233,6 +235,7 @@ export default function App(){
       {route.page==='reports'&&body&&<ReportsPage book={body.book} points={body.points} distribution={body.distribution} currency={refs.org.currency} onPage={onPage} onExport={exportFile} onDetails={details} busy={busy} boxes={refs.boxes}/>}
       {route.page==='cashboxes'&&body&&<div className="directory-grid">{body.map(box=><CashCard key={box.id+':'+revision} box={box} currency={refs.org.currency} onOpen={()=>go('operations',{box:String(box.id)})} onEdit={admin?()=>openModal({kind:'directoryEdit',directory:'cashboxes',row:box}):null}><OpeningBalance box={box} currency={refs.org.currency} canEdit={admin} onSaved={refresh}/></CashCard>)}{!body.length&&<section className="panel"><Empty text={t('Кассы не найдены. Администратор может добавить кассу и назначить доступ сотрудникам.')}/></section>}</div>}
       {['categories','counterparties'].includes(route.page)&&Array.isArray(body)&&<section className="panel"><div className="panel-heading"><h2>{titles[route.page]}</h2><span className="muted">{records(body.length)}</span></div><div className="table-scroll"><table><thead><tr><th>{t('Название')}</th><th>{route.page==='categories'?t('Направление'):t('Тип')}</th><th>{t('Состояние')}</th><th>{t('Действия')}</th></tr></thead><tbody>{body.map(row=><tr key={row.id}><td><strong>{row.name}</strong>{row.taxCode&&<small>{t('ИНН')} {row.taxCode}</small>}</td><td>{({income:t('Приход'),expense:t('Расход'),client:t('Клиент'),supplier:t('Поставщик'),employee:t('Сотрудник'),other:t('Прочее')})[row.type||row.kind]}</td><td><span className={'badge '+(row.active?'posted':'archived')}>{row.active?t('Активен'):t('Архив')}</span></td><td>{accountant?<button className="text-btn" onClick={()=>openModal({kind:'directoryEdit',directory:route.page,row})}>{t('Изменить')}</button>:t('Только просмотр')}</td></tr>)}</tbody></table>{!body.length&&<Empty text={t('Записи не найдены. Измените поиск или добавьте запись в справочник.')}/>}</div></section>}
+      {route.page==='hr'&&body&&<HrPage data={body} onPage={onPage}/>}
       {route.page==='users'&&body&&<UsersPage data={body} user={user} boxes={refs.boxes} access={refs.access||[]} onModal={openModal} onRevoke={(assignment,userName,boxName)=>openModal({kind:'revokeAccess',access:assignment,userName,boxName})} onResetPassword={row=>openModal({kind:'resetPassword',row})} onResetTwoFactor={row=>openModal({kind:'resetTwoFactor',row})} onToggle={row=>task(()=>api('/users/'+row.id,{method:'PATCH',body:{active:!row.active}}),{form:false})} onPage={onPage}/>}
       {route.page==='audit'&&body&&<AuditPage data={body.events} options={body.options} route={route} onChange={change} onPage={onPage}/>}
       {route.page==='backups'&&body&&<BackupsPage data={body} onRefresh={refresh} busy={busy} setBusy={setBusy} setNotice={setNotice} setError={setActionError}/>}
