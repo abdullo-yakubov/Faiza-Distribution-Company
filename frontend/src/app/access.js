@@ -1,6 +1,7 @@
 // Какие разделы показывать роли. Это только навигация: каждое действие заново проверяет сервер
-// (роли в [Authorize], доступ к кассе в ICashboxAccess). Матрица повторяет серверные правила, чтобы
-// сотрудник не видел ссылок, которые закончатся ответом 403.
+// (роли в [Authorize], доступ к кассе в ICashboxAccess). F-016: источник истины — GET /api/auth/permissions
+// (PermissionCatalog.cs, роли читаются из базы). Локальная матрица ниже — лишь запасной вариант на время
+// загрузки ответа сервера; если ответ получен, интерфейс показывает ровно то, что разрешил сервер.
 export const roles = ['admin', 'accountant', 'cashier', 'manager', 'auditor', 'storekeeper', 'sales_rep', 'logistician', 'marketer'];
 // ERP-роли V10.1: сервер открывает им только разделы дистрибуции (ErpRoles.cs, AccessMiddleware).
 export const erpRoles = ['storekeeper', 'sales_rep', 'logistician', 'marketer'];
@@ -48,7 +49,12 @@ export const sectionRoles = {
   insights: [A, B, C, M, U]
 };
 
-export function canSee(page, userRoles = []) {
+// Ответ сервера пригоден, только если он описывает те же роли, что и текущий профиль.
+const serverView = (permissions, userRoles) => Boolean(permissions && Array.isArray(permissions.sections) && Array.isArray(permissions.roles)
+  && permissions.roles.length === userRoles.length && userRoles.every(role => permissions.roles.includes(role)));
+
+export function canSee(page, userRoles = [], permissions = null) {
+  if (serverView(permissions, userRoles)) return permissions.sections.includes(page);
   const allowed = sectionRoles[page];
   return Boolean(allowed && userRoles.some(role => allowed.includes(role)));
 }
@@ -56,7 +62,12 @@ export function canSee(page, userRoles = []) {
 // Права на действия в интерфейсе; сервер проверяет их повторно.
 // separated — Security:SeparateAdminDuties: администратор без финансовой роли не изменяет финансовые данные
 // (сервер отвечает 403 separation_of_duties), поэтому такие кнопки ему не показываются.
-export function abilities(userRoles = [], separated = false) {
+export function abilities(userRoles = [], separated = false, permissions = null) {
+  if (serverView(permissions, userRoles) && permissions.abilities) {
+    const a = permissions.abilities;
+    return {admin: a.admin === true, accountant: a.accountant === true, financeManage: a.financeManage === true, writeDocuments: a.writeDocuments === true,
+      collect: a.collect === true, approve: a.approve === true, audit: a.audit === true, readOnly: a.readOnly === true};
+  }
   const has = role => userRoles.includes(role);
   const admin = has(A), accountant = admin || has(B);
   const financeBlocked = separated && admin && !has(B) && !has(C) && !has(M);
@@ -73,6 +84,6 @@ export function abilities(userRoles = [], separated = false) {
 }
 
 // Первый раздел, доступный роли: туда ведёт «Главная» и возврат после 403.
-export function homePage(userRoles = []) {
-  return ['overview', 'dashboard', 'operations', 'sales', 'stock', 'logistics', 'marketing', 'security'].find(page => canSee(page, userRoles)) || 'security';
+export function homePage(userRoles = [], permissions = null) {
+  return ['overview', 'dashboard', 'operations', 'sales', 'stock', 'logistics', 'marketing', 'security'].find(page => canSee(page, userRoles, permissions)) || 'security';
 }
