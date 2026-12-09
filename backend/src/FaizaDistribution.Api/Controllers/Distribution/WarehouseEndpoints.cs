@@ -28,7 +28,7 @@ public static partial class DistributionApi
             if (term is not null)
             {
                 var t = term.ToUpper();
-                query = query.Where(p => p.Counterparty.Name.ToUpper().Contains(t) || p.Counterparty.TaxCode == term || p.Counterparty.Contact!.ToUpper().Contains(t) || p.Region!.ToUpper().Contains(t));
+                query = query.Where(p => EF.Functions.Collate(p.Counterparty.Name, "und-x-icu").ToUpper().Contains(t) || p.Counterparty.TaxCode == term || EF.Functions.Collate(p.Counterparty.Contact!, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(p.Region!, "und-x-icu").ToUpper().Contains(t));
             }
             query = order == "name_desc" ? query.OrderByDescending(p => p.Counterparty.Name).ThenByDescending(p => p.CounterpartyId) : query.OrderBy(p => p.Counterparty.Name).ThenBy(p => p.CounterpartyId);
             return await ListResult(query.Select(p => new
@@ -215,7 +215,7 @@ public static partial class DistributionApi
             var query = db.Set<StockBalance>().AsNoTracking().Where(b => b.WarehouseId == warehouseId && b.OnHand > 0);
             if (productId.HasValue) query = query.Where(b => b.ProductId == productId);
             if (expiringDays is { } days) { var until = today.AddDays(days); query = query.Where(b => b.Lot.ExpiryDate != null && b.Lot.ExpiryDate <= until); }
-            if (term is not null) { var t = term.ToUpper(); query = query.Where(b => b.Product.Name.ToUpper().Contains(t) || b.Lot.LotNumber.ToUpper().Contains(t)); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(b => EF.Functions.Collate(b.Product.Name, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(b.Lot.LotNumber, "und-x-icu").ToUpper().Contains(t)); }
             var rows = query.OrderBy(b => b.ProductId).ThenBy(b => b.Lot.ExpiryDate).ThenBy(b => b.Id).Select(b => new
             {
                 balanceId = b.Id, b.ProductId, product = b.Product.Name, b.LotId, b.Lot.LotNumber, b.Lot.ExpiryDate, b.LocationId, location = b.Location.Code, zone = b.Location.Zone.Code,
@@ -240,8 +240,8 @@ public static partial class DistributionApi
             if (term is not null)
             {
                 var t = term.ToUpper();
-                query = query.Where(r => r.SalesOrderLine.SalesOrder.Number.ToUpper().Contains(t) || r.SalesOrderLine.SalesOrder.Customer.Name.ToUpper().Contains(t)
-                    || r.StockBalance.Product.Name.ToUpper().Contains(t) || r.StockBalance.Lot.LotNumber.ToUpper().Contains(t));
+                query = query.Where(r => EF.Functions.Collate(r.SalesOrderLine.SalesOrder.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(r.SalesOrderLine.SalesOrder.Customer.Name, "und-x-icu").ToUpper().Contains(t)
+                    || EF.Functions.Collate(r.StockBalance.Product.Name, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(r.StockBalance.Lot.LotNumber, "und-x-icu").ToUpper().Contains(t));
             }
             (page, pageSize) = ListQuery.Normalize(page, pageSize);
             var total = await query.CountAsync(ctx.RequestAborted);
@@ -316,7 +316,7 @@ public static partial class DistributionApi
             if (warehouseId.HasValue) query = query.Where(d => d.WarehouseId == warehouseId || d.TargetWarehouseId == warehouseId);
             if (from.HasValue) query = query.Where(d => d.Date >= from);
             if (to.HasValue) query = query.Where(d => d.Date <= to);
-            if (term is not null) { var t = term.ToUpper(); query = query.Where(d => d.Number.ToUpper().Contains(t) || d.Reason!.ToUpper().Contains(t)); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(d => EF.Functions.Collate(d.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(d.Reason!, "und-x-icu").ToUpper().Contains(t)); }
             query = order switch
             {
                 "date_desc" => query.OrderByDescending(d => d.Date).ThenByDescending(d => d.Id),

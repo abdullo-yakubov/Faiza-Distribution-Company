@@ -58,7 +58,7 @@ public static partial class DistributionApi
             var branches = await Branches(ctx, db);
             var query = InBranches(db.DeliveryTrips.AsNoTracking(), branches, t => branches!.Contains(t.BranchId))
                 .Where(t => (from == null || t.Date >= from) && (to == null || t.Date <= to) && (status == null || t.Status == status));
-            if (term is not null) { var s = term.ToUpper(); query = query.Where(t => t.Number.ToUpper().Contains(s) || t.Route!.ToUpper().Contains(s)); }
+            if (term is not null) { var s = term.ToUpper(); query = query.Where(t => EF.Functions.Collate(t.Number, "und-x-icu").ToUpper().Contains(s) || EF.Functions.Collate(t.Route!, "und-x-icu").ToUpper().Contains(s)); }
             var rows = query.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id)
                 .Select(t => new { trip = t, loadKg = t.Shipments.Sum(s => s.WeightKg), shipments = t.Shipments.Count, delivered = t.Shipments.Count(s => s.Status != "posted"), capacityKg = t.Vehicle.CapacityKg });
             return await ListResult(rows, page, pageSize, 500, ctx.RequestAborted, t => new { trip = LogisticsService.View(t.trip), t.loadKg, t.capacityKg, t.shipments, t.delivered });

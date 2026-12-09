@@ -61,7 +61,7 @@ try {
     assert.equal(other.code, 'integration_system');
     const noScope = await expect('/integration/v1/exchanges', integration(client, secret), 403);
     assert.equal(noScope.code, 'integration_scope');
-    await expect('/integration/v1/settlements', {method: 'POST', ...integration(client, secret), body: {system: 'erp1', externalId: 'SS-1', counterpartyExternalId: 'SC-1', direction: 'receivable', basisType: 'invoice', basisReference: 'INV-1', totalAmount: '10.00', dueDate: null}}, 403);
+    await expect('/integration/v1/settlements', {method: 'POST', ...integration(client, secret), body: {system: 'erp1', externalId: 'SS-1', counterpartyExternalId: 'SC-1', direction: 'receivable', basisType: 'invoice', basisReference: 'INV-1', totalAmount: '10.00', dueDate: '2030-01-31'}}, 403);
     await expect('/integration/v1/events', integration(client, secret));
     // Вне Integration API учётные данные клиента не принимаются.
     for (const path of ['/cashboxes', '/auth/me', '/auth/permissions', '/integration-clients', '/users'])

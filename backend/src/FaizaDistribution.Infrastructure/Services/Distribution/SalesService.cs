@@ -105,7 +105,9 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
     /// </summary>
     public async Task<SalesOrder> Confirm(long id, int version, Guid actor, long[]? branches, CancellationToken ct) => await InTransaction(id, version, branches, async order =>
     {
-        DocumentStates.Require("sales_order", order.Status, "confirmed");
+        // Подтверждается только черновик: переход «зарезервирован → подтверждён» — это снятие резерва (Release),
+        // иначе повторное подтверждение вернуло бы статус, оставив товар в резерве.
+        if (order.Status != "draft") throw new BusinessException($"Переход документа из состояния «{DocumentStates.Label(order.Status)}» в «{DocumentStates.Label("confirmed")}» запрещён.", 409);
         var limit = (await db.Set<PartnerProfile>().FromSqlInterpolated($"""SELECT * FROM "DistPartnerProfiles" WHERE "CounterpartyId" = {order.CustomerId} FOR UPDATE""").SingleAsync(ct)).CreditLimit;
         if (limit is { } credit)
         {

@@ -23,7 +23,7 @@ public static partial class DistributionApi
             if (term is not null)
             {
                 var t = term.ToUpper();
-                query = query.Where(o => o.Number.ToUpper().Contains(t) || o.Customer.Name.ToUpper().Contains(t) || o.Note!.ToUpper().Contains(t));
+                query = query.Where(o => EF.Functions.Collate(o.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(o.Customer.Name, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(o.Note!, "und-x-icu").ToUpper().Contains(t));
             }
             (page, pageSize) = ListQuery.Normalize(page, pageSize);
             var total = await query.CountAsync(ctx.RequestAborted);
@@ -97,7 +97,7 @@ public static partial class DistributionApi
                 && (from == null || s.Date >= from) && (to == null || s.Date <= to));
             // Торговый представитель видит отгрузки только своих заказов — как и сами заказы.
             if (OwnOrdersOnly(ctx) is { } rep) query = query.Where(s => s.SalesOrder.RepresentativeId == rep || s.SalesOrder.CreatedBy == rep);
-            if (term is not null) { var t = term.ToUpper(); query = query.Where(s => s.Number.ToUpper().Contains(t) || s.SalesOrder.Number.ToUpper().Contains(t) || s.SalesOrder.Customer.Name.ToUpper().Contains(t)); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(s => EF.Functions.Collate(s.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(s.SalesOrder.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(s.SalesOrder.Customer.Name, "und-x-icu").ToUpper().Contains(t)); }
             (page, pageSize) = ListQuery.Normalize(page, pageSize);
             var total = await query.CountAsync(ctx.RequestAborted);
             query = order switch
@@ -124,7 +124,7 @@ public static partial class DistributionApi
             var query = db.CustomerReturns.AsNoTracking().Where(r => warehouses.Contains(r.Shipment.WarehouseId)
                 && (from == null || r.Date >= from) && (to == null || r.Date <= to) && (fromRoute == null || r.FromRoute == fromRoute));
             if (OwnOrdersOnly(ctx) is { } rep) query = query.Where(r => r.Shipment.SalesOrder.RepresentativeId == rep || r.Shipment.SalesOrder.CreatedBy == rep);
-            if (term is not null) { var t = term.ToUpper(); query = query.Where(r => r.Number.ToUpper().Contains(t) || r.Shipment.Number.ToUpper().Contains(t) || r.Reason.ToUpper().Contains(t)); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(r => EF.Functions.Collate(r.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(r.Shipment.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(r.Reason, "und-x-icu").ToUpper().Contains(t)); }
             (page, pageSize) = ListQuery.Normalize(page, pageSize);
             var total = await query.CountAsync(ctx.RequestAborted);
             query = order switch

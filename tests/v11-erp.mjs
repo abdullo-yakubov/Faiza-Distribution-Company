@@ -168,8 +168,9 @@ try {
     await expect(`${D}/shipments/${shipment.id}`, as(otherRep), 404);
     await expect(`${D}/shipments/${shipment.id}`, as(rep));
     await expect(`${D}/customer-returns`, as(marketer), 403);
-    const orders = await expect(`${D}/sales-orders?status=shipped&page=1&pageSize=5&sort=amount_desc`, as(manager));
-    assert.ok(orders.items.every(o => o.status === 'shipped'));
+    // После доставки последней отгрузки заказ переходит в «delivered» (SalesService.Deliver).
+    const orders = await expect(`${D}/sales-orders?status=delivered&page=1&pageSize=5&sort=amount_desc`, as(manager));
+    assert.ok(orders.items.length > 0 && orders.items.every(o => o.status === 'delivered'));
     assert.ok(orders.customers.some(c => c.id === client));
   });
 

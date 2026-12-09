@@ -69,7 +69,7 @@ public static partial class DistributionApi
             if (x.ParentId is { } parent && !await db.Set<ProductCategory>().AnyAsync(c => c.Id == parent, ct)) throw new BusinessException("Родительская категория не найдена.", 400);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await Lock(db, "dist-category:" + x.ParentId + ":" + name.ToUpperInvariant(), ct);
-            if (await db.Set<ProductCategory>().AnyAsync(c => c.ParentId == x.ParentId && c.Name.ToUpper() == name.ToUpper(), ct)) throw new BusinessException("Такая категория уже существует.", 409);
+            if (await db.Set<ProductCategory>().AnyAsync(c => c.ParentId == x.ParentId && EF.Functions.Collate(c.Name, "und-x-icu").ToUpper() == name.ToUpper(), ct)) throw new BusinessException("Такая категория уже существует.", 409);
             var row = new ProductCategory { Name = name, ParentId = x.ParentId, Active = x.Active ?? true };
             db.Set<ProductCategory>().Add(row);
             await db.SaveChangesAsync(ct);
@@ -84,7 +84,7 @@ public static partial class DistributionApi
             var term = ListQuery.Search(q);
             var order = ListQuery.Sort(sort, "name_asc", "name_asc", "name_desc", "sku_asc", "sku_desc");
             var query = db.Set<Product>().AsNoTracking().Include(p => p.Brand).Include(p => p.Manufacturer).Include(p => p.Category).Include(p => p.Packages).AsSplitQuery().AsQueryable();
-            if (term is not null) { var t = term.ToUpper(); query = query.Where(p => p.Name.ToUpper().Contains(t) || p.Sku.Contains(t) || p.Barcode == term || p.Packages.Any(x => x.Barcode == term)); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(p => EF.Functions.Collate(p.Name, "und-x-icu").ToUpper().Contains(t) || p.Sku.Contains(t) || p.Barcode == term || p.Packages.Any(x => x.Barcode == term)); }
             if (brandId.HasValue) query = query.Where(p => p.BrandId == brandId);
             if (categoryId.HasValue) query = query.Where(p => p.CategoryId == categoryId);
             if (active.HasValue) query = query.Where(p => p.Active == active);
@@ -202,7 +202,7 @@ public static partial class DistributionApi
         if (x.CounterpartyId is { } party && !await db.Counterparties.AnyAsync(c => c.Id == party, ct)) throw new BusinessException("Контрагент не найден.", 400);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Lock(db, "dist-manufacturer:" + name.ToUpperInvariant(), ct);
-        if (await db.Set<Manufacturer>().AnyAsync(m => m.Id != id && m.Name.ToUpper() == name.ToUpper(), ct)) throw new BusinessException("Производитель с таким названием уже существует.", 409);
+        if (await db.Set<Manufacturer>().AnyAsync(m => m.Id != id && EF.Functions.Collate(m.Name, "und-x-icu").ToUpper() == name.ToUpper(), ct)) throw new BusinessException("Производитель с таким названием уже существует.", 409);
         var row = id is null ? new Manufacturer() : await db.Set<Manufacturer>().FindAsync([id.Value], ct);
         if (row is null) return Results.NotFound();
         (row.Name, row.Country, row.CounterpartyId) = (name, country, x.CounterpartyId);
@@ -221,7 +221,7 @@ public static partial class DistributionApi
         if (x.ManufacturerId is { } maker && !await db.Set<Manufacturer>().AnyAsync(m => m.Id == maker, ct)) throw new BusinessException("Производитель не найден.", 400);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Lock(db, "dist-brand:" + name.ToUpperInvariant(), ct);
-        if (await db.Set<Brand>().AnyAsync(b => b.Id != id && b.Name.ToUpper() == name.ToUpper(), ct)) throw new BusinessException("Бренд с таким названием уже существует.", 409);
+        if (await db.Set<Brand>().AnyAsync(b => b.Id != id && EF.Functions.Collate(b.Name, "und-x-icu").ToUpper() == name.ToUpper(), ct)) throw new BusinessException("Бренд с таким названием уже существует.", 409);
         var row = id is null ? new Brand() : await db.Set<Brand>().FindAsync([id.Value], ct);
         if (row is null) return Results.NotFound();
         (row.Name, row.ManufacturerId) = (name, x.ManufacturerId);

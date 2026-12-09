@@ -19,7 +19,7 @@ public static partial class DistributionApi
             var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(x => x.Id);
             var query = db.PurchaseOrders.AsNoTracking().Where(x => warehouses.Contains(x.WarehouseId));
             if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
-            if (term is not null) { var t = term.ToUpper(); query = query.Where(x => x.Number.ToUpper().Contains(t) || x.Supplier.Name.ToUpper().Contains(t)); }
+            if (term is not null) { var t = term.ToUpper(); query = query.Where(x => EF.Functions.Collate(x.Number, "und-x-icu").ToUpper().Contains(t) || EF.Functions.Collate(x.Supplier.Name, "und-x-icu").ToUpper().Contains(t)); }
             query = order switch
             {
                 "date_desc" => query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id),
