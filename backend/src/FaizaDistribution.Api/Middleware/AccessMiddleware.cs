@@ -15,6 +15,8 @@ public sealed class AccessMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext c, CashDb db, IOptions<SecuritySettings> security)
     {
         if(c.User.Identity?.IsAuthenticated != true) { await next(c); return; }
+        // F-013: служебный клиент Integration API не имеет сеанса браузера; его секрет, сотрудник и роли проверены в IntegrationClientHandler.
+        if(c.User.IsIntegrationClient()) { if(IntegrationPrincipal.Gate(c,security.Value) is { } no) await Deny(c,no.Status,no.Detail,no.Code); else await next(c); return; }
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u=>u.Id==c.UserId());
         if(user == null || !user.Active || (c.User.FindFirst("session_version")?.Value ?? "0") != user.SessionVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)) { await Deny(c,401,"Сеанс недействителен. Выполните вход.","session_revoked"); return; }
         // Read current roles: disabling a role takes effect before JWT expiry.

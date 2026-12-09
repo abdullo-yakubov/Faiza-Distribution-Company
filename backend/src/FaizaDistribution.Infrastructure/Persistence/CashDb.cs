@@ -51,6 +51,7 @@ public class CashDb(DbContextOptions<CashDb> options, ICurrentActor? actor = nul
     public DbSet<BudgetScenario> BudgetScenarios => Set<BudgetScenario>();
     public DbSet<IntegrationExchange> IntegrationExchanges => Set<IntegrationExchange>();
     public DbSet<IntegrationEvent> IntegrationEvents => Set<IntegrationEvent>();
+    public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
