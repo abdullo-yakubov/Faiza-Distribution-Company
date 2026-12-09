@@ -227,7 +227,8 @@ table thead th { color: var(--muted); }
 .clock-pop.is-night { background: linear-gradient(160deg, color-mix(in srgb, var(--brand-900, #1b2559) 38%, var(--panel)), var(--panel) 70%); }
 .clock-pop-city { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .clock-pop-time { display: block; font-size: 44px; font-weight: 800; line-height: 1.1; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-.clock-pop-date { margin: 2px 0 14px; color: var(--muted); text-transform: capitalize; }
+.clock-pop-date { margin: 2px 0 14px; color: var(--muted); }
+.clock-pop-date::first-letter { text-transform: uppercase; }
 .clock-pop-zones { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .clock-pop-zones li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 8%, var(--panel)); font-size: 12px; color: var(--muted); }
 .clock-pop-zones strong { font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -244,7 +245,8 @@ table thead th { color: var(--muted); }
 .drp-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .drp-presets button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .drp-presets button:hover, .drp-presets button.selected { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
-.drp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; text-transform: capitalize; }
+.drp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.drp-head > :not(button)::first-letter { text-transform: uppercase; }
 .drp-week { display: grid; grid-template-columns: repeat(7, 1fr); }
 .drp-names span { text-align: center; padding: 4px 0; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
 .drp-names .weekend, .drp-day.weekend { color: var(--expense, #b4232c); }
@@ -267,3 +269,7 @@ table thead th { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { .clock-pop, .drp-panel { animation: none; } }
 @media (max-width: 520px) { .company-dl { grid-template-columns: 1fr; } .clock-pop-time { font-size: 36px; } }
+
+/* Company profile tabs: a global nav rule stacked them vertically; keep one scrollable row. */
+.company-page .company-tabs { display: flex; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding: 0; }
+.company-page .company-tabs button { width: auto; flex: 0 0 auto; border-radius: 0; background: none; white-space: nowrap; }
