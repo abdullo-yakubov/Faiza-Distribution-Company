@@ -36,7 +36,7 @@ app.MapGet("/api/transfers/{id:long}", [Authorize] async (long id,HttpContext ct
 
 // V11 (F-002): очередь согласования переводов. Согласующему (бухгалтер, администратор) — переводы его касс,
 // автору — собственные. canDecide = true только для чужого перевода, ожидающего решения.
-app.MapGet("/api/transfers/approvals", [Authorize(Roles = Admin + "," + Accountant + "," + Cashier + "," + Auditor)] async (HttpContext ctx,CashDb db,ICashboxAccess access,string? status,int page=1,int pageSize=25) =>
+app.MapGet("/api/transfers/approvals", [Authorize(Roles = Admin + "," + Accountant + "," + Cashier + "," + Auditor + ",director")] async (HttpContext ctx,CashDb db,ICashboxAccess access,string? status,int page=1,int pageSize=25) =>
 {
     status??=TransferApprovalRules.Pending;
     if(status!="all"&&!TransferApprovalRules.Statuses.Contains(status))return Results.Problem("Некорректный статус.",statusCode:400);
@@ -53,9 +53,9 @@ app.MapGet("/api/transfers/approvals", [Authorize(Roles = Admin + "," + Accounta
     return Results.Ok(new{page,pageSize,total,items=rows.Select(t=>new{transfer=TransferView(t),author=people.GetValueOrDefault(t.CreatedBy),
         canDecide=approver&&t.Status==TransferApprovalRules.Pending&&TransferApprovalRules.CanDecide(t.CreatedBy,me)&&!mine.Contains(t.Id)})});
 });
-app.MapPost("/api/transfers/{id:long}/approve", [Authorize(Roles = Admin + "," + Accountant)] async (long id,TransferDecisionInput? x,HttpContext ctx,ITransferService transfers) =>
+app.MapPost("/api/transfers/{id:long}/approve", [Authorize(Roles = Admin + "," + Accountant + ",director")] async (long id,TransferDecisionInput? x,HttpContext ctx,ITransferService transfers) =>
     Results.Ok(TransferView((await transfers.Approve(id,x?.Reason,ctx.UserId(),ctx.RequestAborted)).Transfer)));
-app.MapPost("/api/transfers/{id:long}/reject", [Authorize(Roles = Admin + "," + Accountant)] async (long id,TransferDecisionInput x,HttpContext ctx,ITransferService transfers) =>
+app.MapPost("/api/transfers/{id:long}/reject", [Authorize(Roles = Admin + "," + Accountant + ",director")] async (long id,TransferDecisionInput x,HttpContext ctx,ITransferService transfers) =>
     Results.Ok(TransferView((await transfers.Reject(id,x.Reason,ctx.UserId(),ctx.RequestAborted)).Transfer)));
 app.MapGet("/api/transfers/{id:long}/history", [Authorize] async (long id,HttpContext ctx,CashDb db,ICashboxAccess access) =>
 {
@@ -71,7 +71,7 @@ app.MapGet("/api/transfers/{id:long}/history", [Authorize] async (long id,HttpCo
 // Порог согласования переводов: читают финансовые роли, меняет только администратор (изменение аудируется).
 app.MapGet("/api/settings/transfer-approval", [Authorize(Roles = Admin + "," + Accountant + "," + Manager + "," + Auditor)] async (CashDb db,HttpContext ctx) =>
     Results.Ok(new{threshold=await db.Organizations.Select(o=>o.TransferApprovalThreshold).SingleAsync(ctx.RequestAborted)}));
-app.MapPut("/api/settings/transfer-approval", [Authorize(Roles = Admin)] async (TransferApprovalSettingsInput x,CashDb db,Audit audit,HttpContext ctx) =>
+app.MapPut("/api/settings/transfer-approval", [Authorize(Roles = Admin + ",chief_accountant")] async (TransferApprovalSettingsInput x,CashDb db,Audit audit,HttpContext ctx) =>
 {
     if(!TransferApprovalRules.ValidThreshold(x.Threshold))return Results.Problem("Порог должен быть положительной суммой с точностью до дирама.",statusCode:400);
     var org=await db.Organizations.SingleAsync(ctx.RequestAborted);

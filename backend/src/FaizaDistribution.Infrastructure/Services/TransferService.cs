@@ -15,7 +15,7 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
 {
     const string CategoryName = "Межкассовые переводы";
     const decimal MaxBalance = 9999999999999999.99m;
-    static readonly string[] ApproverRoles = ["admin", "accountant"];
+    static readonly string[] ApproverRoles = ["admin", "accountant", "director"];
 
     // V11 Phase 03: повтор целой Serializable-транзакции при ложном конфликте (см. SerializableRetry).
     public Task<TransferResult> Create(CashTransferInput x, Guid userId, CancellationToken ct = default) =>

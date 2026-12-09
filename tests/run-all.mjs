@@ -21,7 +21,8 @@ const commands=[
  [process.execPath,['tests/v11-erp.mjs']],
  [process.execPath,['tests/v11-security.mjs']],
  [process.execPath,['tests/v11-isolation.mjs']],
- [process.execPath,['tests/v11-notifications.mjs']]
+ [process.execPath,['tests/v11-notifications.mjs']],
+ [process.execPath,['tests/v11-roles.mjs']]
 ];
 for(const [command,args] of commands){
  const code=await new Promise((resolve,reject)=>{const child=spawn(command,args,{stdio:'inherit',shell:command.endsWith('.cmd')});child.on('error',reject);child.on('exit',resolve);});
