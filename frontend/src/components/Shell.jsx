@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {LayoutDashboard, UserRound, Refrigerator, Gauge, Landmark, PiggyBank, BadgeCheck, ShoppingCart, Package, Boxes, ClipboardList, Warehouse, Sparkles, Building, FolderTree, ReceiptText, ClipboardCheck, Clock, ArrowLeftRight, HandCoins, FileText, Building2, Truck, Wallet, Handshake, Tags, History,
   UsersRound, Database, Settings, ShieldCheck, LogOut, LockKeyhole, Bell, Search, ArrowLeft, ArrowRight, Sun, Moon, Monitor, ChevronDown, Menu, X, CornerDownLeft,
   ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound} from './icons.jsx';
@@ -162,7 +163,8 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
         <button type="button" role="menuitem" data-close disabled={busy} onClick={onLogout}><LogOut size={16} aria-hidden="true"/>{t('Выйти из системы')}</button>
       </Dropdown>
     </div>
-    {profileOpen && <ProfileDialog user={user} onClose={() => setProfileOpen(false)}/>}
+    {/* Portal: the header has backdrop-filter, so position:fixed inside it was relative to the header and the dialog ended up off screen. */}
+    {profileOpen && createPortal(<ProfileDialog user={user} onClose={() => setProfileOpen(false)}/>, document.body)}
   </header>;
 }
 
