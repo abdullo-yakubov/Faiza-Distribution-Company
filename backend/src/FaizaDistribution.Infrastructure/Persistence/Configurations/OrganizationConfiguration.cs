@@ -10,7 +10,12 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
     {
         builder.HasKey(x => x.Id);
         builder.Property(x => x.ApprovalThreshold).HasPrecision(18, 2);
+        builder.Property(x => x.TransferApprovalThreshold).HasPrecision(18, 2);
         builder
-            .ToTable(t => t.HasCheckConstraint("CK_Organizations_Session", "\"IdleLockMinutes\" BETWEEN 1 AND 60 AND \"SessionAbsoluteHours\" BETWEEN 1 AND 24 AND (\"ApprovalThreshold\" IS NULL OR \"ApprovalThreshold\" > 0)"));
+            .ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Organizations_Session", "\"IdleLockMinutes\" BETWEEN 1 AND 60 AND \"SessionAbsoluteHours\" BETWEEN 1 AND 24 AND (\"ApprovalThreshold\" IS NULL OR \"ApprovalThreshold\" > 0)");
+                t.HasCheckConstraint("CK_Organizations_TransferApprovalThreshold", "\"TransferApprovalThreshold\" IS NULL OR \"TransferApprovalThreshold\" > 0");
+            });
     }
 }

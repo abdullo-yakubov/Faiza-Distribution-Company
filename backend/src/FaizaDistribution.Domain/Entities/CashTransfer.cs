@@ -14,4 +14,10 @@ public class CashTransfer
     public long? SourceOperationId { get; set; }
     public long? TargetOperationId { get; set; }
     public string? Number { get; set; }
+    // V11 (F-002): черновик перевода от порога ждёт независимого согласования; остатки меняет только проведение.
+    public string Status { get; set; } = "posted";
+    public int RequiredApprovals { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? RejectionReason { get; set; }
 }

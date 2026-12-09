@@ -20,6 +20,11 @@ public static partial class ApiEndpoints
         ["payment_request_approved_level"] = "Заявка на платёж согласована (уровень)", ["payment_request_approved"] = "Заявка на платёж согласована", ["payment_request_rejected"] = "Заявка на платёж отклонена",
         ["payment_request_cancelled"] = "Заявка на платёж отменена", ["payment_request_posted"] = "Проведён платёж по заявке",
         ["scenario_created"] = "Создан сценарий финансового плана", ["scenario_updated"] = "Изменён сценарий финансового плана",
+        // V11 (F-002..F-005): согласование переводов, финансовые периоды, сверка нумерации.
+        ["cash_transfer_submitted"] = "Перевод отправлен на согласование", ["cash_transfer_approved_level"] = "Перевод согласован (уровень)",
+        ["cash_transfer_approved"] = "Перевод согласован и проведён", ["cash_transfer_rejected"] = "Перевод отклонён",
+        ["cash_transfer_self_denied"] = "Попытка самосогласования перевода", ["transfer_approval_threshold_updated"] = "Изменён порог согласования переводов",
+        ["financial_period_closed"] = "Закрыт финансовый период", ["financial_period_reopened"] = "Повторно открыт финансовый период",
     };
 
     internal static readonly Dictionary<string, string> FinanceAuditEntities = new()
@@ -31,5 +36,6 @@ public static partial class ApiEndpoints
         ["approval_limit"] = "Правило согласования", ["ApprovalLimit"] = "Правило согласования", ["currency"] = "Валюта", ["Currency"] = "Валюта", ["PaymentAllocation"] = "Погашение задолженности",
         ["payment_request"] = "Заявка на платёж", ["PaymentRequest"] = "Заявка на платёж", ["PaymentRequestDecision"] = "Решение по заявке на платёж",
         ["budget_scenario"] = "Сценарий финансового плана", ["BudgetScenario"] = "Сценарий финансового плана",
+        ["CashTransferDecision"] = "Решение по переводу", ["financial_period"] = "Финансовый период", ["FinancialPeriod"] = "Финансовый период",
     };
 }
