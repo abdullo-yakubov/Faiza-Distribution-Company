@@ -22,3 +22,51 @@
 - Independent penetration testing.
 - Production credential rotation and key-management evidence.
 - Branch protection and GitHub administrator configuration.
+
+## F-014: secret scan of the git history (2026-12-09)
+
+- Tool: `gitleaks` is not installed on the workstation, so the repository scanner
+  `scripts/security/scan-secrets.mjs` was used (CI runs both: the scanner as a gate, gitleaks `dir` as a gate and
+  gitleaks `git` over history as an informational step until the owner reviews its baseline).
+- Scope: every commit reachable from any ref (`git log --all -p`, added lines): 165 commits, 202 086 lines at the
+  time of the scan; plus the HEAD tree (`--tree`, 95 289 lines). History was **not** rewritten.
+- Output is redacted by design: a finding shows rule, commit, path, line and a 16-hex sha256 fingerprint; values
+  are never printed or stored. Reviewed findings are listed in `scripts/security/secret-scan-allowlist.json`
+  (fingerprint + reason only).
+- Rules: private keys, AWS/GitHub/Slack/Google/OpenAI-Anthropic/Telegram tokens, JWTs, URL credentials and literal
+  password/secret/token/key assignments (placeholders, variable references and code expressions excluded).
+- Result: 17 findings in history, all reviewed and allowlisted, **0 unreviewed** (exit code 0); HEAD tree: 13
+  findings, all allowlisted, 0 unreviewed. All of them are deliberately wrong passwords for negative tests,
+  passwords of synthetic users created in disposable test/e2e databases, a repeated test-only JWT key used by the
+  API started by the test suites, or a variable reference. No provider token, private key or production
+  credential was found.
+- `.env.example` (first added in 7d44676) contains only `change_..._to_...` placeholder texts, not credentials;
+  the CI step "Templates carry no credentials" additionally requires empty values for the secret keys.
+- Limits: a pattern scanner cannot prove absence of secrets (custom formats, encoded values). If a real
+  credential is ever found, rotate it — the history keeps it. Owner action: confirm that no listed placeholder
+  or test value was ever reused for a real system.
+
+## F-015: dependency audit (2026-12-09)
+
+| Check | Result |
+|---|---|
+| `dotnet list backend/FaizaDistribution.sln package --vulnerable --include-transitive` | 7 of 7 projects: no vulnerable packages (nuget.org) |
+| `npm audit` (frontend) | found 0 vulnerabilities |
+| `npm audit` (tests/e2e) | found 0 vulnerabilities |
+
+Applied (patch level, commit `build(deps): apply safe NuGet patch updates`): Microsoft.AspNetCore.OpenApi
+10.0.15→10.0.16, Microsoft.AspNetCore.Authentication.JwtBearer 10.0.3→10.0.16 (pulls Microsoft.IdentityModel 8.19.2),
+Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3→10.0.4, Microsoft.EntityFrameworkCore.Design 10.0.3→10.0.15
+(aligned with the EF Core 10.0.15 that Npgsql 10.0.4 resolves; 10.0.16 broke the Migrator build with CS1705),
+Microsoft.NET.Test.Sdk 17.14.1→17.14.2, xunit.runner.visualstudio 3.1.4→3.1.5. After the update: build 0 errors,
+xUnit 236/236 passed, `dotnet restore --locked-mode` succeeds, NuGet audit still clean.
+
+Documented, not applied:
+
+- Major: EF Core / ASP.NET Core / Npgsql 11.x, Microsoft.NET.Test.Sdk 18.x, xunit.runner.visualstudio 4.x — need a
+  .NET 11 migration decision and the full API/E2E suites.
+- OpenTelemetry 1.21.0 — pulls System.Diagnostics.DiagnosticSource 11; kept at 1.20.x on purpose.
+- QuestPDF 2026.2.4 → 2026.9.2 — licence terms must be confirmed by the owner first (F-037).
+- npm minor updates without known vulnerabilities (react/react-dom 19.2→19.3, recharts 3.3→3.11, fonts,
+  playwright-core 1.56→1.65): require the frontend tests, build and the browser E2E run, which were out of scope
+  for this stream; scheduled for a dedicated update with full regression.
