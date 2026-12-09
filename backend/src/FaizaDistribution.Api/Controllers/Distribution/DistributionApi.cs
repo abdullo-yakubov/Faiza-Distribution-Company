@@ -80,6 +80,28 @@ public static partial class DistributionApi
     internal static Task<long[]?> Branches(HttpContext ctx, CashDb db) =>
         BranchScope.Allowed(ctx, db, ctx.RequestServices.GetRequiredService<ICashboxAccess>());
 
+    /// <summary>
+    /// V11 (F-020, D-V11-012): единый ответ ERP-списков. С page или pageSize — страница { page, pageSize, total, items };
+    /// без них — прежний массив с прежним ограничением строк, чтобы старые клиенты и сценарии не сломались.
+    /// </summary>
+    internal static async Task<IResult> ListResult<T>(IQueryable<T> ordered, int? page, int? pageSize, int legacyCap, CancellationToken ct, Func<T, object>? map = null)
+    {
+        map ??= x => x!;
+        if (!ListQuery.IsPaged(page, pageSize)) return Results.Ok((await ordered.Take(legacyCap).ToListAsync(ct)).Select(map));
+        var (number, size) = ListQuery.Normalize(page, pageSize);
+        var total = await ordered.CountAsync(ct);
+        var items = await ordered.Skip((number - 1) * size).Take(size).ToListAsync(ct);
+        return Results.Ok(new { page = number, pageSize = size, total, items = items.Select(map) });
+    }
+
+    /// <summary>То же для списков, которые собираются в памяти (сводный остаток).</summary>
+    internal static IResult ListResult<T>(IReadOnlyList<T> ordered, int? page, int? pageSize)
+    {
+        if (!ListQuery.IsPaged(page, pageSize)) return Results.Ok(ordered);
+        var (number, size) = ListQuery.Normalize(page, pageSize);
+        return Results.Ok(new { page = number, pageSize = size, total = ordered.Count, items = ordered.Skip((number - 1) * size).Take(size) });
+    }
+
     internal static IQueryable<Warehouse> VisibleWarehouses(CashDb db, long[]? branches) =>
         branches is null ? db.Set<Warehouse>() : db.Set<Warehouse>().Where(w => branches.Contains(w.BranchId));
 }

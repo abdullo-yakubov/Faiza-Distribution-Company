@@ -51,15 +51,17 @@ public static partial class DistributionApi
             return Results.Ok(new { d.Id, d.BranchId, d.FullName, d.Phone, d.LicenseNumber, d.UserId, d.Active });
         }).RequireAuthorization(p => p.RequireRole(LogisticsWriters.Split(',')));
 
-        api.MapGet("/trips", async (DateOnly? from, DateOnly? to, string? status, HttpContext ctx, CashDb db) =>
+        // V11 (F-020): q (номер, маршрут), page, pageSize; без page — прежний массив до 500 рейсов.
+        api.MapGet("/trips", async (DateOnly? from, DateOnly? to, string? status, string? q, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
+            var term = ListQuery.Search(q);
             var branches = await Branches(ctx, db);
-            var trips = await InBranches(db.DeliveryTrips.AsNoTracking(), branches, t => branches!.Contains(t.BranchId))
-                .Where(t => (from == null || t.Date >= from) && (to == null || t.Date <= to) && (status == null || t.Status == status))
-                .OrderByDescending(t => t.Date).ThenByDescending(t => t.Id).Take(500)
-                .Select(t => new { trip = t, loadKg = t.Shipments.Sum(s => s.WeightKg), shipments = t.Shipments.Count, delivered = t.Shipments.Count(s => s.Status != "posted"), capacityKg = t.Vehicle.CapacityKg })
-                .ToListAsync(ctx.RequestAborted);
-            return Results.Ok(trips.Select(t => new { trip = LogisticsService.View(t.trip), t.loadKg, t.capacityKg, t.shipments, t.delivered }));
+            var query = InBranches(db.DeliveryTrips.AsNoTracking(), branches, t => branches!.Contains(t.BranchId))
+                .Where(t => (from == null || t.Date >= from) && (to == null || t.Date <= to) && (status == null || t.Status == status));
+            if (term is not null) { var s = term.ToUpper(); query = query.Where(t => t.Number.ToUpper().Contains(s) || t.Route!.ToUpper().Contains(s)); }
+            var rows = query.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id)
+                .Select(t => new { trip = t, loadKg = t.Shipments.Sum(s => s.WeightKg), shipments = t.Shipments.Count, delivered = t.Shipments.Count(s => s.Status != "posted"), capacityKg = t.Vehicle.CapacityKg });
+            return await ListResult(rows, page, pageSize, 500, ctx.RequestAborted, t => new { trip = LogisticsService.View(t.trip), t.loadKg, t.capacityKg, t.shipments, t.delivered });
         }).RequireAuthorization(p => p.RequireRole(LogisticsReaders.Split(',')));
         api.MapPost("/trips", async (DeliveryTripInput input, HttpContext ctx, CashDb db, LogisticsService logistics) =>
         {
