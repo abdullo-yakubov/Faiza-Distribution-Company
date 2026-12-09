@@ -16,6 +16,7 @@ services:
       - data
 
   migrate:
+    image: faiza-distribution-migrator:1.0.0
     build:
       context: ./backend
       dockerfile: Dockerfile.migrator
@@ -47,6 +48,7 @@ services:
       - data
 
   api:
+    image: faiza-distribution-api:1.0.0
     build: ./backend
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -86,6 +88,7 @@ services:
       - web
 
   frontend:
+    image: faiza-distribution-web:1.0.0
     build: ./frontend
     restart: unless-stopped
     networks:

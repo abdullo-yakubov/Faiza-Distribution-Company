@@ -28,6 +28,7 @@ services:
         condition: service_healthy
     restart: "no"
   api:
+    image: faiza-distribution-api:1.0.0
     build: ./backend
     environment:
       ConnectionStrings__CashDb: Host=db;Database=faiza_cash;Username=faiza_app;Password=${POSTGRES_PASSWORD}
@@ -65,6 +66,7 @@ services:
     ports:
       - '127.0.0.1:5085:8080'
   frontend:
+    image: faiza-distribution-web:1.0.0
     build: ./frontend
     ports:
       - '127.0.0.1:8085:80'

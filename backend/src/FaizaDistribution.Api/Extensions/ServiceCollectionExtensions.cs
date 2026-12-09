@@ -56,7 +56,16 @@ public static class ServiceCollectionExtensions
                 .RequireAuthenticatedUser()
                 .Build();
         });
-        services.AddOpenApi();
+        // Метаданные OpenAPI: официальное название продукта и версия сборки (Directory.Build.props).
+        services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+        {
+            document.Info.Title = "FAIZA Distribution Company API";
+            document.Info.Version = typeof(ServiceCollectionExtensions).Assembly
+                .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+                .FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "1.0.0";
+            return Task.CompletedTask;
+        }));
         return builder;
     }
 
