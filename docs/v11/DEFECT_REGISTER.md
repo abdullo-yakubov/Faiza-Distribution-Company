@@ -15,8 +15,8 @@
 | D-V11-011 | AccessMiddleware issued 4-6 database reads per authenticated request | Fixed in code (1ca492c): one read by code analysis, no cache; revocation API checks and latency measurement pending | IN_PROGRESS |
 | D-V11-012 | ERP server pagination/filtering is incomplete or inconsistent | ListQuery applied to all large ERP lists incl. sales orders; UI on usePagedList; tests/v11-erp.mjs (contract, compatibility, roles) written but not yet run | IN_PROGRESS |
 | D-V11-013 | Large tables lack justified virtualization | Server pages cap rendered rows at 100, so virtualization is not justified (F-021 decision); responsive 320-1920 px styles added; large-dataset browser test pending | IN_PROGRESS |
-| D-V11-014 | Backup/restore and off-host recovery are not demonstrated | Isolated restore and 3-2-1 evidence | OPEN |
-| D-V11-015 | Monitoring, tracing, and alerting are incomplete | Health, metrics, logs, trace, and alert evidence | OPEN |
-| D-V11-016 | Real Ollama validation remains incomplete | Controlled real-model test in available environment | OPEN |
-| D-V11-017 | Dependencies, license, and repository metadata require resolution | Audits, LICENSE, SECURITY.md, Release, and owner decisions | OPEN |
+| D-V11-014 | Backup/restore and off-host recovery are not demonstrated | 3-2-1 and restore-drill scripts with RTO/RPO measurement and unit tests added; drill not executed yet; off-host target and independent host BLOCKED_OWNER_ACTION | PARTIAL |
+| D-V11-015 | Monitoring, tracing, and alerting are incomplete | Correlation ids, protected `/metrics`, optional OTLP, health probes and Prometheus alert rules (promtool check in CI); live alert delivery not demonstrated | IMPLEMENTED |
+| D-V11-016 | Real Ollama validation remains incomplete | Controlled real-model test needs a resource-capable environment (see NOT_IMPLEMENTED); not in this stream | BLOCKED_OWNER_ACTION |
+| D-V11-017 | Dependencies, license, and repository metadata require resolution | Audits clean, patch updates applied, SECURITY.md added; LICENSE, QuestPDF terms and Release are owner decisions | PARTIAL |
 

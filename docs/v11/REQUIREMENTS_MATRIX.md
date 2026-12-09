@@ -15,8 +15,8 @@
 | F-011 | Enforce AI read-only access | IMPLEMENTED | 20ac51b: read-only tool allowlist, mutation/injection/secret refusal before tools, per-tool scope check, audit `assistant_refused`. `AssistantPolicyTests` pass; API case in `tests/v11-security.mjs` written, not yet run |
 | F-012 | Implement or verify CRM branch isolation | VERIFIED | V10.1 suite proves positive and cross-branch isolation |
 | F-013 | Implement scoped integration authentication | IMPLEMENTED | `IntegrationClient` service accounts: SHA-256 hashed 256-bit secret shown once, six scopes, own-system binding, two-secret rotation window, per-client limit, audit of calls/denials; admin API `/api/integration-clients`; migration `V11IntegrationClients`. xUnit pass; `tests/v11-security.mjs` not yet run |
-| F-014 | Scan secrets throughout Git history | NOT_STARTED | Preserve history; scan with redaction |
-| F-015 | Audit and safely update dependencies | NOT_STARTED | NuGet/npm audit and controlled upgrades |
+| F-014 | Scan secrets throughout Git history | VERIFIED | `scripts/security/scan-secrets.mjs` over `git log --all`: 0 unreviewed findings (17 reviewed test fixtures/placeholders allowlisted by fingerprint); history preserved; CI gate added. gitleaks not installed locally, CI gitleaks history run is informational (SECURITY_AUDIT, F-014) |
+| F-015 | Audit and safely update dependencies | VERIFIED | NuGet vulnerable incl. transitive: none; npm audit frontend and tests/e2e: 0; NuGet patch updates applied (build 0 errors, xUnit 236/236); majors, OpenTelemetry 1.21, QuestPDF, npm minors documented (SECURITY_AUDIT, F-015) |
 | F-016 | Establish server-authoritative permissions | IMPLEMENTED | `GET /api/auth/permissions` (`PermissionCatalog`, roles from DB, separation of duties); UI navigation/abilities consume it, local matrix only as fallback. xUnit + `frontend/tests/permissions.test.js` pass; API parity test written, not yet run; per-route ERP parity remains |
 | F-017 | Complete four ERP role workspaces | IN_PROGRESS | erpAbilities maps storekeeper/sales_rep/logistician/marketer to server role groups; paged ERP pages show role actions (ship/return, order steps, trip load/delivery, campaigns); frontend tests pass; tests/v11-erp.mjs role checks written, not yet run; browser workday pending |
 | F-018 | Complete sales, shipment, delivery, and return workflows | IN_PROGRESS | DocumentStates drives order/shipment/trip transitions with Russian 409 texts and nextStates in views; UI: confirm, FEFO reserve, pick list, ship, deliver, return, trip load; xUnit pass; tests/v11-erp.mjs transitions written, not yet run; payment/cash-document browser leg pending |
@@ -31,15 +31,15 @@
 | F-027 | Improve concurrency, conflict handling, idempotency | IN_PROGRESS | 40001/40P01 classified at any depth (a96026f), 409 without automatic write retry, RequestKey/expectedVersion idempotency unchanged; concurrent API checks not run |
 | F-028 | Optimize SQL, indexes, BI, and report generation | IN_PROGRESS | Index-only migration V11PerformanceIndexes via dotnet ef, snapshot consistent (47f6a00); EXPLAIN evidence and BI/report work pending |
 | F-029 | Optimize frontend bundles and icon dependencies | VERIFIED | `lucide-react` removed; Phosphor-only icon implementation |
-| F-030 | Implement 3-2-1 backup | NOT_STARTED | Infrastructure and automation; no off-host secret exposure |
-| F-031 | Verify disaster recovery and measure RPO/RTO | NOT_STARTED | Isolated restore, timed recovery evidence |
+| F-030 | Implement 3-2-1 backup | PARTIAL | `scripts/backup/backup-321.mjs`: primary + second medium + rclone off-host, SHA-256 manifests, AES-256-GCM, retention, log; unit tests 5/5. Off-host target BLOCKED_OWNER_ACTION (storage, credentials) |
+| F-031 | Verify disaster recovery and measure RPO/RTO | PARTIAL | `scripts/backup/restore-verify.mjs` restores into an isolated cluster or empty `*_restore` DB and measures RTO/RPO; not executed yet, no measured values; independent-host restore BLOCKED_OWNER_ACTION |
 | F-032 | Run complete backend, frontend, PostgreSQL, Docker, E2E suites | IN_PROGRESS | Baseline build/unit/frontend pass; API/E2E pending |
-| F-033 | Execute controlled load testing | NOT_STARTED | Synthetic environment only |
-| F-034 | Implement monitoring, logs, tracing, alerting | NOT_STARTED | Add metrics/tracing and run evidence |
-| F-035 | Protect main; implement CI gates, staging, rollback | PARTIAL | CI exists; branch protection and staging remain external/configuration |
-| F-036 | Align diploma specification and ERP scope | NOT_STARTED | Consolidate docs and preserve diploma topic |
-| F-037 | Resolve licensing, SECURITY.md, Release, QuestPDF | BLOCKED_OWNER_ACTION | LICENSE/SECURITY decisions, QuestPDF terms, GitHub Release |
+| F-033 | Execute controlled load testing | PARTIAL | `tests/load/read-mix.mjs` + README: loopback-only read mix with thresholds; not executed, no results claimed |
+| F-034 | Implement monitoring, logs, tracing, alerting | IMPLEMENTED | Correlation id, JSON logs, `/metrics` (admin or token, never anonymous: 401 keeps the OpenAPI anonymous sweep valid), optional OTLP, `/health` {status, utc}, `/health/ready` with DB and migrations, `deploy/monitoring/alerts.yml`; runtime alert evidence and Grafana pending |
+| F-035 | Protect main; implement CI gates, staging, rollback | PARTIAL | CI gates: build, xUnit, frontend test/build, NuGet/npm audit, secret scan (tree + history), EF model, API/E2E, containers, promtool; rollback documented in DEPLOYMENT_GUIDE. Branch protection and staging: BLOCKED_OWNER_ACTION |
+| F-036 | Align diploma specification and ERP scope | IN_PROGRESS | DIPLOMA_GUIDE keeps the topic and maps demo steps to code/tests; DEPLOYMENT_GUIDE, OPERATIONS_RUNBOOK, INCIDENT_RESPONSE written from code |
+| F-037 | Resolve licensing, SECURITY.md, Release, QuestPDF | PARTIAL | SECURITY.md added (GitHub Security Advisories). LICENSE choice, QuestPDF licence confirmation, GitHub Release: BLOCKED_OWNER_ACTION |
 | F-038 | Complete RU/TG/EN localization QA | NOT_STARTED | Third-party Tajik linguistic QA required |
 | F-039 | Validate real Ollama and unify configuration | NOT_STARTED | Real-model validation in resource-capable environment |
-| F-040 | Consolidate documentation and corporate content | IN_PROGRESS | V11 tracker and baseline documents initialized |
+| F-040 | Consolidate documentation and corporate content | IN_PROGRESS | ADMIN/USER manuals, BACKUP_RECOVERY, SECURITY_AUDIT sections and tests/load README written from the current code |
 
