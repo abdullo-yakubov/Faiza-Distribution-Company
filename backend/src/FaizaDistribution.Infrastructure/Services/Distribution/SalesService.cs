@@ -139,7 +139,7 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
             var quantity = line.Quantity - line.ShippedQuantity - line.ReservedQuantity;
             var candidates = rows.Where(r => r.ProductId == line.ProductId).Select(r => new StockCandidate(r.Id, r.LotId, r.ExpiryDate, r.ReceivedAt, r.OnHand - r.Reserved)).ToList();
             var picks = StockAllocator.Allocate(candidates, quantity, shipDate)
-                ?? throw new BusinessException($"Недостаточно товара для резерва: доступно {candidates.Where(c => c.ExpiryDate is null || c.ExpiryDate >= shipDate).Sum(c => c.Available):0.###}, требуется {quantity:0.###}.", 409);
+                ?? throw new BusinessException($"Недостаточно товара для резерва: доступно {StockAllocator.Usable(candidates, shipDate):0.###}, требуется {quantity:0.###}.", 409);
             foreach (var pick in picks)
             {
                 var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "DistStockBalances" SET "Reserved" = "Reserved" + {pick.Quantity} WHERE "Id" = {pick.BalanceId} AND "OnHand" - "Reserved" >= {pick.Quantity}""", ct);

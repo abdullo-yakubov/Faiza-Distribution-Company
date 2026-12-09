@@ -55,6 +55,10 @@ public static class StockAllocator
         }
         return left == 0 ? picks : null;
     }
+
+    /// <summary>V11 (F-019): сколько можно зарезервировать к дате отгрузки — без просроченных партий; для текста ошибки о нехватке.</summary>
+    public static decimal Usable(IEnumerable<StockCandidate> candidates, DateOnly shipDate) =>
+        candidates.Where(c => c.Available > 0 && (c.ExpiryDate is null || c.ExpiryDate >= shipDate)).Sum(c => c.Available);
 }
 
 /// <summary>V11 (F-019): сигнал по сроку годности партии для кладовщика (FEFO и списание просрочки).</summary>
@@ -178,6 +182,9 @@ public static class TripRules
     /// <summary>Охлаждаемый и замороженный товар можно везти только рефрижератором.</summary>
     public static bool ConditionAllowed(bool refrigerated, IEnumerable<string> storageConditions) =>
         refrigerated || storageConditions.All(c => c == "dry");
+
+    /// <summary>V11 (F-018): состав рейса (добавление и снятие отгрузок) меняется только до выезда — «запланирован» и «загрузка».</summary>
+    public static bool LoadEditable(string tripStatus) => tripStatus is "planned" or "loading";
 }
 
 /// <summary>Результат кампании. Показатели считаются только при достаточных данных и описанной методике.</summary>

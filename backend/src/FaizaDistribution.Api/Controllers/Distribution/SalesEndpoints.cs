@@ -17,14 +17,17 @@ public static partial class DistributionApi
             var query = db.SalesOrders.AsNoTracking().Include(o => o.Lines)
                 .Where(o => warehouses.Contains(o.WarehouseId) && (status == null || o.Status == status) && (customerId == null || o.CustomerId == customerId));
             if (OwnOrdersOnly(ctx) is { } rep) query = query.Where(o => o.RepresentativeId == rep || o.CreatedBy == rep);
-            if (!string.IsNullOrWhiteSpace(q))
+            // V11 (F-020): те же правила, что у остальных ERP-списков — поиск без учёта регистра, неизвестная сортировка — 400.
+            var term = ListQuery.Search(q);
+            var order = ListQuery.Sort(sort, "id_desc", "id_desc", "date_desc", "date_asc", "amount_desc", "amount_asc");
+            if (term is not null)
             {
-                var term = q.Trim();
-                query = query.Where(o => o.Number.Contains(term) || o.Customer.Name.Contains(term) || o.Note!.Contains(term));
+                var t = term.ToUpper();
+                query = query.Where(o => o.Number.ToUpper().Contains(t) || o.Customer.Name.ToUpper().Contains(t) || o.Note!.ToUpper().Contains(t));
             }
-            (page, pageSize) = (Math.Max(1, page), Math.Clamp(pageSize, 1, 100));
+            (page, pageSize) = ListQuery.Normalize(page, pageSize);
             var total = await query.CountAsync(ctx.RequestAborted);
-            query = sort switch
+            query = order switch
             {
                 "date_desc" => query.OrderByDescending(o => o.OrderDate).ThenByDescending(o => o.Id),
                 "date_asc" => query.OrderBy(o => o.OrderDate).ThenBy(o => o.Id),
@@ -143,7 +146,10 @@ public static partial class DistributionApi
         api.MapGet("/shipments/{id:long}", async (long id, HttpContext ctx, CashDb db) =>
         {
             var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
-            var shipment = await db.Shipments.AsNoTracking().Include(s => s.Lines).SingleOrDefaultAsync(s => s.Id == id && warehouses.Contains(s.WarehouseId), ctx.RequestAborted);
+            // V11 (F-017): торговый представитель открывает только отгрузки своих заказов — как в списке /shipments.
+            var rep = OwnOrdersOnly(ctx);
+            var shipment = await db.Shipments.AsNoTracking().Include(s => s.Lines).SingleOrDefaultAsync(s => s.Id == id && warehouses.Contains(s.WarehouseId)
+                && (rep == null || s.SalesOrder.RepresentativeId == rep || s.SalesOrder.CreatedBy == rep), ctx.RequestAborted);
             if (shipment is null) return Results.NotFound();
             var returns = await db.CustomerReturns.AsNoTracking().Include(r => r.Lines).Where(r => r.ShipmentId == id).OrderBy(r => r.Id).ToListAsync(ctx.RequestAborted);
             return Results.Ok(new { shipment = SalesService.View(shipment), returns = returns.Select(SalesService.View) });

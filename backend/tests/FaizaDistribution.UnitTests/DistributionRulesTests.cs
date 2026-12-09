@@ -155,4 +155,54 @@ public class DistributionRulesTests
         Assert.False(TripRules.ConditionAllowed(false, ["dry", "chilled"]));
         Assert.True(TripRules.ConditionAllowed(true, ["frozen"]));
     }
+
+    [Theory]
+    [InlineData("planned", true)]
+    [InlineData("loading", true)]
+    [InlineData("in_progress", false)]
+    [InlineData("completed", false)]
+    [InlineData("cancelled", false)]
+    public void Trip_load_changes_only_before_departure(string status, bool editable) =>
+        Assert.Equal(editable, TripRules.LoadEditable(status));
+
+    [Fact]
+    public void Usable_stock_excludes_expired_and_empty_lots()
+    {
+        StockCandidate[] lots =
+        [
+            new(1, 1, Today.AddDays(-1), Received, 5m),   // просрочена
+            new(2, 2, Today, Received, 3m),               // годна в день отгрузки
+            new(3, 3, null, Received, 2m),                // без срока
+            new(4, 4, Today.AddDays(9), Received, 0m),    // пусто
+        ];
+        Assert.Equal(5m, StockAllocator.Usable(lots, Today));
+        Assert.Null(StockAllocator.Allocate(lots, 6m, Today));
+        var picks = StockAllocator.Allocate(lots, 5m, Today)!;
+        Assert.Equal([2L, 3L], picks.Select(p => p.BalanceId));
+    }
+
+    [Fact]
+    public void Fifo_and_fefo_differ_when_older_receipt_expires_later()
+    {
+        StockCandidate[] lots =
+        [
+            new(1, 1, Today.AddDays(90), Received, 4m),
+            new(2, 2, Today.AddDays(10), Received.AddDays(30), 4m),
+        ];
+        Assert.Equal(2L, StockAllocator.Allocate(lots, 4m, Today)![0].BalanceId);
+        Assert.Equal(1L, StockAllocator.Allocate(lots, 4m, Today, "fifo")![0].BalanceId);
+    }
+
+    [Theory]
+    [InlineData("sales_order", "draft", "reserved", false)]
+    [InlineData("sales_order", "confirmed", "shipped", false)]
+    [InlineData("sales_order", "reserved", "shipped", true)]
+    [InlineData("sales_order", "partially_shipped", "shipped", true)]
+    [InlineData("sales_order", "cancelled", "confirmed", false)]
+    [InlineData("shipment", "posted", "delivered", true)]
+    [InlineData("shipment", "delivered", "delivered", false)]
+    [InlineData("shipment", "returned", "returned", false)]
+    [InlineData("shipment", "delivered", "returned", true)]
+    public void Order_shipment_delivery_return_workflow(string document, string from, string to, bool allowed) =>
+        Assert.Equal(allowed, DocumentStates.CanMove(document, from, to));
 }

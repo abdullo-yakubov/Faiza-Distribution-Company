@@ -227,6 +227,54 @@ public static partial class DistributionApi
                 expiry = ExpiryRules.Status(b.ExpiryDate, today, ExpiryRules.WarningDays),
             });
         }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
+
+        // V11 (F-019): журнал активных резервов по видимым складам — что, под какой заказ и из какой партии (FEFO) отложено.
+        // Торговый представитель видит только резервы своих заказов. q (заказ, клиент, товар, партия), page, pageSize.
+        api.MapGet("/stock/reservations", async (long? warehouseId, long? productId, string? q, HttpContext ctx, CashDb db, int page = 1, int pageSize = 50) =>
+        {
+            var term = ListQuery.Search(q);
+            var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
+            var query = db.StockReservations.AsNoTracking().Where(r => r.Status == "active" && warehouses.Contains(r.StockBalance.WarehouseId)
+                && (warehouseId == null || r.StockBalance.WarehouseId == warehouseId) && (productId == null || r.StockBalance.ProductId == productId));
+            if (OwnOrdersOnly(ctx) is { } rep) query = query.Where(r => r.SalesOrderLine.SalesOrder.RepresentativeId == rep || r.SalesOrderLine.SalesOrder.CreatedBy == rep);
+            if (term is not null)
+            {
+                var t = term.ToUpper();
+                query = query.Where(r => r.SalesOrderLine.SalesOrder.Number.ToUpper().Contains(t) || r.SalesOrderLine.SalesOrder.Customer.Name.ToUpper().Contains(t)
+                    || r.StockBalance.Product.Name.ToUpper().Contains(t) || r.StockBalance.Lot.LotNumber.ToUpper().Contains(t));
+            }
+            (page, pageSize) = ListQuery.Normalize(page, pageSize);
+            var total = await query.CountAsync(ctx.RequestAborted);
+            var items = await query.OrderBy(r => r.StockBalance.Lot.ExpiryDate == null).ThenBy(r => r.StockBalance.Lot.ExpiryDate).ThenBy(r => r.Id)
+                .Skip((page - 1) * pageSize).Take(pageSize).Select(r => new
+                {
+                    r.Id, r.SalesOrderLine.SalesOrderId, order = r.SalesOrderLine.SalesOrder.Number, customer = r.SalesOrderLine.SalesOrder.Customer.Name,
+                    r.StockBalance.WarehouseId, r.StockBalance.ProductId, product = r.StockBalance.Product.Name, lot = r.StockBalance.Lot.LotNumber, r.StockBalance.Lot.ExpiryDate,
+                    location = r.StockBalance.Location.Zone.Code + " / " + r.StockBalance.Location.Code, remaining = r.Quantity - r.ConsumedQuantity, r.CreatedAt,
+                }).ToListAsync(ctx.RequestAborted);
+            return Results.Ok(new { page, pageSize, total, items });
+        }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
+
+        // V11 (F-019, F-022): сигналы кладовщика по видимым складам — просроченные и истекающие партии с остатком,
+        // черновики и перемещения в пути. Числа считаются из остатков и документов, без оценок.
+        api.MapGet("/stock/alerts", async (HttpContext ctx, CashDb db) =>
+        {
+            var ct = ctx.RequestAborted;
+            var today = Local.Today;
+            var until = today.AddDays(ExpiryRules.WarningDays);
+            var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
+            var lots = db.Set<StockBalance>().AsNoTracking().Where(b => warehouses.Contains(b.WarehouseId) && b.OnHand > 0 && b.Lot.ExpiryDate != null);
+            var documents = db.Set<StockDocument>().AsNoTracking().Where(d => warehouses.Contains(d.WarehouseId) || d.TargetWarehouseId != null && warehouses.Contains(d.TargetWarehouseId.Value));
+            return Results.Ok(new
+            {
+                warningDays = ExpiryRules.WarningDays,
+                expiredLots = await lots.CountAsync(b => b.Lot.ExpiryDate < today, ct),
+                expiringLots = await lots.CountAsync(b => b.Lot.ExpiryDate >= today && b.Lot.ExpiryDate <= until, ct),
+                draftDocuments = await documents.CountAsync(d => d.Status == "draft", ct),
+                inTransitDocuments = await documents.CountAsync(d => d.Status == "in_transit", ct),
+                activeReservations = await db.StockReservations.CountAsync(r => r.Status == "active" && warehouses.Contains(r.StockBalance.WarehouseId), ct),
+            });
+        }).RequireAuthorization(p => p.RequireRole(StockReaders.Split(',')));
         api.MapGet("/stock/movements", async (long? warehouseId, long? productId, string? documentType, long? documentId, int? page, int? pageSize, HttpContext ctx, CashDb db) =>
         {
             var warehouses = VisibleWarehouses(db, await Branches(ctx, db)).Select(w => w.Id);
