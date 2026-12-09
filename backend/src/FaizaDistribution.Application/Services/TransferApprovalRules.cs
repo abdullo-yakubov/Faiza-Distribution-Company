@@ -51,6 +51,13 @@ public static class TransferApprovalRules
         return null;
     }
 
+    /// <summary>
+    /// Допустимые переходы статуса: только черновик на согласовании становится проведённым или отклонённым.
+    /// Проведённый и отклонённый переводы окончательны (исправление — сторно), возврата в черновик нет.
+    /// </summary>
+    public static bool CanTransition(string? from, string to) =>
+        from == Pending && to is Posted or Rejected;
+
     /// <summary>Порог: пусто (отключён) или корректная положительная сумма.</summary>
     public static bool ValidThreshold(decimal? threshold) => threshold is null || Money.IsValid(threshold.Value);
 }

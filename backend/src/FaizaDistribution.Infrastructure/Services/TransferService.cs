@@ -86,7 +86,7 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
         var alreadyApproved = await db.TransferDecisions.AnyAsync(d => d.TransferId == transfer.Id && d.ActorId == approverId && (d.Action == "approved" || d.Action == "approved_level"), ct);
         if (alreadyApproved && transfer.Status is TransferApprovalRules.Posted or TransferApprovalRules.Pending)
             return new TransferResult(transfer, Replayed: true);
-        if (transfer.Status != TransferApprovalRules.Pending)
+        if (!TransferApprovalRules.CanTransition(transfer.Status, TransferApprovalRules.Posted))
             throw new BusinessException("Перевод не ожидает согласования или решение уже принято.", 409);
         if (!await policy.CanApproveAmount(approverId, transfer.Amount, ct))
             throw new BusinessException("Сумма превышает ваш лимит согласования.", 403);
@@ -120,7 +120,7 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
             await DenySelfDecision(transfer, approverId, tx, ct);
         if (transfer.Status == TransferApprovalRules.Rejected && transfer.DecidedBy == approverId && transfer.RejectionReason == reason)
             return new TransferResult(transfer, Replayed: true);
-        if (transfer.Status != TransferApprovalRules.Pending)
+        if (!TransferApprovalRules.CanTransition(transfer.Status, TransferApprovalRules.Rejected))
             throw new BusinessException("Перевод не ожидает согласования или решение уже принято.", 409);
         (transfer.Status, transfer.DecidedBy, transfer.DecidedAt, transfer.RejectionReason) = (TransferApprovalRules.Rejected, approverId, DateTime.UtcNow, reason);
         db.TransferDecisions.Add(new CashTransferDecision { TransferId = transfer.Id, Action = "rejected", ActorId = approverId, Reason = reason, Amount = transfer.Amount });

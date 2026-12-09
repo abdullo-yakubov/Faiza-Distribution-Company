@@ -61,4 +61,26 @@ public class TransferApprovalRulesTests
     [InlineData("1.001", false)]
     public void Threshold_must_be_positive_money(string? value, bool expected) =>
         Assert.Equal(expected, TransferApprovalRules.ValidThreshold(value is null ? null : decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
+
+    [Theory]
+    [InlineData("pending_approval", "posted", true)]
+    [InlineData("pending_approval", "rejected", true)]
+    [InlineData("pending_approval", "pending_approval", false)]
+    // Решение окончательно: проведённый нельзя отклонить, отклонённый нельзя провести или вернуть в черновик.
+    [InlineData("posted", "rejected", false)]
+    [InlineData("posted", "pending_approval", false)]
+    [InlineData("rejected", "posted", false)]
+    [InlineData("rejected", "pending_approval", false)]
+    [InlineData(null, "posted", false)]
+    [InlineData("pending_approval", "draft", false)]
+    public void Status_transitions_are_one_way(string? from, string to, bool expected) =>
+        Assert.Equal(expected, TransferApprovalRules.CanTransition(from, to));
+
+    [Fact]
+    public void Threshold_boundary_is_inclusive_and_zero_disables_it()
+    {
+        Assert.Equal(TransferRoute.Approval, TransferApprovalRules.Route(1000m, 1000m, 0, false));
+        Assert.Equal(TransferRoute.Direct, TransferApprovalRules.Route(999.99m, 1000m, 0, false));
+        Assert.Equal(TransferRoute.Direct, TransferApprovalRules.Route(1000m, 0m, 0, false));
+    }
 }
