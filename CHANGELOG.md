@@ -77,3 +77,9 @@
 - Исправлено: введённая сумма открытия смены заменялась расчётной; уведомление вызывало горизонтальную прокрутку.
 - Двухфакторный вход, восстановление пароля по почте, таджикский язык, ПКО при приёме расписки.
 - Браузерный сценарий защиты, проверки API и контейнеров в CI.
+# V11 integration completion (unreleased)
+
+- Added cash order numbering reconciliation by branch, cashbox and year with CSV export. Posted documents without a number are now reported as anomalies.
+- Added administrator interface for integration client creation, scopes, one-time credentials, rotation, revocation and audit history.
+- Kept the official 1.0.0 release pending the documented acceptance gates.
+

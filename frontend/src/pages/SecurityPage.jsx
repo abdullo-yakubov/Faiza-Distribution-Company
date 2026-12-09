@@ -7,6 +7,7 @@ import {Loading} from '../components/PageParts.jsx';
 import {dateTimeText} from '../utils/format.js';
 import {t} from '../i18n/index.js';
 import {StatusBadge} from '../components/StatusBadge.jsx';
+import {IntegrationClients} from '../components/IntegrationClients.jsx';
 
 const historyLabels = {
   login: t('Вход'), login_failed: t('Неудачный вход'), logout: t('Выход'), login_new_device: t('Вход с нового устройства'), two_factor_failed: t('Неверный код 2FA'),
@@ -103,6 +104,7 @@ export function SecurityPage({user, onUser, onNotice, onSignedOut, admin, audito
     </Section>
 
     {(admin || auditor) && <OrganizationSecurity admin={admin} onNotice={onNotice}/>}
+    {admin && <IntegrationClients/>}
   </div>;
 }
 

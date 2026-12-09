@@ -19,6 +19,8 @@ public static class RateLimitPolicies
     public const string Jobs = "jobs";
     /// <summary>Integration API v1 for external accounting systems (one service account per system).</summary>
     public const string Integration = "integration";
+    /// <summary>Issuing integration client secrets (create, rotate). Listing and revocation are not limited by it.</summary>
+    public const string Credentials = "credentials";
 
     public static readonly IReadOnlyDictionary<string, int> DefaultPermitsPerMinute = new Dictionary<string, int>
     {
@@ -26,6 +28,7 @@ public static class RateLimitPolicies
         [Assistant] = 20,
         [Jobs] = 10,
         [Integration] = 120,
+        [Credentials] = 10,
         [Login] = 15,
         [Password] = 10,
         [Session] = 120,

@@ -33,7 +33,8 @@ public static partial class ApiEndpoints
 
     static void MapIntegrationClients(WebApplication app)
     {
-        var g = app.MapGroup("/api/integration-clients").RequireAuthorization(new AuthorizeAttribute { Roles = Admin }).RequireRateLimiting(RateLimitPolicies.Password);
+        var g = app.MapGroup("/api/integration-clients").RequireAuthorization(new AuthorizeAttribute { Roles = Admin });
+        // Лимит — только на выпуск секретов: список и отзыв клиента не должны блокироваться при работе или инциденте.
 
         g.MapGet("", async (CashDb db, HttpContext ctx) =>
         {
@@ -68,7 +69,7 @@ public static partial class ApiEndpoints
             await db.SaveChangesAsync(ctx.RequestAborted);
             await audit.Add(me, "integration_client_created", "integration_client", client.Id, new { client.ClientId, client.System, client.Scopes, serviceUserId = serviceId, limit });
             return WithSecret(ctx, 201, ClientView(client, service, now), secret);
-        });
+        }).RequireRateLimiting(RateLimitPolicies.Credentials);
 
         g.MapPost("/{id:long}/rotate", async (long id, IntegrationClientRotateInput? x, HttpContext ctx, CashDb db, Audit audit) =>
         {
@@ -84,7 +85,7 @@ public static partial class ApiEndpoints
             await audit.Add(ctx.UserId(), "integration_client_rotated", "integration_client", client.Id, new { client.ClientId, windowHours = hours, client.PreviousSecretExpiresAt });
             var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == client.ServiceUserId, ctx.RequestAborted);
             return WithSecret(ctx, 200, ClientView(client, user, now), secret);
-        });
+        }).RequireRateLimiting(RateLimitPolicies.Credentials);
 
         g.MapPost("/{id:long}/finish-rotation", async (long id, HttpContext ctx, CashDb db, Audit audit) =>
         {

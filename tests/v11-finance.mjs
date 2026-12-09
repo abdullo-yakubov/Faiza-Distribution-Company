@@ -164,6 +164,27 @@ try {
     assert.equal(sql(`SELECT count(*) FROM "AuditEvents" WHERE "Action" IN ('financial_period_closed','financial_period_reopened')`), '2');
   });
 
+  await test('Numbering: 20 concurrent postings get unique consecutive PKO numbers without gaps', async () => {
+    const drafts = [];
+    for (let i = 0; i < 20; i++) drafts.push(await expect('/operations', {method: 'POST', ...as(cashier), body: {cashboxId: boxB, date, type: 'income', amount: '1.00', description: 'Параллельная выручка (синт.)', categoryId: income, requestKey: key()}}, 201));
+    const before = Number(sql(`SELECT COALESCE(max("LastNumber"), 0) FROM "Sequences" WHERE "CashboxId" = ${Number(boxB)} AND "Type" = 'income' AND "Year" = ${Number(date.slice(0, 4))}`));
+    const statuses = [];
+    // Проведение идёт в Serializable-транзакции с блокировкой кассы: из одновременных проведений в одну кассу фиксируется
+    // одно, остальные получают 409 «повторите попытку» (F-027: сервер не повторяет запись сам), клиент повторяет запрос.
+    for (let round = 0; round < 25 && drafts.some(d => !d.done); round++) {
+      const pending = drafts.filter(d => !d.done);
+      const responses = await Promise.all(pending.map(d => request(`/operations/${d.id}/post`, {method: 'POST', auth: cashier.token, body: {expectedVersion: d.version}})));
+      for (const [i, r] of responses.entries()) { statuses.push(r.status); if (r.status === 200) pending[i].done = true; else if (process.env.DEBUG_NUMBERING) console.log(round, r.status, (await r.text()).slice(0, 200)); }
+      assert.ok(responses.every(r => r.status === 200 || r.status === 409), 'only success or serialization conflict: ' + statuses.join(','));
+      assert.ok(responses.some(r => r.status === 200), 'every round posts at least one document (no livelock)');
+    }
+    assert.ok(drafts.every(d => d.done), 'every draft is eventually posted by retrying 409');
+    const numbers = sql(`SELECT "DocumentNumber" FROM "Operations" WHERE "Id" IN (${drafts.map(d => Number(d.id)).join(',')}) ORDER BY 1`).split(/\r?\n/).map(n => n.trim());
+    assert.equal(new Set(numbers).size, 20, 'numbers are unique');
+    const sequence = numbers.map(n => Number(n.match(/(\d+)$/)[1])).sort((a, b) => a - b);
+    assert.deepEqual(sequence, Array.from({length: 20}, (_, i) => before + 1 + i), 'numbers continue the counter without gaps');
+  });
+
   await test('Numbering reconciliation: PKO/RKO sequences of both cashboxes are consistent after transfers', async () => {
     const year = date.slice(0, 4);
     for (const box of [boxA, boxB]) {

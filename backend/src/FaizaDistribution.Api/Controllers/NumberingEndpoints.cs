@@ -28,8 +28,8 @@ public static partial class ApiEndpoints
             await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
             var counters = await db.Sequences.AsNoTracking().Where(s => s.CashboxId == cashboxId && s.Year == y).ToDictionaryAsync(s => s.Type, s => (long)s.LastNumber, ct);
             var documents = await db.Operations.AsNoTracking()
-                .Where(o => o.CashboxId == cashboxId && o.Status == "posted" && o.DocumentNumber != null && o.Date >= start && o.Date <= end)
-                .Select(o => new { o.Type, Doc = new NumberedDocument(o.Id, o.DocumentNumber!, o.Date, o.IsReversal, o.ReversalId != null, o.TransferId) })
+                .Where(o => o.CashboxId == cashboxId && o.Status == "posted" && o.Date >= start && o.Date <= end)
+                .Select(o => new { o.Type, Doc = new NumberedDocument(o.Id, o.DocumentNumber ?? "", o.Date, o.IsReversal, o.ReversalId != null, o.TransferId) })
                 .ToListAsync(ct);
             var unnumbered = await db.Operations.AsNoTracking()
                 .Where(o => o.CashboxId == cashboxId && o.Status != "posted" && o.Date >= start && o.Date <= end)

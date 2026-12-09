@@ -1,5 +1,7 @@
 # FAIZA Distribution Company 1.0.0
 
+> Текущая ветка V11 проходит выпускную приёмку. Статусы проверок и внешние ограничения перечислены в [отчёте готовности](docs/v11/FINAL_READINESS_REPORT.md); публикация v1.0.0 ещё не подтверждена.
+
 **Enterprise Management System** — касса, банк, казначейство, задолженности, закупки, склад, продажи, логистика, маркетинг, аналитика и локальный AI-ассистент для дистрибьютора ООО «Фаиза».
 
 [![Verify](https://github.com/abdullo-yakubov/Faiza-Distribution-Company/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/abdullo-yakubov/Faiza-Distribution-Company/actions/workflows/verify.yml)
