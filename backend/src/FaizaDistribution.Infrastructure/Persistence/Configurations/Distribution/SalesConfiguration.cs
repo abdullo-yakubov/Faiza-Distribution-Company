@@ -21,6 +21,8 @@ internal sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOr
         b.Property(x => x.Number).HasMaxLength(40); b.Property(x => x.Status).HasMaxLength(20); b.Property(x => x.Note).HasMaxLength(500); b.Property(x => x.CancelReason).HasMaxLength(500);
         b.Property(x => x.TotalAmount).HasPrecision(18, 2); b.Property(x => x.Version).IsConcurrencyToken();
         b.HasIndex(x => x.Number).IsUnique(); b.HasIndex(x => new { x.CreatedBy, x.RequestKey }).IsUnique(); b.HasIndex(x => new { x.CustomerId, x.Status }); b.HasIndex(x => new { x.WarehouseId, x.Status });
+        // F-028: список заказов фильтруется по видимым складам и сортируется по дате заказа.
+        b.HasIndex(x => new { x.WarehouseId, x.OrderDate });
         b.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Warehouse).WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<PriceList>().WithMany().HasForeignKey(x => x.PriceListId).OnDelete(DeleteBehavior.Restrict);
