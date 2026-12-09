@@ -5,6 +5,7 @@ import {enV1011} from './en-v1011.js';
 import {enV11Finance} from './en-v11-finance.js';
 import {enV11Erp} from './en-v11-erp.js';
 import {enV11} from './en-v11.js';
+import {enNotifications} from './en-notifications.js';
 
 export const en = {
   'Без филиала': 'No branch', 'Год': 'Year', 'Выдано': 'Issued', 'Пропуски': 'Gaps', 'Дубли': 'Duplicates',
@@ -29,6 +30,7 @@ export const en = {
   'Нельзя открыть смену задним числом после более поздней смены.': 'A shift cannot be opened before a later existing shift.',
   ...enV11Erp,
   ...enV11,
+  ...enNotifications,
   ...enV1011,
   ...enV11Finance,
   ...enV10,

@@ -32,7 +32,7 @@ export function loadJson(storage, key, fallback) {
   try { const raw = storage?.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
 }
 export function saveJson(storage, key, value) {
-  try { storage?.setItem(key, JSON.stringify(value)); } catch { /* хранилище недоступно */ }
+  try { storage?.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ }
 }
 
 export const unreadItems = (items, read) => items.filter(x => !read.includes(x.id));

@@ -50,6 +50,17 @@ public static partial class ApiEndpoints
                 $"{o.DocumentNumber ?? "№ " + o.Id}: {o.Amount.ToString("0.00", inv)} {o.Description}".Trim(), o.At, "#/approvals?tab=pending_approval")));
         }
 
+        // Переводы между кассами, ожидающие согласования: чужие, по обеим кассам доступным сотруднику, ещё не согласованные им.
+        if (Is(Admin, Accountant))
+        {
+            var transfersPending = await db.Transfers.AsNoTracking()
+                .Where(t => t.Status == TransferApprovalRules.Pending && t.RequiredApprovals > 0 && t.CreatedBy != me && allowed.Contains(t.SourceCashboxId) && allowed.Contains(t.TargetCashboxId)
+                    && !db.TransferDecisions.Any(d => d.TransferId == t.Id && d.ActorId == me && (d.Action == "approved" || d.Action == "approved_level")))
+                .OrderBy(t => t.CreatedAt).Take(take).Select(t => new { t.Id, t.Number, t.Amount, t.CreatedAt }).ToListAsync(ct);
+            items.AddRange(transfersPending.Select(t => Notice(Rules.ApprovalPending, "transfer-" + t.Id, "Документ ждёт вашего согласования",
+                $"Перевод {t.Number ?? "№ " + t.Id}: {t.Amount.ToString("0.00", inv)}", t.CreatedAt, "#/transfers")));
+        }
+
         // Деньги в пути в мои кассы (кроме отправленных мной).
         var transits = await db.CashTransits.AsNoTracking()
             .Where(t => t.Status == TransitRules.InTransit && t.TargetCashboxId != null && allowed.Contains(t.TargetCashboxId.Value) && t.CreatedBy != me)
