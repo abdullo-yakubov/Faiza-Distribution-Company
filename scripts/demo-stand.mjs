@@ -18,6 +18,18 @@ import {pgTool} from '../tests/support/environment.mjs';
 
 const reset = process.argv.includes('--reset');
 const apiPort = process.env.FAIZA_DEMO_API_PORT || '5095', webPort = process.env.FAIZA_DEMO_WEB_PORT || '5195';
+
+// --stop: остановить API и интерфейс стенда (процессы, слушающие его порты), не трогая рабочий проект.
+if (process.argv.includes('--stop')) {
+  const listing = process.platform === 'win32' ? spawnSync('netstat', ['-ano'], {encoding: 'utf8'}).stdout : '';
+  for (const port of [apiPort, webPort]) {
+    const pid = listing.split(/\r?\n/).map(l => l.trim().split(/\s+/)).find(c => c[1]?.endsWith(':' + port) && c[3] === 'LISTENING')?.[4];
+    if (!pid) { console.log(`Порт ${port}: не занят`); continue; }
+    const r = spawnSync('taskkill', ['/PID', pid, '/T', '/F'], {encoding: 'utf8'});
+    console.log(`Порт ${port}: ${r.status === 0 ? 'остановлен' : 'не удалось остановить'}`);
+  }
+  process.exit(0);
+}
 const api = `http://127.0.0.1:${apiPort}`, web = `http://127.0.0.1:${webPort}`;
 const local = JSON.parse(fs.readFileSync('.runtime/local.json', 'utf8'));
 const fields = Object.fromEntries(local.ConnectionStrings__CashDb.split(';').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
