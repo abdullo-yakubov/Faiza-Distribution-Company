@@ -1176,6 +1176,12 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1183,14 +1189,28 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Property<string>("Number")
                         .HasColumnType("text");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<Guid>("RequestKey")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("RequiredApprovals")
+                        .HasColumnType("integer");
 
                     b.Property<long>("SourceCashboxId")
                         .HasColumnType("bigint");
 
                     b.Property<long?>("SourceOperationId")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("posted");
 
                     b.Property<long>("TargetCashboxId")
                         .HasColumnType("bigint");
@@ -1200,6 +1220,8 @@ namespace FaizaDistribution.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DecidedBy");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasFilter("\"Number\" IS NOT NULL");
@@ -1207,6 +1229,10 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.HasIndex("SourceCashboxId");
 
                     b.HasIndex("SourceOperationId");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_Transfers_Pending")
+                        .HasFilter("\"Status\" = 'pending_approval'");
 
                     b.HasIndex("TargetCashboxId");
 
@@ -1218,6 +1244,63 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.ToTable("Transfers", t =>
                         {
                             t.HasCheckConstraint("CK_CashTransfers_Values", "\"SourceCashboxId\" <> \"TargetCashboxId\" AND \"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_Transfers_IndependentDecision", "\"DecidedBy\" IS NULL OR \"DecidedBy\" <> \"CreatedBy\"");
+
+                            t.HasCheckConstraint("CK_Transfers_PendingUnposted", "\"Status\" = 'posted' OR (\"SourceOperationId\" IS NULL AND \"TargetOperationId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Transfers_Rejection", "\"Status\" <> 'rejected' OR (nullif(btrim(\"RejectionReason\"),'') IS NOT NULL AND \"DecidedBy\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Transfers_Status", "\"Status\" IN ('pending_approval','posted','rejected') AND \"RequiredApprovals\" BETWEEN 0 AND 3");
+                        });
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.CashTransferDecision", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("TransferId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("TransferId");
+
+                    b.HasIndex("TransferId", "ActorId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TransferDecisions_OneApprovalPerActor")
+                        .HasFilter("\"Action\" IN ('approved','approved_level')");
+
+                    b.ToTable("TransferDecisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TransferDecisions_Action", "\"Action\" IN ('submitted','approved','approved_level','rejected')");
+
+                            t.HasCheckConstraint("CK_TransferDecisions_Reason", "\"Action\" <> 'rejected' OR nullif(btrim(\"Reason\"),'') IS NOT NULL");
                         });
                 });
 
@@ -2307,11 +2390,17 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("TransferApprovalThreshold")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.HasKey("Id");
 
                     b.ToTable("Organizations", t =>
                         {
                             t.HasCheckConstraint("CK_Organizations_Session", "\"IdleLockMinutes\" BETWEEN 1 AND 60 AND \"SessionAbsoluteHours\" BETWEEN 1 AND 24 AND (\"ApprovalThreshold\" IS NULL OR \"ApprovalThreshold\" > 0)");
+
+                            t.HasCheckConstraint("CK_Organizations_TransferApprovalThreshold", "\"TransferApprovalThreshold\" IS NULL OR \"TransferApprovalThreshold\" > 0");
                         });
                 });
 
@@ -4856,6 +4945,11 @@ namespace FaizaDistribution.Infrastructure.Migrations
 
             modelBuilder.Entity("FaizaDistribution.Domain.CashTransfer", b =>
                 {
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FaizaDistribution.Domain.Cashbox", null)
                         .WithMany()
                         .HasForeignKey("SourceCashboxId")
@@ -4877,6 +4971,21 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("TargetOperationId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.CashTransferDecision", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.CashTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TransferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FaizaDistribution.Domain.CashTransit", b =>

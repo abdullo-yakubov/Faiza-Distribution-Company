@@ -3,10 +3,10 @@
 | ID | Requirement | Status | Evidence / next action |
 |---|---|---|---|
 | F-001 | Prevent uncontrolled backdated cash shifts | VERIFIED | Ledger-integrity proves later closed shifts and backdated postings are blocked |
-| F-002 | Enforce inter-cashbox transfer approvals | IN_PROGRESS | Atomic transfer posting exists; threshold/self-approval/draft-approval workflow pending |
-| F-003 | Implement financial period closure | IN_PROGRESS | FinancialPeriods entity, migration, API, branch scope, and audit added; UI/API suite pending |
-| F-004 | Implement controlled period reopening and audit | IN_PROGRESS | Independent actor restriction and audit reason added; UI/API suite pending |
-| F-005 | Validate PCO/RCO numbering | NOT_STARTED | Audit allocator and add duplicate/concurrency tests |
+| F-002 | Enforce inter-cashbox transfer approvals | IN_PROGRESS | Implemented: org threshold (admin, audited), pending_approval drafts that do not touch balances, independent approver (API 403 + `CK_Transfers_IndependentDecision`), mandatory rejection reason, one-way status transitions, idempotent retries, atomic posting on approval, decision history and audit; migration `V11TransferApprovals` (snapshot consistent, `has-pending-model-changes`: none); xUnit `TransferApprovalRulesTests` pass; UI queue on Transfers page. Next: execute `tests/v11-finance.mjs` on a disposable DB |
+| F-003 | Implement financial period closure | IN_PROGRESS | API, branch scope, audit and server guards (transfers incl. approval-time posting); UI on Shifts page (organization/branch, day/month/custom, overlap 409 surfaced). Next: execute `tests/v11-finance.mjs` (close, overlap, RBAC, closed-period refusal with rollback) |
+| F-004 | Implement controlled period reopening and audit | IN_PROGRESS | Reopening by a different employee with mandatory reason, audited; UI hides the action for the closer and explains why. Next: execute `tests/v11-finance.mjs` reopening cases |
+| F-005 | Validate PCO/RCO numbering | IN_PROGRESS | `GET /api/reports/document-numbering` reconciles counters vs posted documents (gaps, duplicates, beyond-counter, unparsed, unnumbered drafts); xUnit `DocumentNumberingRulesTests` pass; API check in `tests/v11-finance.mjs` not yet executed; concurrency allocation test and UI pending |
 | F-006 | Reconcile ledger, cashbook, balances, and closed shifts | VERIFIED | `/api/reports/cash-reconciliation` and 10 ledger checks pass |
 | F-007 | Validate accounting forms and legal compliance | BLOCKED_OWNER_ACTION | Educational label retained; official forms need external professional validation |
 | F-008 | Enforce authentication by default | VERIFIED | Fallback policy and public-route allowlist verified by security and catalog sweeps |

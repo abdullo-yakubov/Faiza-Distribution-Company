@@ -66,7 +66,7 @@ app.MapGet("/api/dashboard", [Authorize] async (BackupService backups,HttpContex
     if(counterpartyId.HasValue) external=external.Where(x=>x.CounterpartyId==counterpartyId);
     var totals=await external.GroupBy(_=>1).Select(g=>new{income=g.Where(x=>x.Type=="income").Sum(x=>x.Amount),expense=g.Where(x=>x.Type=="expense").Sum(x=>x.Amount),count=g.Count()}).SingleOrDefaultAsync(ctx.RequestAborted);
     var income=totals?.income??0m; var expense=totals?.expense??0m;
-    var transfers=await db.Transfers.AsNoTracking().Where(x=>boxIds.Contains(x.SourceCashboxId)&&x.Date>=start&&x.Date<=end).SumAsync(x=>(decimal?)x.Amount,ctx.RequestAborted)??0m;
+    var transfers=await db.Transfers.AsNoTracking().Where(x=>x.Status=="posted"&&boxIds.Contains(x.SourceCashboxId)&&x.Date>=start&&x.Date<=end).SumAsync(x=>(decimal?)x.Amount,ctx.RequestAborted)??0m;
     var today=Local.Today;
     var monthStart=new DateOnly(today.Year,today.Month,1);
     var windowStart=today.AddDays(-6)<monthStart?today.AddDays(-6):monthStart;

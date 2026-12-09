@@ -2,10 +2,10 @@
 
 | Defect | Root cause / impact | Reproduction / verification | Status |
 |---|---|---|---|
-| D-V11-001 | Backdated shifts may alter historical cash balances | Added backdated shift and closed-period server guards; disposable DB reproduction pending | IN_PROGRESS |
-| D-V11-002 | Inter-cashbox transfers lack proven approval enforcement | Atomic posting and duplicate protection exist; approval workflow not implemented | IN_PROGRESS |
-| D-V11-003 | Period closure/reopening lacks consolidated evidence | Added closure/reopening API and migration; concurrency and DB suite pending | IN_PROGRESS |
-| D-V11-004 | PCO/RCO numbering gaps may permit inconsistent sequences | Posted/unposted/cancelled sequence reconciliation | OPEN |
+| D-V11-001 | Backdated shifts may alter historical cash balances | Backdated shift and closed-period server guards; `ledger-integrity.mjs` check "backdated shifts and postings are blocked" (F-001); closed-period transfer refusal added to `tests/v11-finance.mjs`, not yet executed | IN_PROGRESS |
+| D-V11-002 | Inter-cashbox transfers lack proven approval enforcement | Fixed in code: threshold -> pending_approval draft -> independent approval -> atomic posting; self-decision refused by API and DB constraint; xUnit pass; DB proof (`tests/v11-finance.mjs`: self-approval, concurrent approvals, retries, rejection) not yet executed | IN_PROGRESS |
+| D-V11-003 | Period closure/reopening lacks consolidated evidence | API + UI added; `tests/v11-finance.mjs` covers close/overlap/RBAC/independent reopen/audit and rollback of approval in a closed period; not yet executed | IN_PROGRESS |
+| D-V11-004 | PCO/RCO numbering gaps may permit inconsistent sequences | Reconciliation report `/api/reports/document-numbering` + xUnit; DB check in `tests/v11-finance.mjs` not yet executed; concurrent allocation test pending | IN_PROGRESS |
 | D-V11-005 | Refresh-token race across tabs is not conclusively proven or fixed | Parallel 401 refresh test plus server concurrency test | OPEN |
 | D-V11-006 | Default authorization fallback may not cover new endpoints | Added fallback policy and public-route allowlist; security sweep passed | VERIFIED |
 | D-V11-007 | AI boundary needs server-side proof | Read-only tool policy, prompt injection, and endpoint access test | OPEN |
