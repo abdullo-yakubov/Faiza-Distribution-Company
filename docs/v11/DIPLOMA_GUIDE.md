@@ -1,16 +1,45 @@
-# V11 diploma guide
+# V11: руководство для защиты диплома (F-036)
 
-The original diploma topic remains: “Автоматизация регистрации и учёта кассовых операций в бухгалтерии ООО «Фаиза»”.
+Тема диплома сохраняется: **«Автоматизация регистрации и учёта кассовых операций в бухгалтерии ООО «Фаиза»»**.
+ERP-контур дистрибуции — расширение системы, а не замена темы. Используются только синтетические данные;
+юридическая и бухгалтерская валидация форм не проводилась (F-007, BLOCKED_OWNER_ACTION) — в выступлении формы
+называются учебными.
 
-Demonstrate synthetic data only:
+## 1. Что показать и на что опереться
 
-1. Login and role selection.
-2. Cashbox opening.
-3. PCO/RKO posting.
-4. Shift close and discrepancy review.
-5. Transfer approval and posting.
-6. Period closure and rejected backdated posting.
-7. Debt, warehouse, sales and delivery workflow.
-8. Audit and report exports.
-9. 2FA and session recovery.
-10. Backup and restore evidence.
+| № | Сценарий | Что демонстрирует | Доказательство в репозитории |
+|---|---|---|---|
+| 1 | Вход, смена пароля, 2FA, блокировка экрана | безопасность доступа | `tests/security*.mjs`, `tests/v81.mjs`, `tests/v811.mjs` |
+| 2 | Открытие смены с остатком на начало дня | правило «смена открывается только с точным остатком» | `ShiftRules`, `tests/ledger-integrity.mjs` |
+| 3 | ПКО и РКО, повтор запроса без дубля | проведение, идемпотентность `RequestKey` | `LedgerService`, `tests/integration.mjs` |
+| 4 | Закрытие смены с расхождением и пояснением | контроль расхождений | `tests/integration.mjs` |
+| 5 | Сторно вместо удаления | неизменяемость журнала (триггеры БД) | миграция `ImmutableLedger`, `tests/ledger-integrity.mjs` |
+| 6 | Межкассовый перевод, согласование сверх порога | атомарность, запрет самосогласования | `ApprovalEndpoints`; процесс согласования переводов — F-002, в работе |
+| 7 | Отказ в проведении задним числом | защита закрытых смен/периодов | F-001 VERIFIED; закрытие периодов F-003 — в работе |
+| 8 | Отчёты, PDF/CSV, сверка кассы | кассовая книга, `cash-reconciliation` | F-006 VERIFIED, `tests/features.mjs` |
+| 9 | Журнал аудита и проверка целостности | аудит с `CorrelationId`, печати | `/api/audit/integrity`, `tests/security.mjs` |
+| 10 | Резервная копия и восстановление | копия, изолированное восстановление | `scripts/verify-backup.mjs`, `scripts/backup/`, `BACKUP_RECOVERY.md` |
+| 11 | Метрики и корреляция запросов | наблюдаемость | `/metrics`, `X-Correlation-Id`, `ObservabilityTests` |
+| 12 | Дистрибуция: склад, продажа, доставка | ERP-расширение | частично; F-017–F-019 — в работе |
+
+## 2. Подготовка стенда
+
+1. `npm run setup`, затем `FAIZA_API_PORT=5090 FAIZA_WEB_PORT=5190 npm run dev` (или Docker-стенд, `README.md`).
+2. Демо-данные — `node scripts/seed-demo.mjs`; учётные данные создаются случайно и лежат только в
+   игнорируемом `.runtime/demo-credentials.json` (не показывать на экране).
+3. Перед защитой: `npm run test:all` и браузерный E2E (`node tests/e2e/workday.mjs --screenshots`) на чистой
+   тестовой базе; в отчёт вносить только фактический вывод команд.
+
+## 3. Что честно указать как ограничения
+
+Внешняя (off-host) копия и замер RPO/RTO на независимом хосте, нагрузочное тестирование (сценарий готов, не
+запускался), реальная модель Ollama, проверка таджикских текстов носителем языка, юридическая проверка форм,
+защита ветки и выпуск на GitHub — см. `NOT_IMPLEMENTED.md`. Лицензия проекта не выбрана владельцем; QuestPDF
+используется по условиям его лицензии, которые владелец должен подтвердить.
+
+## 4. Структура пояснительной записки (ориентир)
+
+Предметная область и требования (`MASTER_TECHNICAL_SPECIFICATION.md`) → архитектура (слои Domain/Application/
+Infrastructure/Api, `docs/architecture`) → модель данных и инварианты (неизменяемость, блокировки, сериализуемые
+транзакции) → безопасность (`SECURITY_AUDIT.md`) → тестирование (`TEST_RESULTS.md`) → эксплуатация
+(`DEPLOYMENT_GUIDE.md`, `OPERATIONS_RUNBOOK.md`, `BACKUP_RECOVERY.md`) → экономический эффект и выводы.
