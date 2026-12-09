@@ -18,13 +18,13 @@
 | F-014 | Scan secrets throughout Git history | NOT_STARTED | Preserve history; scan with redaction |
 | F-015 | Audit and safely update dependencies | NOT_STARTED | NuGet/npm audit and controlled upgrades |
 | F-016 | Establish server-authoritative permissions | NOT_STARTED | Server contract and UI parity tests |
-| F-017 | Complete four ERP role workspaces | NOT_STARTED | Role workflows and server/UI acceptance tests |
-| F-018 | Complete sales, shipment, delivery, and return workflows | NOT_STARTED | End-to-end ERP workflow implementation |
-| F-019 | Complete warehouse documents and master data | NOT_STARTED | WMS API/UI and FIFO/FEFO/reservation tests |
-| F-020 | Implement server-side pagination, filtering, sorting | IN_PROGRESS | Sales orders use server q/sort/page; remaining ERP lists pending |
-| F-021 | Virtualize large lists where justified | NOT_STARTED | Benchmark then implement justified virtualization |
-| F-022 | Complete nine role-specific dashboards | NOT_STARTED | Role dashboard inventory and implementation |
-| F-023 | Validate accessibility, responsiveness, browser UX | PARTIAL | Existing UI audit; add V11 regression gates |
+| F-017 | Complete four ERP role workspaces | IN_PROGRESS | erpAbilities maps storekeeper/sales_rep/logistician/marketer to server role groups; paged ERP pages show role actions (ship/return, order steps, trip load/delivery, campaigns); frontend tests pass; tests/v11-erp.mjs role checks written, not yet run; browser workday pending |
+| F-018 | Complete sales, shipment, delivery, and return workflows | IN_PROGRESS | DocumentStates drives order/shipment/trip transitions with Russian 409 texts and nextStates in views; UI: confirm, FEFO reserve, pick list, ship, deliver, return, trip load; xUnit pass; tests/v11-erp.mjs transitions written, not yet run; payment/cash-document browser leg pending |
+| F-019 | Complete warehouse documents and master data | IN_PROGRESS | FEFO/FIFO allocator and StockAllocator.Usable covered by xUnit; GET /stock/reservations (FEFO journal) and /stock/alerts (expired/expiring lots, drafts, in transit); lots expiry filter and badges in UI; API suite not yet run; serials, labels, count UX pending |
+| F-020 | Implement server-side pagination, filtering, sorting | IN_PROGRESS | ListQuery (q/sort/page/pageSize, 400 on unknown sort) for partners, products, stock, lots, reservations, stock documents, purchase/sales orders, shipments, returns, trips; legacy array without page kept; UI uses usePagedList/DataView pager; tests/v11-erp.mjs written, not yet run; small reference lists (warehouses, brands, fleet, campaigns) stay unpaged |
+| F-021 | Virtualize large lists where justified | PARTIAL | Decision: virtualization not justified now - ERP tables render at most 100 server rows per page (default 50) and use native table semantics for screen readers; revisit only if a measured large-dataset interaction test shows jank |
+| F-022 | Complete nine role-specific dashboards | IN_PROGRESS | RoleDashboard shows start KPIs for all nine roles from existing APIs (dashboard, approvals, audit, backups, users, sales/shipments/trips/stock/alerts/campaigns/equipment), filtered by canSee; frontend test checks coverage; live data verification pending |
+| F-023 | Validate accessibility, responsiveness, browser UX | PARTIAL | Changed ERP pages: labelled pager with aria-live, scope=col headers, caption, focusable scroll region, focus-visible outlines, 320-1920 px wrapping for filters/actions/KPIs, Phosphor icons only; browser width/axe run pending |
 | F-024 | Move complex endpoint logic into services | NOT_STARTED | Extract prioritized financial/ERP endpoints |
 | F-025 | Optimize ledger posting queries | NOT_STARTED | Query plan and benchmark; preserve reconciliation |
 | F-026 | Optimize AccessMiddleware database access | NOT_STARTED | Cache/reshape session and permission reads safely |

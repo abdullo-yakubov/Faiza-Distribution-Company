@@ -7,10 +7,10 @@
 | PCO/RKO | Existing |
 | Transfers | Existing atomic posting; approval completion in progress |
 | Banking and treasury | Existing |
-| Procurement | Existing V10 distribution ERP; workflow completion pending |
-| Warehouse and inventory | Existing V10 WMS; FEFO/lot/QR hardening pending |
-| Sales and returns | Existing; browser workflow verification pending |
-| Distribution and logistics | Existing; route optimization provider boundaries pending |
+| Procurement | Existing V10 distribution ERP; paged/filtered list, storekeeper receipt in UI; approvals and supplier returns pending |
+| Warehouse and inventory | Existing V10 WMS; paged balances/lots/documents, FEFO reservation journal and expiry alerts added; QR/labels and API suite run pending |
+| Sales and returns | Order, reserve, ship, deliver, return workflow in UI with server state rules; API suite written, browser verification pending |
+| Distribution and logistics | Paged trips, trip load and delivery dialogs; route optimization provider boundaries pending |
 | Fleet | Existing manual model |
 | CRM | Branch-isolation fix verified |
 | Marketing | Existing |
