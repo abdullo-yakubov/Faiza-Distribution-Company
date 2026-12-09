@@ -4,6 +4,7 @@ import {enV10} from './en-v10.js';
 import {enV1011} from './en-v1011.js';
 import {enV11Finance} from './en-v11-finance.js';
 import {enV11Erp} from './en-v11-erp.js';
+import {enV11} from './en-v11.js';
 
 export const en = {
   'Без филиала': 'No branch', 'Год': 'Year', 'Выдано': 'Issued', 'Пропуски': 'Gaps', 'Дубли': 'Duplicates',
@@ -27,6 +28,7 @@ export const en = {
   'Перевод требует согласования. Прямое проведение запрещено.': 'The transfer requires approval. Direct posting is not allowed.',
   'Нельзя открыть смену задним числом после более поздней смены.': 'A shift cannot be opened before a later existing shift.',
   ...enV11Erp,
+  ...enV11,
   ...enV1011,
   ...enV11Finance,
   ...enV10,

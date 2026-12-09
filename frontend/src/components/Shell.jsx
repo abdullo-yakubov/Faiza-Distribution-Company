@@ -4,7 +4,7 @@ import {LayoutDashboard, UserRound, Refrigerator, Gauge, Landmark, PiggyBank, Ba
   UsersRound, Database, Settings, ShieldCheck, LogOut, LockKeyhole, Bell, Search, ArrowLeft, ArrowRight, Sun, Moon, Monitor, ChevronDown, Menu, X, CornerDownLeft,
   ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound} from './icons.jsx';
 import {api} from '../services/api.js';
-import {useServerClock} from '../hooks/useWorkplace.js';
+import {Clock24} from './ClockPopover.jsx';
 import {canSee, erpOnly} from '../app/access.js';
 import {rolesText, dateTimeText, money} from '../utils/format.js';
 import {PasswordInput} from './PasswordInput.jsx';
@@ -41,11 +41,12 @@ export const iconOf = Object.fromEntries(navigation.flatMap(group => group.items
 
 export function Sidebar({user, org, page, open, onGo, onClose}) {
   const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles, user.permissions))})).filter(group => group.items.length);
+  const companyClick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo('company'); };
   return <>
     {open && <button className="menu-scrim" aria-label={t('Закрыть меню')} onClick={onClose}/>}
     <aside className={'sidebar fc-sidebar' + (open ? ' open' : '')} aria-label={t('Основная навигация')}>
-      <div className="fc-sidebar-head"><Brand/><button className="icon-btn fc-only-mobile" aria-label={t('Закрыть меню')} title={t('Закрыть меню')} onClick={onClose}><X size={20}/></button></div>
-      <div className="workspace"><span className="workspace-icon"><Building2 size={18}/></span><div><strong>{org.name}</strong><small>{t('Управление предприятием')}</small></div></div>
+      <div className="fc-sidebar-head"><a className="fc-home-link" href="#/company" aria-label={t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><Brand/></a><button className="icon-btn fc-only-mobile" aria-label={t('Закрыть меню')} title={t('Закрыть меню')} onClick={onClose}><X size={20}/></button></div>
+      <a className="workspace workspace-link" href="#/company" aria-label={org.name + ': ' + t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><span className="workspace-icon"><Building2 size={18}/></span><div><strong>{org.name}</strong><small>{t('Управление предприятием')}</small></div></a>
       <nav>{groups.map(group => <div key={group.label} className="nav-group"><div className="nav-label">{group.label}</div>
         {group.items.map(([id, label, Icon]) => <a key={id} className={page === id ? 'active' : ''} href={'#/' + id} aria-current={page === id ? 'page' : undefined}
           onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo(id); }}><span className="fc-nav-icon"><Icon size={18} aria-hidden="true"/></span>{label}</a>)}</div>)}</nav>
@@ -54,17 +55,6 @@ export function Sidebar({user, org, page, open, onGo, onClose}) {
   </>;
 }
 
-function Clock24() {
-  const now = useServerClock();
-  const date = new Date(now);
-  const time = new Intl.DateTimeFormat(locale, {timeZone: 'Asia/Dushanbe', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'}).format(date);
-  const day = new Intl.DateTimeFormat(locale, {timeZone: 'Asia/Dushanbe', weekday: 'short', day: 'numeric', month: 'short'}).format(date);
-  const hour = Number(new Intl.DateTimeFormat('en-US', {timeZone: 'Asia/Dushanbe', hour: '2-digit', hourCycle: 'h23'}).format(date));
-  return <div className={'fc-clock' + (hour >= 19 || hour < 6 ? ' is-night' : '')} title={t('Время Душанбе (UTC+5) по часам сервера')}>
-    <span className="fc-clock-icon" aria-hidden="true"><Clock size={17}/></span>
-    <time dateTime={date.toISOString()}><strong>{time}</strong><span>{day} · {t('Душанбе')}</span></time>
-  </div>;
-}
 
 // Меню-кнопка с закрытием по Escape и щелчку снаружи.
 function Dropdown({label, title, icon, children, className = '', badge}) {
@@ -108,12 +98,12 @@ function Notifications({onGo}) {
 
 export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, menuOpen, onLock, lockSupported, onLogout, onSearch, busy}) {
   const box = boxes.find(b => String(b.id) === route.box);
-  const [shift, setShift] = useState(null);
+  const [shift, setShift] = useState(null), [openedAt, setOpenedAt] = useState(null);
   useEffect(() => {
-    if (!box) { setShift(null); return; }
+    if (!box) { setShift(null); setOpenedAt(null); return; }
     const controller = new AbortController();
     api('/shifts?cashboxId=' + box.id, {signal: controller.signal, background: true})
-      .then(list => setShift(Array.isArray(list) && list.some(s => s.status === 'open') ? 'open' : 'closed')).catch(() => setShift(null));
+      .then(list => { const open = Array.isArray(list) ? list.find(s => s.status === 'open') : null; setShift(Array.isArray(list) ? (open ? 'open' : 'closed') : null); setOpenedAt(open?.openedAt || null); }).catch(() => { setShift(null); setOpenedAt(null); });
     return () => controller.abort();
   }, [box?.id, page]);
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
@@ -143,7 +133,7 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
       <Wallet size={16} aria-hidden="true"/><span><strong>{box.name}</strong>{box.branch && <small>{box.branch}</small>}</span>
       {shift && <span className={'fc-shift ' + shift}>{shift === 'open' ? t('Смена открыта') : t('Смена закрыта')}</span>}
     </div>}
-    <Clock24/>
+    <Clock24 shiftOpenedAt={shift === 'open' ? openedAt : null}/>
     <div className="fc-actions">
       {!erpOnly(user.roles) && <Notifications onGo={onGo}/>}
       <Dropdown className="fc-lang" title={t('Язык интерфейса')} label={<span className="fc-lang-code">{languages.find(l => l.code === language).short}</span>}>

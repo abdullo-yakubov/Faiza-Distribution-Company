@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {api, download} from '../services/api.js';
+import {DateRangePicker} from './DateRangePicker.jsx';
 import {dateText, money, monthStart, today} from '../utils/format.js';
 import {Field} from './ui.jsx';
 import {Dialog} from './Dialog.jsx';
@@ -22,11 +23,7 @@ export function ExportButtons({path, name, query = '', onError}) {
 
 export function usePeriod() {
   const [period, setPeriod] = useState(() => ({from: monthStart(), to: today()}));
-  const set = name => event => event.target.value && setPeriod(current => ({...current, [name]: event.target.value}));
-  const inputs = <>
-    <label>{t('Начало периода')}<input type="date" value={period.from} max={period.to} onChange={set('from')}/></label>
-    <label>{t('Конец периода')}<input type="date" value={period.to} min={period.from} max={today()} onChange={set('to')}/></label>
-  </>;
+  const inputs = <DateRangePicker from={period.from} to={period.to} onChange={range => setPeriod(range)}/>;
   return [period, inputs];
 }
 
