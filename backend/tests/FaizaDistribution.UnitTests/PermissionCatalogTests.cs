@@ -6,7 +6,7 @@ namespace FaizaDistribution.UnitTests;
 /// <summary>F-016: серверный перечень прав — разделы и действия для всех девяти ролей.</summary>
 public sealed class PermissionCatalogTests
 {
-    private static readonly string[] AllRoles = ["admin", "accountant", "cashier", "manager", "auditor", "storekeeper", "sales_rep", "logistician", "marketer"];
+    private static readonly string[] AllRoles = ["admin", "accountant", "cashier", "manager", "auditor", "storekeeper", "sales_rep", "logistician", "marketer", "hr"];
 
     [Fact]
     public void EverySectionNamesOnlyKnownRolesAndEveryRoleSeesSecurity()
@@ -46,7 +46,8 @@ public sealed class PermissionCatalogTests
             Assert.DoesNotContain("backups", effective.Sections);
             Assert.False(effective.Abilities["manageIntegrationClients"]);
         }
-        Assert.True(PermissionCatalog.For(["admin"], false).Abilities["manageIntegrationClients"]);
+        Assert.False(PermissionCatalog.For(["admin"], false).Abilities["manageIntegrationClients"]);
+        Assert.True(PermissionCatalog.For(["admin", "superadmin"], false).Abilities["manageIntegrationClients"]);
     }
 
     [Fact]

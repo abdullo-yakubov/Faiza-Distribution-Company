@@ -6,6 +6,9 @@ public static partial class ApiEndpoints
     internal static readonly Dictionary<string, string> SecurityAuditActions = new()
     {
         ["assistant_refused"] = "Ассистент отклонил запрос",
+        ["user_roles_changed"] = "Изменены роли сотрудника",
+        ["user_role_change_denied"] = "Отказано в назначении ролей",
+        ["user_modify_denied"] = "Отказано в изменении учётной записи",
         ["integration_client_created"] = "Создан интеграционный клиент",
         ["integration_client_rotated"] = "Выпущен новый секрет интеграционного клиента",
         ["integration_client_rotation_finished"] = "Старый секрет интеграционного клиента отозван",

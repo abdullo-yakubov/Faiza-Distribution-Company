@@ -10,6 +10,9 @@ public static class PermissionCatalog
 {
     const string A = "admin", B = "accountant", C = "cashier", M = "manager", U = "auditor";
     const string K = "storekeeper", S = "sales_rep", L = "logistician", R = "marketer";
+    // V11: superadmin, chief_accountant, branch_manager и director хранятся вместе с базовыми ролями (RoleRules.Expand),
+    // поэтому разделы им открываются через admin, accountant, manager и auditor; отдельный раздел только у «Кадры».
+    const string H = "hr";
 
     public static readonly IReadOnlyDictionary<string, string[]> Sections = new Dictionary<string, string[]>
     {
@@ -32,7 +35,8 @@ public static class PermissionCatalog
         ["users"] = [A],
         ["backups"] = [A],
         ["settings"] = [A],
-        ["security"] = [A, B, C, M, U, K, S, L, R],
+        ["security"] = [A, B, C, M, U, K, S, L, R, H],
+        ["hr"] = [A, H],
         ["banks"] = [A, B, M, U],
         ["budgets"] = [A, B, M, U],
         ["catalog"] = [A, B, M, U, K, S, L, R],
@@ -68,11 +72,16 @@ public static class PermissionCatalog
             ["financeManage"] = accountant && !financeBlocked,
             ["writeDocuments"] = (accountant || Has(C)) && !financeBlocked,
             ["collect"] = (accountant || Has(M)) && !financeBlocked,
-            ["approve"] = Has(B) || Has(M),
+            ["approve"] = Has(B) || Has(M) || Has("director"),
             ["audit"] = accountant || Has(M) || Has(U),
             ["readOnly"] = !admin && !Has(B) && !Has(C) && !Has(M) && Has(U),
             ["manageDistribution"] = admin || Has(M),
-            ["manageIntegrationClients"] = admin,
+            ["manageIntegrationClients"] = Has("superadmin"),
+            ["manageSecurity"] = Has("superadmin"),
+            ["grantAdminRoles"] = Has("superadmin"),
+            ["managePeriods"] = admin || Has("chief_accountant"),
+            ["manageApprovalLimits"] = admin || Has("chief_accountant"),
+            ["viewEmployees"] = admin || Has(H),
         };
         var sections = Sections.Where(x => x.Value.Any(roles.Contains)).Select(x => x.Key).ToArray();
         return new Effective([.. roles.Order(StringComparer.Ordinal)], sections, abilities, separateAdminDuties);

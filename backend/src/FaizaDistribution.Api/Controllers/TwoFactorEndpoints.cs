@@ -96,6 +96,7 @@ public static partial class ApiEndpoints
         app.MapPost("/api/users/{id:guid}/two-factor-reset", [Authorize(Roles = Admin)] async (Guid id, IdentityConfirmInput? input, HttpContext ctx, CashDb db, Audit audit) =>
         {
             if (id == ctx.UserId()) return Results.Problem("Собственный двухфакторный вход отключается в настройках.", statusCode: 400);
+            if (await GuardTarget(db, ctx, id) is { } blocked) return blocked;
             var reason = input?.Reason?.Trim();
             var admin = await db.Users.AsNoTracking().SingleAsync(x => x.Id == ctx.UserId(), ctx.RequestAborted);
             if (!CheckPassword(input?.Password, admin))

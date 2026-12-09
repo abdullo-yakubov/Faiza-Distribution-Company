@@ -33,7 +33,7 @@ public static partial class ApiEndpoints
 
     static void MapIntegrationClients(WebApplication app)
     {
-        var g = app.MapGroup("/api/integration-clients").RequireAuthorization(new AuthorizeAttribute { Roles = Admin });
+        var g = app.MapGroup("/api/integration-clients").RequireAuthorization(new AuthorizeAttribute { Roles = "superadmin" });
         // Лимит — только на выпуск секретов: список и отзыв клиента не должны блокироваться при работе или инциденте.
 
         g.MapGet("", async (CashDb db, HttpContext ctx) =>
