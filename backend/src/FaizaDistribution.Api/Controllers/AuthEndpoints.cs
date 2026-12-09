@@ -233,6 +233,6 @@ app.MapGet("/api/time", (TimeProvider clock) =>
     var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dushanbe");
     var local = TimeZoneInfo.ConvertTime(utc, zone);
     return Results.Ok(new { utc, timeZone = "Asia/Dushanbe", offsetMinutes = (int)zone.GetUtcOffset(utc).TotalMinutes, local = local.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture), today = DateOnly.FromDateTime(local.DateTime) });
-});
+}).AllowAnonymous();
 }
 }
