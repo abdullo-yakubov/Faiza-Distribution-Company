@@ -23,5 +23,10 @@ public interface IBalanceService
     Task<decimal> StartOfDayAsync(long cashboxId, DateOnly date, CancellationToken ct = default);
     Task<PeriodBalance> PeriodAsync(IReadOnlyCollection<long> cashboxIds, DateOnly from, DateOnly to, CancellationToken ct = default);
     Task<IReadOnlyList<DailyBalance>> TrendAsync(IReadOnlyCollection<long> cashboxIds, DateOnly from, DateOnly to, CancellationToken ct = default);
+    /// <summary>
+    /// Агрегаты журнала кассы для проведения на дату (F-025): одна строка вместо всех проведённых операций.
+    /// Вызывается внутри транзакции проведения и читает те же строки, что и прежняя полная выборка.
+    /// </summary>
+    Task<PostingWindow> PostingWindowAsync(long cashboxId, DateOnly date, CancellationToken ct = default);
     Task<IReadOnlyDictionary<long, decimal>> AfterOperationsAsync(long cashboxId, DateOnly from, DateOnly to, IReadOnlyCollection<long> operationIds, CancellationToken ct = default);
 }
