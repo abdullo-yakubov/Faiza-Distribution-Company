@@ -42,7 +42,7 @@ const channels = {call: t('Звонок'), visit: t('Визит'), meeting: t('�
 // Фильтр серверного списка: пустое значение — «все».
 function FilterSelect({label, value, onChange, options, all = t('Все')}) {
   return <label className="fz-inline-select"><span>{label}</span>
-    <select value={value} onChange={event => onChange(event.target.value)}>
+    <select aria-label={typeof label==='string'?label:undefined} value={value} onChange={event => onChange(event.target.value)}>
       <option value="">{all}</option>
       {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
     </select></label>;
@@ -597,7 +597,7 @@ export function ProductsPage({roles = []}) {
 function WarehousePicker({warehouses, value, onChange, all}) {
   if (!warehouses.length) return null;
   return <label className="fz-inline-select"><span>{t('Склад')}</span>
-    <select value={value} onChange={event => onChange(event.target.value)}>
+    <select aria-label={t('Склад')} value={value} onChange={event => onChange(event.target.value)}>
       {all && <option value="">{t('Все склады')}</option>}
       {warehouses.map(w => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
     </select></label>;
@@ -875,7 +875,7 @@ function ScenarioPanel({currency, writable}) {
   const rows = data ? data.scenarios.map((p, index) => ({...p, index, id: p.scenario.id})) : [];
   const chart = rows.length ? rows[0].days.map((day, i) => Object.fromEntries([['date', day.date], ...rows.map(p => [p.scenario.code, Number(p.days[i].balance)]), ...rows.map(p => [p.scenario.code + 'Exact', p.days[i].balance])])) : [];
   const toolbar = <div className="fz-range">
-    <label><span>{t('Горизонт')}</span><select value={days} onChange={e => setDays(Number(e.target.value))}>{[14, 30, 60, 90].map(n => <option key={n} value={n}>{n} {t('дн.')}</option>)}</select></label>
+    <label><span>{t('Горизонт')}</span><select aria-label={t('Горизонт')} value={days} onChange={e => setDays(Number(e.target.value))}>{[14, 30, 60, 90].map(n => <option key={n} value={n}>{n} {t('дн.')}</option>)}</select></label>
   </div>;
   return <>
     {data && <section className="panel chart-panel">

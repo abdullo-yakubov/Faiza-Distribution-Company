@@ -59,3 +59,47 @@ Writes are unchanged in both versions: `LastActivityAt` update at most once per 
 - Docker resource and restart evidence.
 
 No load capacity or production performance is claimed until measured evidence exists.
+
+## Phase 03 measurements (2026-12-09, `tests/perf/v11-bench.mjs`)
+
+**Stand.** Intel Core i7-1260P (16 threads), 7.7 GB RAM (0.4–0.5 GB free at start: other user applications were running), Windows 11, PostgreSQL 18.3 local cluster, .NET SDK 10.0.404, Release build, environment Test (2FA required). Rate limits raised to 1 000 000/min for the run. Dataset: `seed-synthetic.mjs` 100 000 documents (100 100 operations, 5 000 settlements, 8 synthetic cashboxes, 500 products, 1 000 stock balances) plus 8 fresh write cashboxes. Reads: 1 cold call + 200 requests, 8 parallel workers. Load: 10/25/50 virtual users × 45 s, 80 % reads / 20 % draft+post. Thresholds: read p95 ≤ 500 ms, write p95 ≤ 1000 ms, error rate ≤ 1 %. Raw results: `.runtime/perf/v11-bench-2026-12-09T17-03-00-591Z.json` (before) and `…T17-14-47-653Z.json` (after the fix); not committed.
+
+### Reads after the fix (ms)
+
+| Endpoint | p50 | p95 | p99 | req/s |
+|---|---|---|---|---|
+| dashboard (30 days) | 288.9 | 378.0 | 1093.2 | 25.3 |
+| operations journal page | 16.9 | 24.5 | 27.1 | 439.9 |
+| operations journal text search | 45.0 | 56.8 | 64.7 | 174.6 |
+| cashbook report (30 / 180 days) | 33.7 / 36.8 | 43.4 / 41.7 | 47.1 / 45.7 | 228.8 / 212.6 |
+| cash reconciliation | 35.3 | 48.3 | 58.5 | 218.8 |
+| PKO/RKO numbering report | 9.2 | 14.4 | 15.9 | 791.3 |
+| CRM partners search | 5.8 | 10.2 | 14.2 | 1265.4 |
+| ERP products search | 16.3 | 22.8 | 33.2 | 471.0 |
+| inventory stock search | 20.8 | 35.8 | 55.5 | 336.9 |
+| sales orders / audit page | 10.2 / 11.2 | 18.2 / 18.1 | 32.6 / 24.7 | 693.2 / 659.9 |
+
+All read endpoints met p95 ≤ 500 ms with 0 errors. The dashboard is the slowest read (p99 above 1 s in the second run).
+
+### Confirmed bottleneck and fix: false serialization conflicts
+
+Before the fix, 8 cashiers posting into **their own** cashboxes got 151 of 200 postings refused with 409 ("conflicts with another transaction"). The PostgreSQL log showed `could not serialize access … Canceled on identification as a pivot` at `UPDATE "Operations"` and at `COMMIT`. Cause: SSI predicate locks are page-level on indexes and relation-level on sequential scans (`Sequences` and `Shifts` are small and seq-scanned, as shown by `EXPLAIN`), and posting is a non-HOT update that inserts entries into every `Operations` index, so independent cashboxes collide. Fix: `SerializableRetry` repeats the whole Serializable transaction (max 6 attempts, change tracker cleared, jittered delay) for posting and for transfer create/approve/reject. Isolation, lock order and idempotency are unchanged; after the last attempt the client still gets 409.
+
+| Metric | Before | After |
+|---|---|---|
+| post into own cashbox: refused / p95 | 151 of 200 / 66.1 ms | 27 of 200 / 324.9 ms |
+| 40 documents, 8 parallel, one cashbox | 252 conflicts, 7.3 docs/s | 0 conflicts, 27.0 docs/s |
+| mixed load 10 VU: post conflict rate / read p95 | 51.6 % / 530.5 ms | 7.1 % / 270.7 ms |
+| mixed load 25 VU | 70.5 % / 743.7 ms | 32.5 % / 426.0 ms |
+| mixed load 50 VU | 82.6 % / 925.1 ms | 57.9 % / 552.8 ms |
+| throughput 10 / 25 / 50 VU (req/s) | 114 / 171 / 150 | 148 / 163 / 151 |
+| API memory peak | 317–353 MB | 341–400 MB |
+
+Financial consistency after all concurrent writes passed in both runs: per-cashbox API balance equals the SQL ledger sum, numbering reports are consistent, no duplicate document numbers, every posted transfer has two equal sides, pending transfers have no operations.
+
+### Open items
+
+- Write p95 at 25/50 VU (0.94 s / 1.98 s) and the conflict rate above 25 VU exceed the targets. The next step is to remove the shared predicate-lock hot spots (for example index access for `Sequences`/`Shifts`, or a per-cashbox serialization design), which changes the core ledger and needs a separate decision.
+- The ~7 % error rate in the mixed load is a benchmark artifact: cashier tokens call report endpoints that return 403 for the cashier role. Fix the token choice in the benchmark before quoting an error rate.
+- Ledger posting EXPLAIN: `PostingWindowSql` uses `Index Only Scan using IX_Operations_PostedLedger` (1.0 ms, 251 rows); `Sequences` and `Shifts` lookups use `Seq Scan`.
+- Measured on a loaded developer laptop, not on production hardware.

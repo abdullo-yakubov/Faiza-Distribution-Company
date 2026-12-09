@@ -24,7 +24,7 @@ export async function startApi({name, extra = {}}) {
     ASPNETCORE_URLS: testBase, ASPNETCORE_ENVIRONMENT: 'Test', Logs__Directory: '.runtime/test-logs',
     DataProtection__KeysDirectory: `.runtime/test-keys-${name}`, Jwt__Issuer: 'FaizaCash', Jwt__Audience: 'FaizaCash',
     Security__RequireTwoFactor: 'true', Security__SeparateAdminDuties: 'true', Security__AllowAdminPasswordSet: 'false',
-    RateLimits__login: '1000', RateLimits__password: '1000',
+    RateLimits__login: '1000', RateLimits__password: '1000', RateLimits__credentials: '1000',
     Seed__AdminLogin: 'admin', Seed__AdminPassword: newPassword(), ...extra
   });
   const fields = Object.fromEntries(cfg.ConnectionStrings__CashDb.split(';').filter(Boolean).map(x => x.split('=')));

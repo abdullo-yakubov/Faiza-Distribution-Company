@@ -60,7 +60,7 @@ export function Pager({page, pageSize, total, onPage}) {
 // Выбор порядка сортировки серверного списка: options — [[value, label]].
 export function SortSelect({value, onChange, options}) {
   return <label className="fz-inline-select"><span>{t('Порядок')}</span>
-    <select value={value} onChange={event => onChange(event.target.value)}>{options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>;
+    <select aria-label={t('Порядок')} value={value} onChange={event => onChange(event.target.value)}>{options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>;
 }
 
 export function DataView({state, onRetry, columns, title, hint, empty, searchPlaceholder, toolbar, rowKey = row => row.id, onRow, serverSearch: serverSearchProp = false, query: queryProp, onQueryChange: onQueryProp, paged, sortOptions}) {

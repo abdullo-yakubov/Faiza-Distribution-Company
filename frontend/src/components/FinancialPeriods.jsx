@@ -46,8 +46,8 @@ export function FinancialPeriods({boxes = [], userId, canManage}) {
     <div className="panel-heading"><div><h2>{t('Финансовые периоды')}</h2><p>{t('Закрытый период защищает проведённые суммы: новые документы, переводы и смены с датой внутри него запрещены.')}</p></div></div>
     {canManage && <form className="v5-form" onSubmit={close}>
       <div className="form-row">
-        <label className="field"><span>{t('Область')}</span><select value={form.branchId} onChange={set('branchId')}><option value="">{t('Вся организация')}</option>{branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-        <label className="field"><span>{t('Вид периода')}</span><select value={form.kind} onChange={set('kind')}>{Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label className="field"><span>{t('Область')}</span><select aria-label={t('Область')} value={form.branchId} onChange={set('branchId')}><option value="">{t('Вся организация')}</option>{branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+        <label className="field"><span>{t('Вид периода')}</span><select aria-label={t('Вид периода')} value={form.kind} onChange={set('kind')}>{Object.entries(kinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       </div>
       <div className="form-row">
         <label className="field"><span>{t('Начало')}</span><input required type="date" value={form.startDate} onChange={set('startDate')}/></label>

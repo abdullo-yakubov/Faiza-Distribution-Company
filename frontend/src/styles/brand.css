@@ -68,7 +68,7 @@ nav a.active svg { color: var(--fz-primary); }
 .button.secondary:hover:not(:disabled) { border-color: var(--fz-primary); color: var(--fz-primary-strong); }
 .text-btn, [data-theme=dark] .text-btn { color: var(--green); }
 .button:disabled { cursor: not-allowed; opacity: .6; }
-input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--focus); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: var(--focus-ring); border-color: var(--focus); }
 input[type=checkbox] { accent-color: var(--fz-primary); }
 .quick-periods button[aria-pressed=true] { background: var(--fz-primary); border-color: var(--fz-primary); color: #fff; }
 [data-theme=dark] .quick-periods button[aria-pressed=true] { background: #5065c4; border-color: #5065c4; }

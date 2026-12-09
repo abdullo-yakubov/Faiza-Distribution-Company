@@ -145,7 +145,7 @@ body { margin: 0; overflow-x: hidden; }
   background: var(--royal-50); color: var(--royal-600); font-weight: 650; font-size: 14px; text-decoration: none; border: 1px solid transparent;
 }
 .fz-role-focus a:hover { border-color: var(--royal); }
-.fz-role-focus a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.fz-role-focus a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: var(--focus-ring); }
 [data-theme=dark] .fz-role-focus a { color: var(--royal); }
 @media (max-width: 860px) { .fz-role-focus { grid-template-columns: 1fr; } .fz-role-focus ul { justify-content: flex-start; } }
 

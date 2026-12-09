@@ -9,13 +9,17 @@ public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access,
     {
         try
         {
-            await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
-            var result=await PostWithinTransaction(id,expectedVersion,userId,privileged,cancellationToken);
-            await tx.CommitAsync(cancellationToken);
-            return result;
+            // V11 Phase 03: транзакция повторяется целиком при ложном конфликте сериализации (см. SerializableRetry).
+            return await SerializableRetry.Run(db,async()=>
+            {
+                await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+                var result=await PostWithinTransaction(id,expectedVersion,userId,privileged,cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+                return result;
+            },cancellationToken);
         }
-        // F-027: 40001 и 40P01 на любой глубине цепочки (раньше — только 40001 напрямую или на один уровень).
-        // Транзакция уже откатана; автоматического повтора нет, клиент повторяет запрос сам (Post идемпотентен по версии).
+        // F-027: 40001 и 40P01 на любой глубине цепочки. После исчерпания попыток повтора — 409, клиент может повторить
+        // запрос сам (Post идемпотентен по версии).
         catch (Exception ex) when (PostgresConflicts.IsTransient(ex))
         {
             throw new BusinessException("Проведение документа конфликтует с другой транзакцией. Повторите попытку.", 409);

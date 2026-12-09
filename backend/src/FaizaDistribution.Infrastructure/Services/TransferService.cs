@@ -17,7 +17,11 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
     const decimal MaxBalance = 9999999999999999.99m;
     static readonly string[] ApproverRoles = ["admin", "accountant"];
 
-    public async Task<TransferResult> Create(CashTransferInput x, Guid userId, CancellationToken ct = default)
+    // V11 Phase 03: повтор целой Serializable-транзакции при ложном конфликте (см. SerializableRetry).
+    public Task<TransferResult> Create(CashTransferInput x, Guid userId, CancellationToken ct = default) =>
+        SerializableRetry.Run(db, () => CreateOnce(x, userId, ct), ct);
+
+    private async Task<TransferResult> CreateOnce(CashTransferInput x, Guid userId, CancellationToken ct)
     {
         var description = x.Description?.Trim();
         if (x.SourceCashboxId == x.TargetCashboxId || !Money.IsValid(x.Amount) || x.Date == DateOnly.MinValue || x.Date > BusinessClock.Today
@@ -74,7 +78,11 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
         return new TransferResult(transfer, Replayed: false);
     }
 
-    public async Task<TransferResult> Approve(long transferId, string? comment, Guid approverId, CancellationToken ct = default)
+    // V11 Phase 03: повтор целой Serializable-транзакции при ложном конфликте (см. SerializableRetry).
+    public Task<TransferResult> Approve(long transferId, string? comment, Guid approverId, CancellationToken ct = default) =>
+        SerializableRetry.Run(db, () => ApproveOnce(transferId, comment, approverId, ct), ct);
+
+    private async Task<TransferResult> ApproveOnce(long transferId, string? comment, Guid approverId, CancellationToken ct)
     {
         if (TransferApprovalRules.ValidateReason(comment, required: false) is { } error) throw new BusinessException(error, 400);
         comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
@@ -110,7 +118,11 @@ public sealed class TransferService(CashDb db, Audit audit, ICashboxAccess acces
         return new TransferResult(transfer, Replayed: false);
     }
 
-    public async Task<TransferResult> Reject(long transferId, string? reason, Guid approverId, CancellationToken ct = default)
+    // V11 Phase 03: повтор целой Serializable-транзакции при ложном конфликте (см. SerializableRetry).
+    public Task<TransferResult> Reject(long transferId, string? reason, Guid approverId, CancellationToken ct = default) =>
+        SerializableRetry.Run(db, () => RejectOnce(transferId, reason, approverId, ct), ct);
+
+    private async Task<TransferResult> RejectOnce(long transferId, string? reason, Guid approverId, CancellationToken ct)
     {
         if (TransferApprovalRules.ValidateReason(reason, required: true) is { } error) throw new BusinessException(error, 400);
         reason = reason!.Trim();
