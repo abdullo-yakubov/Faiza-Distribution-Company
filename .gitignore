@@ -13,3 +13,6 @@ production.env
 .vscode/
 *.suo
 TestResults/
+
+# Claude Code agent worktrees
+.claude/worktrees/
