@@ -21,37 +21,7 @@ app.MapGet("/api/summary", [Authorize] async (HttpContext ctx,ICashboxAccess acc
     return Results.Ok(new{from=start,to=end,opening=total.Opening,activationAmount=total.Activation,income=total.Income,expense=total.Expense,closing=total.Closing});
 });
 
-app.MapGet("/api/notifications", [Authorize] async (HttpContext ctx, CashDb db, ICashboxAccess access, IBalanceService balanceService, BackupService backups, FaizaDistribution.Infrastructure.Automation.AutomationState automation) =>
-{
-    var allowed=await access.AllowedCashboxes(ctx.UserId(),ctx.RequestAborted);
-    var today=Local.Today;
-    var items=new List<object>();
-    var canViewDebts=ctx.User.IsInRole(Admin)||ctx.User.IsInRole(Accountant)||ctx.User.IsInRole(Manager)||ctx.User.IsInRole(Auditor);
-    if(canViewDebts)
-    {
-        var overdue=await db.Settlements.AsNoTracking().Visible(await BranchScope.Allowed(ctx,db,access)).Outstanding().CountAsync(x=>x.DueDate<today,ctx.RequestAborted);
-        if(overdue>0) items.Add(new{code="overdue_debt",severity="warning",message=$"Просроченных задолженностей: {overdue}."});
-    }
-    var boxes=await db.Cashboxes.AsNoTracking().Where(x=>allowed.Contains(x.Id)&&x.Active&&x.BalanceLimit!=null).ToListAsync(ctx.RequestAborted);
-    var current=await balanceService.AtAsync(boxes.Select(x=>x.Id).ToArray(),today,ctx.RequestAborted);
-    foreach(var box in boxes)
-    {
-        if(current[box.Id]>box.BalanceLimit) items.Add(new{code="cash_limit",severity="warning",message=$"Касса {box.Code} превысила лимит остатка."});
-    }
-    var gaps=await db.Shifts.AsNoTracking().CountAsync(x=>allowed.Contains(x.CashboxId)&&x.Status=="closed"&&x.ClosingDifference!=null&&x.ClosingDifference!=0&&x.ClosedAt>=DateTime.UtcNow.AddDays(-14),ctx.RequestAborted);
-    if(gaps>0) items.Add(new{code="shift_discrepancy",severity="warning",message=$"Смен с расхождением за 14 дней: {gaps}."});
-    if(ctx.User.IsInRole(Admin))
-    {
-        var status=await backups.StatusAsync(ctx.RequestAborted);
-        if(status.Status=="failed") items.Add(new{code="backup_failed",severity="danger",message="Последняя попытка резервного копирования завершилась ошибкой."});
-    }
-    // Background job alerts (read-only monitoring); the backup failure is already reported above.
-    foreach(var alert in (await AutomationAlertsFor(ctx,db,access,automation)).Where(x=>x.Code!="backup_failed"))
-    {
-        items.Add(new{code=alert.Code,severity=alert.Severity,message=alert.Message,source="automation"});
-    }
-    return Results.Ok(items);
-});
+app.MapGet("/api/notifications", NotificationList).RequireAuthorization();
 app.MapGet("/api/dashboard", [Authorize] async (BackupService backups,HttpContext ctx,CashDb db,ICashboxAccess access,IBalanceService balanceService,DateOnly? from,DateOnly? to,long? branchId,long? cashboxId,long? categoryId,long? counterpartyId) =>
 {
     var allowed=await access.AllowedCashboxes(ctx.UserId(),ctx.RequestAborted); var end=to??Local.Today; var start=from??end.AddDays(-30);

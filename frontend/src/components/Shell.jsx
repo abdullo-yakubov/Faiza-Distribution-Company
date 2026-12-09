@@ -13,6 +13,9 @@ import {Avatar} from './Avatar.jsx';
 import {ProfileDialog} from './ProfileDialog.jsx';
 import {setAvatarVersion, useAvatarSrc} from '../hooks/useAvatar.js';
 import {t, language, languages, locale, switchLanguage} from '../i18n/index.js';
+import {pages} from '../utils/route.js';
+import {readKey, settingsKey, loadJson, saveJson, normalizeSettings, unreadItems, pruneRead, groupBySeverity, newUrgent, shouldPlaySound} from '../utils/notifications.js';
+import {installAudioUnlock, playNotificationTone} from '../utils/notificationSound.js';
 
 // Разделы меню по направлениям FAIZA V10.
 export const navigation = [
@@ -74,26 +77,106 @@ function Dropdown({label, title, icon, children, className = '', badge}) {
   </div>;
 }
 
-const noticeTitles = {overdue_debt: t('Просроченные задолженности'), cash_limit: t('Превышен лимит кассы'), shift_discrepancy: t('Расхождения при закрытии смен'), backup_failed: t('Ошибка резервного копирования')};
-const noticePage = {overdue_debt: 'debts', cash_limit: 'cashboxes', shift_discrepancy: 'shifts', backup_failed: 'backups'};
+const noticeTitles = {
+  approval_pending: t('Документ ждёт вашего согласования'), transit_incoming: t('Деньги в пути в вашу кассу'), shift_difference_pending: t('Расхождение смены ждёт решения'),
+  shift_open_late: t('Смена не закрыта'), cash_limit: t('Превышен лимит кассы'), overdue_settlement: t('Просроченная задолженность'), lot_expiring: t('Истекает срок годности'),
+  low_stock: t('Низкий остаток товара'), security_failed_logins: t('Неудачные попытки входа'), security_new_device: t('Вход с нового устройства'),
+  backup_problem: t('Резервное копирование'), automation: t('Оповещение системы'),
+};
+const severityTitles = {urgent: t('Срочные'), warning: t('Важные'), info: t('Информация')};
+const browserStorage = () => { try { return window.localStorage; } catch { return null; } };
 
-function Notifications({onGo}) {
+// Ссылка уведомления — хэш-маршрут вида #/approvals?tab=pending_approval; неизвестная страница игнорируется.
+function noticeTarget(link) {
+  const [path, query] = String(link || '').replace(/^#\/?/, '').split('?');
+  if (!pages.includes(path)) return null;
+  return {page: path, extra: Object.fromEntries(new URLSearchParams(query || ''))};
+}
+
+// Колокольчик: список по важности, прочитанное и настройки звука хранятся в localStorage по сотруднику.
+function Notifications({user, onGo}) {
   const [items, setItems] = useState(null);
+  const [read, setRead] = useState(() => loadJson(browserStorage(), readKey(user.id), []));
+  const [settings, setSettings] = useState(() => normalizeSettings(loadJson(browserStorage(), settingsKey(user.id), null)));
+  const [toast, setToast] = useState(null);
+  const seen = useRef(null), readRef = useRef(read), settingsRef = useRef(settings), toastTimer = useRef(null);
+  readRef.current = read; settingsRef.current = settings;
+  useEffect(() => installAudioUnlock(), []);
   useEffect(() => {
     let active = true;
-    const load = () => api('/notifications', {background: true}).then(list => active && setItems(Array.isArray(list) ? list : [])).catch(() => active && setItems(null));
+    const announce = fresh => {
+      setToast({count: fresh.length, item: fresh[0]});
+      clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(null), 8000);
+      if (shouldPlaySound(settingsRef.current)) playNotificationTone();
+    };
+    const load = () => {
+      if (document.hidden) return;
+      api('/notifications', {background: true}).then(list => {
+        if (!active) return;
+        const next = Array.isArray(list) ? list : [];
+        const fresh = newUrgent(seen.current, next, readRef.current);
+        seen.current = new Set(next.map(x => x.id));
+        setItems(next);
+        if (fresh.length) announce(fresh);
+      }).catch(() => { if (active && seen.current === null) setItems(null); });
+    };
     load();
-    const timer = setInterval(load, 120_000);
-    return () => { active = false; clearInterval(timer); };
+    const timer = setInterval(load, 60_000);
+    document.addEventListener('visibilitychange', load);
+    return () => { active = false; clearInterval(timer); clearTimeout(toastTimer.current); document.removeEventListener('visibilitychange', load); };
   }, []);
-  const count = items?.length || 0;
-  return <Dropdown className="fc-notifications" title={count ? t('Уведомления') + ': ' + count : t('Уведомления')} icon={<Bell size={19} aria-hidden="true"/>} badge={count || null}>
-    <div className="fc-menu-title">{t('Уведомления')}</div>
-    {items === null ? <p className="fc-menu-empty">{t('Не удалось загрузить уведомления.')}</p> : !count ? <p className="fc-menu-empty">{t('Новых уведомлений нет.')}</p> :
-      items.map((item, i) => <button key={item.code + i} type="button" role="menuitem" data-close className={'fc-notice ' + (item.severity || 'warning')} onClick={() => noticePage[item.code] && onGo(noticePage[item.code])}>
-        <strong>{noticeTitles[item.code] || t('Уведомление')}</strong>{language === 'ru' && <span>{item.message}</span>}
-      </button>)}
-  </Dropdown>;
+  useEffect(() => {
+    if (!items) return;
+    const kept = pruneRead(read, items);
+    if (kept.length !== read.length) { setRead(kept); saveJson(browserStorage(), readKey(user.id), kept); }
+  }, [items]);
+  const markRead = ids => setRead(prev => {
+    const next = [...new Set([...prev, ...ids])];
+    saveJson(browserStorage(), readKey(user.id), next);
+    return next;
+  });
+  const change = patch => setSettings(prev => {
+    const next = normalizeSettings({...prev, ...patch});
+    saveJson(browserStorage(), settingsKey(user.id), next);
+    return next;
+  });
+  const unread = items ? unreadItems(items, read) : [];
+  const count = unread.length;
+  const open = item => {
+    markRead([item.id]);
+    const target = noticeTarget(item.link);
+    if (target) onGo(target.page, target.extra);
+  };
+  return <>
+    <Dropdown className="fc-notifications" title={count ? t('Уведомления') + ': ' + count : t('Уведомления')} icon={<Bell size={19} aria-hidden="true"/>} badge={count || null}>
+      <div className="fc-menu-title">{t('Уведомления')}</div>
+      {items === null ? <p className="fc-menu-empty">{t('Не удалось загрузить уведомления.')}</p> : !items.length ? <p className="fc-menu-empty">{t('Новых уведомлений нет.')}</p> : <>
+        {count > 0 && <button type="button" role="menuitem" className="fc-notice-readall" onClick={() => markRead(items.map(x => x.id))}>{t('Отметить всё прочитанным')}</button>}
+        {groupBySeverity(items).map(group => <div key={group.severity} role="group" aria-label={severityTitles[group.severity]}>
+          <div className="fc-notice-group">{severityTitles[group.severity]}</div>
+          {group.items.map(item => <button key={item.id} type="button" role="menuitem" data-close className={'fc-notice ' + item.severity + (read.includes(item.id) ? ' read' : '')} onClick={() => open(item)}>
+            <strong>{noticeTitles[item.kind] || t('Уведомление')}</strong>{language === 'ru' && <span>{item.text}</span>}
+          </button>)}
+        </div>)}
+      </>}
+      <div className="fc-notice-settings">
+        <label><input type="checkbox" checked={settings.sound} onChange={e => change({sound: e.target.checked})}/> {t('Звуковой сигнал для срочных')}</label>
+        <label><input type="checkbox" checked={settings.quiet} onChange={e => change({quiet: e.target.checked})}/> {t('Тихие часы')}</label>
+        {settings.quiet && <span className="fc-notice-quiet">
+          <label>{t('С')} <input type="time" value={settings.from} onChange={e => change({from: e.target.value})}/></label>
+          <label>{t('До')} <input type="time" value={settings.to} onChange={e => change({to: e.target.value})}/></label>
+        </span>}
+      </div>
+    </Dropdown>
+    <div className="fc-toast-region" aria-live="polite" aria-atomic="true">
+      {toast && <div className="fc-toast" role="status">
+        <strong>{t('Новое срочное уведомление')}{toast.count > 1 ? ' (' + toast.count + ')' : ''}</strong>
+        <span>{noticeTitles[toast.item.kind] || t('Уведомление')}</span>
+        <button type="button" onClick={() => setToast(null)} aria-label={t('Закрыть')}>×</button>
+      </div>}
+    </div>
+  </>;
 }
 
 export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, menuOpen, onLock, lockSupported, onLogout, onSearch, busy}) {
@@ -135,7 +218,7 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
     </div>}
     <Clock24 shiftOpenedAt={shift === 'open' ? openedAt : null}/>
     <div className="fc-actions">
-      {!erpOnly(user.roles) && <Notifications onGo={onGo}/>}
+      <Notifications user={user} onGo={onGo}/>
       <Dropdown className="fc-lang" title={t('Язык интерфейса')} label={<span className="fc-lang-code">{languages.find(l => l.code === language).short}</span>}>
         <div className="fc-menu-title">{t('Язык интерфейса')}</div>
         {languages.map(item => <button key={item.code} type="button" role="menuitemradio" aria-checked={item.code === language} lang={item.code} data-close onClick={() => switchLanguage(item.code)}>{item.label}</button>)}

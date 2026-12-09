@@ -24,7 +24,7 @@ public static class ErpRoles
     /// <summary>Маршруты, открытые сотруднику только с ERP-ролями. Остальное — 403 erp_scope.</summary>
     static readonly string[] AllowedPrefixes =
     [
-        "/api/auth", "/api/time", "/api/distribution", "/api/currencies", "/api/branches", "/api/roles", "/api/analytics/distribution",
+        "/api/auth", "/api/time", "/api/notifications", "/api/distribution", "/api/currencies", "/api/branches", "/api/roles", "/api/analytics/distribution",
     ];
 
     /// <summary>Справочники, которые оболочка интерфейса читает при входе; только чтение.</summary>
