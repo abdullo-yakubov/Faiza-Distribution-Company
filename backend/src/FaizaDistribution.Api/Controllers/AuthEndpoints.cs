@@ -73,12 +73,23 @@ app.MapPost("/api/auth/login", [AllowAnonymous] async (LoginDto input, HttpConte
     await loginTx.CommitAsync(ctx.RequestAborted);
     return Results.Ok(result);
 }).RequireRateLimiting(RateLimitPolicies.Login);
-app.MapPost("/api/auth/refresh", [AllowAnonymous] async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens) =>
+app.MapPost("/api/auth/refresh", [AllowAnonymous] async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens, Microsoft.Extensions.Options.IOptions<FaizaDistribution.Infrastructure.Settings.SecuritySettings> security) =>
 {
     if (!ctx.Request.Cookies.TryGetValue(Tokens.Cookie, out var raw)) return Results.Problem("Сеанс не найден.", statusCode: 401);
     await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
     var old = await db.RefreshTokens.Include(x => x.User).ThenInclude(x => x.UserRoles).ThenInclude(x => x.Role).SingleOrDefaultAsync(x => x.Hash == Tokens.Hash(raw));
-    if (old is not null && old.RevokedAt != null)
+    var verdict = old is null ? RefreshVerdict.Rotate : RefreshRotation.Classify(old, DateTime.UtcNow, RefreshRotation.Grace(security.Value.RefreshRaceGraceSeconds));
+    if (old is not null && verdict == RefreshVerdict.Superseded)
+    {
+        // F-009: токен только что заменён параллельной вкладкой. Токены не выдаются, сеанс не завершается:
+        // клиент повторит запрос с актуальной cookie. Если сеанс уже отозван — обычный ответ 401.
+        var alive = old.SessionId is { } raceSid && await db.Sessions.AnyAsync(x => x.Id == raceSid && x.RevokedAt == null && x.AbsoluteExpiresAt > DateTime.UtcNow);
+        await tx.CommitAsync();
+        return alive
+            ? Results.Problem("Сеанс уже обновлён в другой вкладке. Повторите запрос.", statusCode: 409, extensions: new Dictionary<string, object?> { ["code"] = "refresh_superseded" })
+            : Results.Problem("Сеанс завершён. Выполните вход.", statusCode: 401, extensions: new Dictionary<string, object?> { ["code"] = "session_revoked" });
+    }
+    if (old is not null && verdict == RefreshVerdict.Reuse)
     {
         // Повтор отозванного токена означает его кражу: завершаются все сеансы сотрудника.
         await Sessions.RevokeAll(db, old.User, "refresh_reuse");
