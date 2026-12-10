@@ -43,4 +43,13 @@ export const enV11 = {
   'Остатки по филиалам': 'Balances by branch',
   'От большего к меньшему': 'Largest first',
   'Непогашенные суммы: кто должен компании и кому должна компания': 'Outstanding amounts: who owes the company and whom the company owes',
+  "QR-код этикетки": "Label QR code",
+  "Этикетка": "Label",
+  "Количество копий": "Number of copies",
+  "Новая инвентаризация": "New stock count",
+  "Впишите фактическое количество хотя бы в одной строке.": "Enter the counted quantity in at least one row.",
+  "В одном документе не больше 500 строк.": "No more than 500 rows per document.",
+  "Посчитано строк": "Rows counted",
+  "С расхождением": "With a difference",
+  "По учёту": "In the books",
 };

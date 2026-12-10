@@ -140,3 +140,27 @@ th { letter-spacing: .02em; }
   .fz-kpi-hero { color: #000; background: #fff; border-color: #999; }
   .fz-kpi-hero > strong, .fz-kpi-hero header, .fz-kpi-hero .balance-facts dt, .fz-kpi-hero .balance-facts dd { color: #000; }
 }
+
+/* Складские этикетки: на экране предпросмотр, на бумаге только лист .fz-label-sheet. */
+.fz-label { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px; color: #000; background: #fff; border: 1px solid #999; border-radius: 10px; }
+.fz-label svg { width: 112px; height: 112px; }
+.fz-label div { display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.fz-label strong { font-size: 15px; }
+.fz-label-sheet { display: none; }
+
+/* Лист инвентаризации */
+.fz-count { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; margin: 0 0 12px; padding: 0; list-style: none; }
+.fz-count li { display: grid; grid-template-columns: minmax(0, 1fr) 140px 64px; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+.fz-count small { display: block; color: var(--muted); }
+.fz-count input { width: 100%; }
+.fz-count em { font-style: normal; font-weight: 700; text-align: end; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .fz-count li { grid-template-columns: minmax(0, 1fr) auto; }
+  .fz-count li > div { grid-column: 1 / -1; }
+}
+
+@media print {
+  body.fz-print-labels > *:not(.fz-label-sheet) { display: none !important; }
+  body.fz-print-labels .fz-label-sheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6mm; }
+  .fz-label-sheet .fz-label { break-inside: avoid; border-radius: 0; }
+}

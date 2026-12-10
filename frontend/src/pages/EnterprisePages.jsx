@@ -8,6 +8,7 @@ import {Field} from '../components/ui.jsx';
 import {Dialog} from '../components/Dialog.jsx';
 import {usePagedList} from '../hooks/usePagedList.js';
 import {erpAbilities} from '../app/erpAccess.js';
+import {LabelDialog, StockCountDialog, lotLabel, equipmentLabel} from '../components/WarehouseTools.jsx';
 import {t} from '../i18n/index.js';
 
 // Каналы продаж CRM (V10.1.1); функции, чтобы подпись бралась на текущем языке.
@@ -628,9 +629,10 @@ function StockBalances({warehouses, name}) {
 function StockLots({warehouses}) {
   const [warehouseId, setWarehouseId] = useState('');
   const [horizon, setHorizon] = useState('');
+  const [label, setLabel] = useState(null);
   const chosen = warehouseId || String(warehouses[0].id);
   const list = usePagedList('/distribution/stock/lots?warehouseId=' + chosen, {filters: {expiringDays: horizon}});
-  return <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Партии на складе')}
+  return <><DataView state={list.state} onRetry={list.retry} paged={list} title={t('Партии на складе')}
     hint={t('Партии отсортированы по сроку годности: первой отгружается партия с ближайшим сроком.')}
     empty={horizon ? t('Партий с истекающим сроком нет.') : t('На выбранном складе партий нет.')} rowKey={r => r.balanceId} searchPlaceholder={t('Товар или партия')}
     toolbar={<><WarehousePicker warehouses={warehouses} value={chosen} onChange={setWarehouseId}/>
@@ -644,8 +646,11 @@ function StockLots({warehouses}) {
       {key: 'location', label: t('Ячейка'), render: r => r.zone + ' / ' + r.location},
       {key: 'state', label: t('Состояние'), render: r => stockStates[r.state] || r.state},
       {key: 'onHand', label: t('На складе'), numeric: true, render: r => quantity(r.onHand)},
-      {key: 'available', label: t('Доступно'), numeric: true, render: r => quantity(r.available)}
-    ]}/>;
+      {key: 'available', label: t('Доступно'), numeric: true, render: r => quantity(r.available)},
+      {key: 'print', label: t('Действия'), render: r => rowActions(actionButton(t('Этикетка'), () => setLabel(lotLabel(r))))}
+    ]}/>
+    {label && <LabelDialog label={label} onClose={() => setLabel(null)}/>}
+  </>;
 }
 
 function StockReservations({warehouses, name}) {
@@ -685,13 +690,16 @@ export function StockDocumentsPage({roles = []}) {
   const [action, setAction] = useState(null);
   const [kind, setKind] = useState('');
   const [filter, setFilter] = useState('');
+  const [counting, setCounting] = useState(false);
+  const [warehouses] = useResource('count-warehouses', signal => can.warehouse ? api('/distribution/warehouses', {signal}) : Promise.resolve([]));
   const list = usePagedList('/distribution/stock-documents', {sort: 'id_desc', filters: {kind, status: filter}});
   return <>
     <Tabs label={t('Вид документа')} value={kind} onChange={setKind} tabs={[['', t('Все')], ...Object.entries(stockDocKinds)]}/>
     <DataView state={list.state} onRetry={list.retry} paged={list} title={t('Складские документы')} hint={t('Приёмка, перемещение, списание и инвентаризация. Проведённый документ исправляется сторно.')}
       empty={t('Документов этого вида нет.')} searchPlaceholder={t('Номер или основание')}
       sortOptions={[['id_desc', t('Сначала новые')], ['date_desc', t('По дате, новые')], ['date_asc', t('По дате, старые')]]}
-      toolbar={<FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(['draft', 'posted', 'in_transit', 'received', 'cancelled', 'reversed'])}/>}
+      toolbar={<>{can.warehouse && actionButton(t('Новая инвентаризация'), () => setCounting(true))}
+        <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(['draft', 'posted', 'in_transit', 'received', 'cancelled', 'reversed'])}/></>}
       columns={[
         {key: 'number', label: t('Номер'), render: r => <strong>{r.number}</strong>},
         {key: 'date', label: t('Дата'), render: r => dateText(r.date)},
@@ -710,6 +718,7 @@ export function StockDocumentsPage({roles = []}) {
       <p>{action.row.number}</p>
       {action.kind === 'cancel' && <Field label={t('Причина')}><textarea name="reason" required minLength={3} maxLength={500}/></Field>}
     </EnterpriseAction>}
+    {counting && <StockCountDialog warehouses={rowsOf(warehouses).filter(w => w.active !== false)} onClose={() => setCounting(false)} onSaved={list.retry}/>}
   </>;
 }
 
@@ -950,7 +959,7 @@ const equipmentKinds = {fridge: () => t('Холодильник'), showcase: () 
 const equipmentStatus = {in_stock: () => t('На складе'), installed: () => t('Установлено'), repair: () => t('В ремонте'), written_off: () => t('Списано')};
 export function EquipmentPage({parties = [], canManageDistribution, roles = []}) {
   const canManage = canManageDistribution || roles.includes('marketer');
-  const [creating, setCreating] = useState(false), [moving, setMoving] = useState(null);
+  const [creating, setCreating] = useState(false), [moving, setMoving] = useState(null), [label, setLabel] = useState(null);
   const [branches] = useResource('equipment-branches', signal => canManage ? api('/branches', {signal}) : Promise.resolve([]));
   const [state, retry] = useResource('trade-equipment', async signal => (await api('/distribution/equipment', {signal})).items);
   const [customers] = useResource('equipment-customers', signal => canManage ? api('/distribution/partners?role=customer', {signal}) : Promise.resolve([]));
@@ -960,12 +969,15 @@ export function EquipmentPage({parties = [], canManageDistribution, roles = []})
       {key: 'code', label: t('Инвентарный номер')},
       {key: 'kind', label: t('Вид'), render: row => equipmentKinds[row.kind]?.() || row.kind},
       {key: 'model', label: t('Модель')},
+      {key: 'serialNumber', label: t('Серийный номер'), render: row => row.serialNumber || '—'},
       {key: 'branch', label: t('Филиал')},
       {key: 'customer', label: t('Клиент'), render: row => row.customer || '—'},
       {key: 'status', label: t('Состояние'), render: row => <Badge>{equipmentStatus[row.status]?.() || row.status}</Badge>},
       {key: 'installedOn', label: t('Дата установки'), render: row => row.installedOn ? dateText(row.installedOn) : '—'},
-      ...(canManage ? [{key: 'actions', label: t('Действия'), render: row => row.status !== 'written_off' && actionButton(t('Изменить состояние'), () => setMoving(row))}] : [])
+      {key: 'actions', label: t('Действия'), render: row => rowActions(<>{actionButton(t('Этикетка'), () => setLabel(equipmentLabel(row, equipmentKinds[row.kind]?.() || row.kind)))}
+        {canManage && row.status !== 'written_off' && actionButton(t('Изменить состояние'), () => setMoving(row))}</>)}
     ]}/>
+    {label && <LabelDialog label={label} onClose={() => setLabel(null)}/>}
     {creating && <EnterpriseAction title={t('Добавить оборудование')} path="/distribution/equipment" onClose={() => setCreating(false)} onSaved={retry}
       serialize={values => ({...values, branchId: Number(values.branchId), serialNumber: values.serialNumber || null, note: values.note || null})}>
       <Field label={t('Инвентарный номер')}><input name="code" required maxLength={30}/></Field>

@@ -55,7 +55,11 @@ const routes = {
   '/operations': page(operations),
   '/analytics/finance': {insights: []},
   '/notifications': {items: [], total: 0},
-  '/users': page([]), '/approvals': page([]), '/audit': page([]), '/backups/status': {lastSuccessfulAt: new Date().toISOString()}
+  '/distribution/warehouses': [{id: 1, code: 'WH-1', name: 'Основной склад', branch: 'Душанбе', active: true}],
+  '/distribution/stock': page([]), '/distribution/stock-documents': page([]),
+  '/distribution/stock/lots': [[1, 'Сок яблочный 1 л', 'L-2026-114', 480], [2, 'Вода питьевая 0,5 л', 'L-2026-120', 1260], [3, 'Печенье овсяное', 'L-2026-098', 75]]
+    .map(([id, product, lotNumber, onHand]) => ({balanceId: id, productId: id, lotId: id, locationId: 1, product, lotNumber, onHand, available: onHand, state: 'available', zone: 'A', location: 'A-0' + id, expiryDate: day(-40 * id), expiry: 'ok'})),
+  '/users': page([]),'/approvals': page([]), '/audit': page([]), '/backups/status': {lastSuccessfulAt: new Date().toISOString()}
 };
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json'};
 
@@ -70,7 +74,9 @@ for (const [label, width, height, theme] of [['desktop', 1440, 900, 'light'], ['
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname.startsWith('/api/')) {
-      const body = routes[url.pathname.slice(4)];
+      const found = routes[url.pathname.slice(4)];
+      // Списки сервера отдают массив без page и страницу с ним.
+      const body = Array.isArray(found) && url.searchParams.has('page') ? page(found) : found;
       return route.fulfill({status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? {})});
     }
     const file = path.join(dist, url.pathname === '/' ? 'index.html' : url.pathname);
@@ -85,6 +91,20 @@ for (const [label, width, height, theme] of [['desktop', 1440, 900, 'light'], ['
     const overflow = await tab.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 1) problems.push(`${label}/${name}: горизонтальная прокрутка ${overflow}px`);
     await tab.screenshot({path: path.join(out, `${name}-${label}.png`), fullPage: true});
+    // Диалоги склада: лист инвентаризации и этикетка партии.
+    if (name === 'stockdocs') {
+      await tab.getByRole('button', {name: 'Новая инвентаризация'}).click();
+      await tab.getByRole('dialog').getByLabel('Склад').selectOption('1');
+      await tab.getByRole('dialog').getByRole('spinbutton').first().fill('468');
+      await tab.screenshot({path: path.join(out, `count-${label}.png`)});
+      await tab.keyboard.press('Escape');
+    }
+    if (name === 'stock') {
+      await tab.getByRole('tab', {name: 'Партии и сроки годности'}).click();
+      await tab.getByRole('button', {name: 'Этикетка'}).first().click();
+      await tab.screenshot({path: path.join(out, `label-${label}.png`)});
+      await tab.keyboard.press('Escape');
+    }
   }
   await context.close();
 }
