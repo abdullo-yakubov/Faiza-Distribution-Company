@@ -81,6 +81,7 @@ th { letter-spacing: .02em; }
 .dashboard-attention li { padding: 11px 14px; border-radius: 11px; border-left: 3px solid var(--pr-gold); background: color-mix(in srgb, var(--pr-gold) 10%, transparent); line-height: 1.45; }
 
 /* Диаграммы */
+.chart-grid .category-panel .category-distribution { max-height: none; overflow: visible; }
 .fz-card .chart { height: 280px; }
 .legend-text { color: var(--text); }
 .fz-donut { display: grid; gap: 16px; padding: 4px 20px 22px; }
