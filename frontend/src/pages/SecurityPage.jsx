@@ -7,6 +7,7 @@ import {Loading} from '../components/PageParts.jsx';
 import {dateTimeText} from '../utils/format.js';
 import {t} from '../i18n/index.js';
 import {StatusBadge} from '../components/StatusBadge.jsx';
+import {IntegrationClients} from '../components/IntegrationClients.jsx';
 
 const historyLabels = {
   login: t('Вход'), login_failed: t('Неудачный вход'), logout: t('Выход'), login_new_device: t('Вход с нового устройства'), two_factor_failed: t('Неверный код 2FA'),
@@ -50,7 +51,7 @@ function Unavailable({state}) {
 export function SecurityPage({user, onUser, onNotice, onSignedOut, admin, auditor}) {
   const [twoFactor, reloadTwoFactor] = useLoad('/auth/2fa');
   const [sessions, reloadSessions] = useLoad('/auth/sessions');
-  const [history] = useLoad('/auth/login-history?limit=20');
+  const [history] = useLoad('/auth/login-history?limit=100');
   const [session] = useLoad('/auth/session');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const run = async (action, message) => {
@@ -86,7 +87,7 @@ export function SecurityPage({user, onUser, onNotice, onSignedOut, admin, audito
     <Section icon={MonitorSmartphone} title={t('Активные сеансы')} hint={t('Устройства, где выполнен вход в вашу учётную запись.')}
       actions={others.length > 0 && <button className="button secondary" disabled={busy} onClick={() => run(async () => { await api('/auth/sessions/revoke-others', {method: 'POST'}); reloadSessions(); }, t('Остальные сеансы завершены.'))}><LogOut size={16} aria-hidden="true"/>{t('Завершить все, кроме текущего')}</button>}>
       {sessions.status === 'loading' ? <Loading/> : sessions.status !== 'success' && sessions.status !== 'refreshing' ? <Unavailable state={sessions}/> :
-        <div className="table-scroll"><table className="compact-table"><thead><tr><th>{t('Устройство')}</th><th>{t('IP-адрес')}</th><th>{t('Вход')}</th><th>{t('Последняя активность')}</th><th>{t('Состояние')}</th><th><span className="sr-only">{t('Действия')}</span></th></tr></thead>
+        <div className="table-scroll sec-scroll" tabIndex={0} role="region" aria-label={t('Активные сеансы')}><table className="compact-table"><thead><tr><th>{t('Устройство')}</th><th>{t('IP-адрес')}</th><th>{t('Вход')}</th><th>{t('Последняя активность')}</th><th>{t('Состояние')}</th><th><span className="sr-only">{t('Действия')}</span></th></tr></thead>
           <tbody>{sessions.data.map(s => <tr key={s.id}>
             <td><strong>{deviceName(s.userAgent)}</strong>{s.current && <small className="sec-current">{t('Текущее устройство')}</small>}</td>
             <td>{s.ipAddress || '—'}</td><td>{dateTimeText(s.createdAt)}</td><td>{dateTimeText(s.lastActivityAt)}</td>
@@ -95,14 +96,15 @@ export function SecurityPage({user, onUser, onNotice, onSignedOut, admin, audito
           </tr>)}</tbody></table></div>}
     </Section>
 
-    <Section icon={History} title={t('История входов и действий безопасности')} hint={t('Последние 20 событий вашей учётной записи.')}>
+    <Section icon={History} title={t('История входов и действий безопасности')} hint={t('Последние 100 событий вашей учётной записи. Список прокручивается.')}>
       {history.status === 'loading' ? <Loading/> : history.status !== 'success' ? <Unavailable state={history}/> : !history.data.length ? <p className="muted">{t('Событий пока нет.')}</p> :
-        <ol className="sec-timeline">{history.data.map(e => <li key={e.id} className={alarming.has(e.action) ? 'alarm' : ''}>
+        <div className="sec-scroll" tabIndex={0} role="region" aria-label={t('История входов и действий безопасности')}><ol className="sec-timeline">{history.data.map(e => <li key={e.id} className={alarming.has(e.action) ? 'alarm' : ''}>
           <time>{dateTimeText(e.timestampUtc)}</time><strong>{historyLabels[e.action] || e.action}</strong>
-          <span>{[deviceName(e.userAgent), e.ipAddress].filter(Boolean).join(' · ')}</span></li>)}</ol>}
+          <span>{[deviceName(e.userAgent), e.ipAddress].filter(Boolean).join(' · ')}</span></li>)}</ol></div>}
     </Section>
 
     {(admin || auditor) && <OrganizationSecurity admin={admin} onNotice={onNotice}/>}
+    {admin && <IntegrationClients/>}
   </div>;
 }
 

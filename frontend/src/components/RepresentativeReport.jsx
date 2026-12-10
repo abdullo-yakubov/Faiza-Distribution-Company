@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {api} from '../services/api.js';
+import {DateRangePicker} from './DateRangePicker.jsx';
 import {money, monthStart, today} from '../utils/format.js';
 import {Loading} from './PageParts.jsx';
 import {ExportButtons} from './Finance.jsx';
@@ -18,15 +19,13 @@ export function RepresentativeReport({currency, revision}) {
       .catch(failure => {if (failure.name !== 'AbortError') setError(failure.message);});
     return () => controller.abort();
   }, [query, revision]);
-  const set = name => event => event.target.value && setPeriod(current => ({...current, [name]: event.target.value}));
   const cells = row => <><td className="numeric">{row.count}</td>{['collected', 'handedOver', 'accepted', 'onHand', 'awaiting'].map(name => <td key={name} className="numeric">{money(row[name])}</td>)}</>;
 
   return <section className="panel">
     <div className="panel-heading"><div><h2>{t('Отчёт по представителям')}</h2><p>{t('Движение за период и остатки на его конец,')} {currency}</p></div>
       <ExportButtons path="representatives" name="Faiza-Representatives" query={query} onError={setError}/></div>
     <div className="table-filters report-period">
-      <label>{t('Начало периода')}<input type="date" value={period.from} max={period.to} onChange={set('from')}/></label>
-      <label>{t('Конец периода')}<input type="date" value={period.to} min={period.from} max={today()} onChange={set('to')}/></label>
+      <DateRangePicker from={period.from} to={period.to} onChange={setPeriod}/>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {!report ? !error && <Loading/> : <div className="table-scroll"><table>

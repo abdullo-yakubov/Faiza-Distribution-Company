@@ -31,7 +31,8 @@ test('the brand uses the original FAIZA logo files and marks the system as a dip
     assert.match(ui, new RegExp('/brand/' + file.replace('.', '\\.')));
     assert.ok(fs.existsSync('public/brand/' + file));
   }
-  assert.match(ui, /APP_VERSION='10\.1\.2'/);
+  assert.match(ui, /APP_VERSION='1\.0\.0'/);
+  assert.equal(JSON.parse(fs.readFileSync('package.json', 'utf8')).version, '1.0.0', 'UI and package versions agree');
   assert.match(ui, /Независимый дипломный проект/);
 });
 

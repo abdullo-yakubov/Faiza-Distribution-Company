@@ -79,7 +79,7 @@ let nameIndex = 0;
 async function person(group, role, index, boxIds, extraName) {
   const loginName = `demo.${group.slice(0, -1)}${index}`, password = crypto.randomBytes(12).toString('hex') + 'Aa1';
   const fullName = extraName || `${names[nameIndex++ % names.length]} (демо)`;
-  const user = await as(adminLogin, '/users', {method: 'POST', body: {login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false}}, [201]);
+  const user = await as(adminLogin, '/users', {method: 'POST', body: {phone: '+992000000001', phone2: '+992000000002', login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false}}, [201]);
   for (const cashboxId of boxIds) await as(adminLogin, '/access', {method: 'POST', body: {userId: user.id, cashboxId}});
   credentials[loginName] = {password, role, fullName};
   staff[group].push({...user, login: loginName, password});

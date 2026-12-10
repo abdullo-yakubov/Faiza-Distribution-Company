@@ -20,6 +20,10 @@ jobs:
       - run: npm --prefix frontend test
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend audit --audit-level=high
+      - name: npm audit of the e2e tooling
+        run: npm --prefix tests/e2e audit --audit-level=high
+      - name: Backup and secret-scanner script tests (no database)
+        run: node --test scripts/backup/lib.test.mjs scripts/security/scan-secrets.test.mjs
       - name: NuGet vulnerability audit (direct and transitive)
         run: |
           dotnet list backend/FaizaDistribution.sln package --vulnerable --include-transitive | tee nuget-audit.txt
@@ -32,12 +36,24 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Secret scan of the whole git history (F-014; values are never printed)
+        run: node scripts/security/scan-secrets.mjs
       - name: Secret scan of the committed tree
         run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.0 dir /repo --no-banner --redact
       - name: Templates carry no credentials
         run: |
           keys=$(grep -oE '^(POSTGRES_PASSWORD|JWT__KEY|SEED__ADMINPASSWORD|BACKUP_ENCRYPTION_KEY)=.+' .env.example | cut -d= -f1 || true)
           if [ -n "$keys" ]; then echo ".env.example must not contain values for: $keys"; exit 1; fi
+      - name: gitleaks over the git history (informational until the owner reviews its baseline)
+        continue-on-error: true
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.0 git /repo --no-banner --redact
+      - name: Prometheus alert rules are valid
+        run: docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v3.5.0 check rules /m/alerts.yml
   api:
     runs-on: ubuntu-24.04
     services:
@@ -88,6 +104,14 @@ jobs:
       - run: node tests/v101.mjs
       - run: node tests/v1011.mjs
       - run: node tests/v1012.mjs
+      - run: node tests/v11-performance.mjs
+      - run: node tests/v11-finance.mjs
+      - run: node tests/v11-erp.mjs
+      - run: node tests/v11-security.mjs
+      - run: node tests/v11-isolation.mjs
+      - run: node tests/v11-notifications.mjs
+      - run: node tests/v11-roles.mjs
+      - run: node tests/v11-hr.mjs
       - run: npm ci
         working-directory: tests/e2e
       - run: node tests/e2e/workday.mjs

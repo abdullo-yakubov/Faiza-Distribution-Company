@@ -22,6 +22,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapRepresentativePdf(app);
     MapAuth(app);
     MapProfile(app);
+    MapHr(app);
     MapUser(app, configuration);
     MapReference(app, configuration);
     MapOpening(app);
@@ -36,6 +37,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapApproval(app);
     MapFinance(app);
     MapFinancialPeriods(app);
+    MapNumbering(app);
     MapSecurity(app, configuration);
     app.MapDistributionApi();
 }
@@ -61,7 +63,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
         return null;
     }
 static Task CaptureDocumentSnapshot(CashDb db,CashOperation operation,CancellationToken cancellationToken) => DocumentSupport.CaptureSnapshot(db,operation,cancellationToken);
-static object TransferView(CashTransfer x) => new { x.Id,x.Number,x.SourceCashboxId,x.TargetCashboxId,x.Date,x.Amount,x.Description,x.SourceOperationId,x.TargetOperationId,x.CreatedAt,status="posted" };
+static object TransferView(CashTransfer x) => new { x.Id,x.Number,x.SourceCashboxId,x.TargetCashboxId,x.Date,x.Amount,x.Description,x.SourceOperationId,x.TargetOperationId,x.CreatedAt,x.Status,authorId=x.CreatedBy,x.RequiredApprovals,x.DecidedBy,x.DecidedAt,x.RejectionReason };
 static async Task<IResult> Paged<T, R>(IQueryable<T> q, int page, int size, Func<T, R> map) { page = Math.Max(1, page); size = Math.Clamp(size, 1, 100); var count = await q.CountAsync(); var rows = await q.Skip((page - 1) * size).Take(size).ToListAsync(); return Results.Ok(new { page, pageSize = size, total = count, items = rows.Select(map) }); }
 public static async Task Seed(CashDb db, SeedSettings seed, ILogger log)
 {
@@ -74,8 +76,20 @@ public static async Task Seed(CashDb db, SeedSettings seed, ILogger log)
     if (!await db.Users.AnyAsync())
     {
         var pass = seed.AdminPassword;
-        if (Password.Valid(pass)) { var u = new User { Login = seed.AdminLogin, FullName = "Системный администратор", PasswordHash = Password.Hash(pass!), MustChangePassword = true }; u.UserRoles.Add(new UserRole { Role = await db.Roles.SingleAsync(x => x.Code == Admin) }); db.Users.Add(u); await db.SaveChangesAsync(); }
+        if (Password.Valid(pass)) { var u = new User { Login = seed.AdminLogin, FullName = "Системный администратор", PasswordHash = Password.Hash(pass!), MustChangePassword = true }; foreach (var code in new[] { Admin, RoleRules.SuperAdmin }) u.UserRoles.Add(new UserRole { Role = await db.Roles.SingleAsync(x => x.Code == code) }); db.Users.Add(u); await db.SaveChangesAsync(); }
         else log.LogWarning("Первый администратор не создан. Задайте Seed__AdminPassword.");
+    }
+    // V11: на существующих установках первый администратор (Seed__AdminLogin) получает superadmin в дополнение к admin,
+    // чтобы сохранить полный контроль; если такого логина нет, роль получает старейший активный администратор.
+    if (!await db.UserRoles.AnyAsync(x => x.Role.Code == RoleRules.SuperAdmin))
+    {
+        var first = await db.Users.Where(x => x.Active && x.UserRoles.Any(r => r.Role.Code == Admin)).OrderBy(x => x.Login == seed.AdminLogin ? 0 : 1).ThenBy(x => x.CreatedAt).FirstOrDefaultAsync();
+        if (first is not null)
+        {
+            db.UserRoles.Add(new UserRole { UserId = first.Id, RoleId = (await db.Roles.SingleAsync(x => x.Code == RoleRules.SuperAdmin)).Id });
+            await db.SaveChangesAsync();
+            log.LogInformation("Роль superadmin назначена сотруднику {Login}.", first.Login);
+        }
     }
 }
 }

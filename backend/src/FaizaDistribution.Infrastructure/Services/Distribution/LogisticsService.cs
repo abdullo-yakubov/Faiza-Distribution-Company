@@ -106,7 +106,7 @@ public sealed partial class LogisticsService(CashDb db, ICashboxAccess access, A
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var trip = await LockTrip(tripId, branches, ct);
-        if (trip.Status is not ("planned" or "loading")) throw new BusinessException("Отгрузки добавляются только в рейс до выезда.", 409);
+        if (!TripRules.LoadEditable(trip.Status)) throw new BusinessException("Отгрузки добавляются только в рейс до выезда.", 409);
         var shipment = await db.Shipments.FromSqlInterpolated($"""SELECT * FROM "DistShipments" WHERE "Id" = {shipmentId} FOR UPDATE""").SingleOrDefaultAsync(ct)
             ?? throw new BusinessException("Отгрузка не найдена.", 404);
         var branch = await db.Set<Warehouse>().Where(w => w.Id == shipment.WarehouseId).Select(w => w.BranchId).SingleAsync(ct);
@@ -129,7 +129,7 @@ public sealed partial class LogisticsService(CashDb db, ICashboxAccess access, A
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var trip = await LockTrip(tripId, branches, ct);
-        if (trip.Status is not ("planned" or "loading")) throw new BusinessException("Состав рейса меняется только до выезда.", 409);
+        if (!TripRules.LoadEditable(trip.Status)) throw new BusinessException("Состав рейса меняется только до выезда.", 409);
         var shipment = await db.Shipments.FromSqlInterpolated($"""SELECT * FROM "DistShipments" WHERE "Id" = {shipmentId} FOR UPDATE""").SingleOrDefaultAsync(ct);
         if (shipment is null || shipment.TripId != trip.Id) throw new BusinessException("Отгрузка не входит в рейс.", 404);
         shipment.TripId = null;

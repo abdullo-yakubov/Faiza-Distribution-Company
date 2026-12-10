@@ -13,7 +13,7 @@ import {
   Camera as PCamera, Trash as PTrash, Prohibit as PProhibit, Checks as PChecks, Circle as PCircle, FileText as PFileTextAlt, Lock as PLock,
   Minus as PMinus, ArrowCounterClockwise as PArrowCounterClockwise, Warehouse as PWarehouse, EnvelopeOpen as PEnvelopeOpen,
   User as PUserRound, Snowflake as PRefrigerator, Building as PBuilding, TreeStructure as PFolderTree, MapTrifold as PRoute,
-  AddressBook as PContactRound
+  AddressBook as PContactRound, CalendarBlank as PCalendar
 } from '@phosphor-icons/react';
 
 // Единый набор иконок интерфейса — Phosphor Icons (MIT).
@@ -103,6 +103,7 @@ export const BadgeCheck = duo(SealCheck, 'BadgeCheck');
 export const ClipboardList = duo(PClipboardText, 'ClipboardList');
 export const Gauge = duo(PGauge, 'Gauge');
 export const Landmark = duo(PBank, 'Landmark');
+export const Calendar = duo(PCalendar, 'Calendar');
 export const Megaphone = duo(PMegaphone, 'Megaphone');
 export const Package = duo(PPackage, 'Package');
 export const PiggyBank = duo(PPiggyBank, 'PiggyBank');

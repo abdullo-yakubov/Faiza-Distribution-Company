@@ -6,6 +6,7 @@
 // 2. Read-only roles (auditor, cashier without cashboxes): every write route must not succeed (2xx = FAIL).
 //    400 means the request was rejected by validation before an access decision could be observed; such routes
 //    are listed as "inconclusive" so a reviewer can check them by hand.
+import {phones} from '../support/phones.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
@@ -68,7 +69,7 @@ const roleTokens = {};
 for (const role of ['auditor', 'cashier']) {
   const secret = crypto.randomBytes(12).toString('hex') + 'Aa1';
   const response = await fetch(base + '/api/users', {method: 'POST', headers: {...headers, Authorization: 'Bearer ' + admin},
-    body: JSON.stringify({login: `rm_${role}_${suffix}`, fullName: `Route matrix ${role}`, password: secret, roles: [role], mustChangePassword: false})});
+    body: JSON.stringify({...phones, login: `rm_${role}_${suffix}`, fullName: `Route matrix ${role}`, password: secret, roles: [role], mustChangePassword: false})});
   assert.ok(response.status === 200 || response.status === 201, 'create ' + role + ': ' + response.status);
   roleTokens[role] = await signIn(`rm_${role}_${suffix}`, secret);
 }

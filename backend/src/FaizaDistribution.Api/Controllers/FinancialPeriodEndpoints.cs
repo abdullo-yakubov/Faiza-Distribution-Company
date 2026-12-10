@@ -13,7 +13,8 @@ public static partial class ApiEndpoints
         app.MapGet("/api/financial-periods", [Authorize(Roles = Admin + "," + Accountant + "," + Manager)] async
             (HttpContext ctx, CashDb db, ICashboxAccess access, long? branchId) =>
         {
-            await RequireBranch(branchId, ctx, db, access);
+            // Без фильтра список ограничивается доступными филиалами ниже; явный чужой филиал — 403.
+            if (branchId.HasValue) await RequireBranch(branchId, ctx, db, access);
             var branches = await BranchScope.Allowed(ctx, db, access);
             var query = db.FinancialPeriods.AsNoTracking().Where(x =>
                 (!branchId.HasValue || x.BranchId == branchId || x.BranchId == null) &&

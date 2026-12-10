@@ -123,7 +123,7 @@ public static partial class ApiEndpoints
         {
             var me = ctx.UserId();
             var boxes = await access.AllowedCashboxes(me, ctx.RequestAborted);
-            var approver = ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager);
+            var approver = ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager) || ctx.User.IsInRole("director");
             var today = Local.Today;
             var pending = approver ? await db.Operations.AsNoTracking().Where(o => o.Status == ApprovalRules.Pending && boxes.Contains(o.CashboxId) && o.CreatedBy != me
                 && !db.Approvals.Any(a => a.OperationId == o.Id && a.ActorId == me && a.Action == "approved_level")).CountAsync(ctx.RequestAborted) : 0;

@@ -1,4 +1,5 @@
 // Общая обвязка наборов V8.1: свой экземпляр API на <имя>_test в конфигурации рабочей среды.
+import {phones} from './phones.mjs';
 import {loadConfig, pgTool, testBase} from './environment.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -24,7 +25,7 @@ export async function startApi({name, extra = {}}) {
     ASPNETCORE_URLS: testBase, ASPNETCORE_ENVIRONMENT: 'Test', Logs__Directory: '.runtime/test-logs',
     DataProtection__KeysDirectory: `.runtime/test-keys-${name}`, Jwt__Issuer: 'FaizaCash', Jwt__Audience: 'FaizaCash',
     Security__RequireTwoFactor: 'true', Security__SeparateAdminDuties: 'true', Security__AllowAdminPasswordSet: 'false',
-    RateLimits__login: '1000', RateLimits__password: '1000',
+    RateLimits__login: '1000', RateLimits__password: '1000', RateLimits__credentials: '1000',
     Seed__AdminLogin: 'admin', Seed__AdminPassword: newPassword(), ...extra
   });
   const fields = Object.fromEntries(cfg.ConnectionStrings__CashDb.split(';').filter(Boolean).map(x => x.split('=')));
@@ -74,7 +75,7 @@ export async function startApi({name, extra = {}}) {
   /** Сотрудник с подключённой 2FA; cookie — refresh-токен текущего сеанса. */
   async function employee(roles, boxes = [], extraBody = {}) {
     const password = newPassword(), login = roles[0] + crypto.randomBytes(4).toString('hex');
-    const user = await expect('/users', {method: 'POST', body: {login, password, fullName: 'Сотрудник ' + login, roles, mustChangePassword: false, ...extraBody}}, 201);
+    const user = await expect('/users', {method: 'POST', body: {...phones, login, password, fullName: 'Сотрудник ' + login, roles, mustChangePassword: false, ...extraBody}}, 201);
     for (const cashboxId of boxes) await expect('/access', {method: 'POST', body: {userId: user.id, cashboxId}}, 204);
     const first = await expect('/auth/login', {method: 'POST', body: {login, password}, auth: null});
     const setup = await expect('/auth/2fa/setup', {method: 'POST', auth: first.accessToken, body: {password}});

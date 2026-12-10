@@ -7,7 +7,7 @@ export function Loading() {
 
 export function Select({label, value, onChange, options, placeholder = t('Выберите'), required = true}) {
   return <label className="field"><span>{label}</span>
-    <select required={required} value={value} onChange={e => onChange(e.target.value)}>
+    <select aria-label={typeof label==='string'?label:undefined} required={required} value={value} onChange={e => onChange(e.target.value)}>
       {placeholder && <option value="">{placeholder}</option>}
       {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
     </select>

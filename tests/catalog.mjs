@@ -1,5 +1,6 @@
 // Run from faiza-cash: node tests/catalog.mjs
 // Uses only the dedicated loopback *_test database; resets its public schema.
+import {phones} from './support/phones.mjs';
 import {loadConfig, pgTool} from './support/environment.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -93,11 +94,11 @@ try {
   for (const role of ['accountant', 'cashier', 'manager', 'auditor']) {
     const password = crypto.randomBytes(20).toString('hex') + 'Aa1';
     const username = 'catalog-' + role + '-' + suffix;
-    users[role] = await expect('/users', {method: 'POST', body: {login: username, fullName: 'Catalog test ' + role, password, roles: [role], mustChangePassword: false}}, 201);
+    users[role] = await expect('/users', {method: 'POST', body: {...phones, login: username, fullName: 'Catalog test ' + role, password, roles: [role], mustChangePassword: false}}, 201);
     tokens[role] = (await expect('/auth/login', {method: 'POST', body: {login: username, password}, token: null}, 200)).accessToken;
   }
 
-  const invalidUser = {login: 'invalid-user-' + suffix, fullName: 'Catalog validation', password: 'ValidPassword123', roles: ['cashier'], mustChangePassword: false};
+  const invalidUser = {...phones, login: 'invalid-user-' + suffix, fullName: 'Catalog validation', password: 'ValidPassword123', roles: ['cashier'], mustChangePassword: false};
   await check('users: reject login over 80 characters', () => expect('/users', {method: 'POST', body: {...invalidUser, login: 'x'.repeat(81)}}, 400));
   await check('users: reject NUL in login', () => expect('/users', {method: 'POST', body: {...invalidUser, login: 'bad\u0000login-' + suffix}}, 400));
   await check('users: reject full name over 160 characters', () => expect('/users', {method: 'POST', body: {...invalidUser, fullName: 'x'.repeat(161)}}, 400));

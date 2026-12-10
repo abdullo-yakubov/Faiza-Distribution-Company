@@ -9,7 +9,7 @@ public sealed class CashboxAccessService(CashDb db) : ICashboxAccess
     {
         if (!await db.Users.AnyAsync(x => x.Id == userId && x.Active, cancellationToken))
             throw new BusinessException("Сеанс недействителен.", 401);
-        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Code == "admin", cancellationToken))
+        if (await db.UserRoles.AnyAsync(x => x.UserId == userId && (x.Role.Code == "admin" || x.Role.Code == "director"), cancellationToken))
             return await db.Cashboxes.Select(x => x.Id).ToArrayAsync(cancellationToken);
         return await db.CashAccess.Where(x => x.UserId == userId).Select(x => x.CashboxId).ToArrayAsync(cancellationToken);
     }
@@ -18,7 +18,7 @@ public sealed class CashboxAccessService(CashDb db) : ICashboxAccess
     {
         if (!await db.Users.AnyAsync(x => x.Id == userId && x.Active, cancellationToken))
             throw new BusinessException("Сеанс недействителен.", 401);
-        var admin = await db.UserRoles.AnyAsync(x => x.UserId == userId && x.Role.Code == "admin", cancellationToken);
+        var admin = await db.UserRoles.AnyAsync(x => x.UserId == userId && (x.Role.Code == "admin" || x.Role.Code == "director"), cancellationToken);
         if (!admin && !await db.CashAccess.AnyAsync(x => x.UserId == userId && x.CashboxId == cashboxId, cancellationToken))
             throw new BusinessException("Нет доступа к кассе.", 403);
     }

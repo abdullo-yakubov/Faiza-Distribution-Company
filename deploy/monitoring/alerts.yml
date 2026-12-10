@@ -1,0 +1,108 @@
+# Example Prometheus alert rules for FAIZA Distribution Company (F-034, D-V11-015).
+# Metric names come from GET /metrics (backend/src/FaizaDistribution.Api/Observability).
+# Thresholds follow the V11 pilot targets (read p95 <= 0.5 s, write p95 <= 1 s, RPO <= 24 h);
+# agree production thresholds with the owner. Validate with: promtool check rules deploy/monitoring/alerts.yml
+groups:
+  - name: faiza-availability
+    rules:
+      - alert: FaizaApiDown
+        expr: up{job="faiza-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "FAIZA API does not answer the metrics scrape"
+          runbook: "docs/v11/OPERATIONS_RUNBOOK.md#api-недоступен"
+      - alert: FaizaDatabaseDown
+        expr: faiza_database_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "API cannot connect to PostgreSQL"
+          runbook: "docs/v11/INCIDENT_RESPONSE.md"
+
+  - name: faiza-errors
+    rules:
+      - alert: FaizaHighServerErrorRate
+        expr: |
+          sum(rate(faiza_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(faiza_http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "More than 5% of API responses are 5xx"
+      - alert: FaizaUnhandledExceptions
+        expr: increase(faiza_unhandled_exceptions_total[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Unhandled server exceptions in the last 10 minutes; find them by X-Correlation-Id in the JSON logs"
+      - alert: FaizaAccessDeniedSpike
+        expr: sum(rate(faiza_http_requests_total{status=~"401|403"}[5m])) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Sustained 401/403 responses (possible brute force or misconfigured client); check access_denied audit events"
+      - alert: FaizaConflictSpike
+        expr: sum(rate(faiza_http_requests_total{status="409"}[5m])) > 0.5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Many 409 responses: serialization conflicts or duplicate requests under load"
+
+  - name: faiza-latency
+    rules:
+      - alert: FaizaReadLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(faiza_http_request_duration_seconds_bucket{method="GET",route!="/metrics"}[5m]))) > 0.5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Read API p95 latency above 500 ms"
+      - alert: FaizaWriteLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(faiza_http_request_duration_seconds_bucket{method=~"POST|PUT|PATCH|DELETE"}[5m]))) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Write API p95 latency above 1 s"
+
+  - name: faiza-backups
+    rules:
+      - alert: FaizaBackupMissing
+        expr: time() - faiza_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "No successful backup for more than 26 hours (RPO target 24 h)"
+          runbook: "docs/v11/BACKUP_RECOVERY.md"
+      - alert: FaizaBackupNeverSucceeded
+        expr: absent(faiza_backup_last_success_timestamp_seconds) and on() up{job="faiza-api"} == 1
+        for: 1h
+        labels: {severity: critical}
+        annotations:
+          summary: "API reports no successful backup at all (Backups__IntervalHours not set or backups failing)"
+      - alert: FaizaBackupFailed
+        expr: faiza_backup_last_failed == 1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "The last backup attempt failed; see /api/system/health and the API log"
+
+  - name: faiza-resources
+    rules:
+      - alert: FaizaApiMemoryHigh
+        expr: process_resident_memory_bytes{job="faiza-api"} > 1.5e9
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "API resident memory above 1.5 GB"
+      - alert: FaizaDiskSpaceLow
+        # Requires node_exporter (see prometheus.yml); covers the PostgreSQL and backup volumes.
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} < 0.10
+        for: 15m
+        labels: {severity: critical}
+        annotations:
+          summary: "Less than 10% free disk space"
+
+# Not covered by metrics yet (documented in docs/v11/OPERATIONS_RUNBOOK.md):
+# - financial invariant violations: run GET /api/reports/cash-reconciliation (admin) daily;
+# - integration outbox failures and Ollama availability: visible in /api/system/health and automation alerts only.

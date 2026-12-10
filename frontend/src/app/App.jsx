@@ -34,6 +34,7 @@ const DashboardPage=lazy(()=>import('../pages/DashboardPage.jsx').then(m=>({defa
 const BranchesPage=lazy(()=>import('../pages/BranchesPage.jsx').then(m=>({default:m.BranchesPage})));
 const ApprovalsPage=lazy(()=>import('../pages/ApprovalsPage.jsx').then(m=>({default:m.ApprovalsPage})));
 const AuditPage=lazy(()=>import('../pages/AuditPage').then(m=>({default:m.AuditPage})));
+const HrPage=lazy(()=>import('../pages/HrPage').then(m=>({default:m.HrPage})));
 const UsersPage=lazy(()=>import('../pages/UsersPage').then(m=>({default:m.UsersPage})));
 const SecurityPage=lazy(()=>import('../pages/SecurityPage.jsx').then(m=>({default:m.SecurityPage})));
 const ReportsPage=lazy(()=>import('../pages/ReportsPage').then(m=>({default:m.ReportsPage})));
@@ -51,11 +52,16 @@ export default function App(){
   const pending=useRef(false);
   const roles=user?.roles||[];
   const [separated,setSeparated]=useState(false);
-  const can=abilities(roles,separated);
+  // F-016: эффективные права с сервера (GET /api/auth/permissions); до ответа — локальная матрица ролей.
+  const [permissions,setPermissions]=useState(null);
+  const can=abilities(roles,separated,permissions);
   const {admin,accountant}=can,auditAllowed=can.audit,canWrite=can.writeDocuments,canCollect=can.collect;
   const enabled=Boolean(user&&!user.mustChangePassword&&!user.twoFactorSetupRequired);
   const signIn=useCallback(()=>{setToken(null);clearAvatars();setUser(null);setModal(null);},[]);
   const lock=useWorkplaceLock({enabled,onRevoked:signIn});
+  const serverPermissions=usePageData('permissions:'+user?.id+':'+roles.join(','),signal=>api('/auth/permissions',{signal}),enabled&&!lock.locked);
+  useEffect(()=>{setPermissions(serverPermissions.status==='success'?serverPermissions.data:null);},[serverPermissions.status,serverPermissions.data]);
+  const viewer=useMemo(()=>user&&{...user,permissions},[user,permissions]);
   useEffect(()=>{let active=true;restoreSession().then(u=>active&&setUser(u)).catch(()=>{}).finally(()=>active&&setBoot(false));return()=>{active=false;};},[]);
   useEffect(()=>{
     const system=window.matchMedia('(prefers-color-scheme: dark)');
@@ -90,7 +96,7 @@ export default function App(){
   },[modal]);
   // Новый вход другого сотрудника не наследует фильтры и кассу прежнего.
   const previousUser=useRef(null);
-  useEffect(()=>{if(user&&previousUser.current&&previousUser.current!==user.id)navigate({page:homePage(user.roles),box:'',q:'',index:1},{replace:true});if(user)previousUser.current=user.id;},[user?.id]);
+  useEffect(()=>{if(user&&previousUser.current&&previousUser.current!==user.id)navigate({page:homePage(user.roles,permissions),box:'',q:'',index:1},{replace:true});if(user)previousUser.current=user.id;},[user?.id]);
   const refresh=()=>setRevision(v=>v+1);
   const resources=usePageData('resources:'+user?.id+':'+revision,async signal=>{
     const [boxes,categories,parties,org,roleList,access,auditOptions,representatives,security]=await Promise.all([...['/cashboxes','/categories','/counterparties','/settings','/roles'].map(path=>erpOnly(roles)&&(path==='/cashboxes'||path==='/categories')?Promise.resolve([]):api(path,{signal})),admin?api('/access',{signal}):Promise.resolve([]),auditAllowed?api('/audit/options',{signal}):Promise.resolve(null),canCollect?api('/representatives',{signal}):Promise.resolve([]),admin?api('/settings/security',{signal}).catch(()=>null):Promise.resolve(null)]);
@@ -99,7 +105,7 @@ export default function App(){
   },enabled&&!lock.locked);
   const refs=resources.data||{boxes:[],categories:[],parties:[],org:{name:t('ООО «Фаиза»'),currency:'TJS'},roles:[]};
   useEffect(()=>{if(resources.status==='success'&&!refs.boxes.some(b=>String(b.id)===route.box)){navigate({box:String(refs.boxes[0]?.id||''),index:1},{replace:true});}},[resources.status,resources.data,route.box,navigate]);
-  const allowed=route.page!=='notfound'&&canSee(route.page,roles);
+  const allowed=route.page!=='notfound'&&canSee(route.page,roles,permissions);
   const key=JSON.stringify({route,user:user?.id,revision,ready:resources.status});
   const page=usePageData(key,async signal=>{
     if(route.page==='notfound')throw new ApiError(t('Страница не найдена.'),404,{},'not_found_page');
@@ -120,6 +126,7 @@ export default function App(){
     if(['transfers','shifts'].includes(route.page))return {boxes:refs.boxes};
     if(route.page==='debts')return {parties:refs.parties,boxes:refs.boxes};
     if(route.page==='representatives')return {users:refs.representatives,parties:refs.parties,boxes:refs.boxes};
+    if(route.page==='hr')return {};
     if(route.page==='users')return usersPageContract(await api('/users?'+new URLSearchParams({page:route.index,pageSize:15,...(route.q?{q:route.q}:{})}),{signal}));
     if(route.page==='audit'){
       const filter=new URLSearchParams({page:route.index,pageSize:15,from:route.from+'T00:00:00+05:00',to:route.to+'T23:59:59.9999999+05:00',includeTechnical:route.technical});
@@ -161,7 +168,7 @@ export default function App(){
     if(m.kind==='access'){path='/access';payload={userId:data.userId,cashboxId:Number(data.cashboxId)};}
     if(m.kind==='revokeAccess'){path='/access/'+m.access.userId+'/'+m.access.cashboxId;method='DELETE';payload=undefined;}
     if(m.kind==='directoryEdit'){path='/'+m.directory+'/'+m.row.id;method='PATCH';payload={name:data.name,active:data.active==='true'};}
-    if(m.kind==='editUser'){path='/users/'+m.row.id;method='PATCH';payload={fullName:data.fullName,roles:data.roles};}
+    if(m.kind==='editUser'){path='/users/'+m.row.id;method='PATCH';payload={fullName:data.fullName,roles:data.roles,confirmPassword:data.confirmPassword||undefined};}
     const result=await task(()=>api(path,{method,body:payload}),{close:!['operation','confirm','reverse','submit','resetPassword'].includes(m.kind),message:m.kind==='operation'?t('Черновик сохранён. Проверьте и проведите документ.'):m.kind==='confirm'?t('Документ проведён. Остаток обновлён.'):m.kind==='submit'?t('Документ отправлен на согласование.'):m.kind==='reverse'?t('Обратный черновик создан. Проведите его для изменения остатка.'):m.kind==='resetPassword'?t('Ссылка для сброса пароля создана.'):m.kind==='resetTwoFactor'?t('Двухфакторный вход сотрудника сброшен, его сеансы завершены.'):m.kind==='revokeAccess'?t('Доступ к кассе отозван.'):t('Изменения сохранены')});
     if(result&&m.kind==='resetPassword'){openModal({kind:'resetLinkResult',row:m.row,result});return;}
     if(result&&['operation','confirm','reverse','submit'].includes(m.kind)){try{openModal({kind:'details',row:await api('/operations/'+result.id),categories:refs.categories,parties:refs.parties});}catch(e){setFormError(e.message);}}
@@ -196,11 +203,11 @@ export default function App(){
   const title=route.page==='notfound'?t('Страница не найдена'):titles[route.page];
   return <div className="app-shell">
     <a className="skip-link" href="#main-title" onClick={e=>{e.preventDefault();document.getElementById('main-title')?.focus();}}>{t('Перейти к содержимому')}</a>
-    <Sidebar user={user} org={refs.org} page={route.page} open={mobile} onGo={go} onClose={()=>setMobile(false)}/>
+    <Sidebar user={viewer} org={refs.org} page={route.page} open={mobile} onGo={go} onClose={()=>setMobile(false)}/>
     <main><Header user={user} page={route.page} route={route} boxes={refs.boxes} theme={theme} onTheme={setTheme} onGo={go} onMenu={()=>setMobile(v=>!v)} menuOpen={mobile}
       onLock={lock.lock} lockSupported={lock.supported===true} onLogout={logout} onSearch={()=>setPalette(true)} busy={busy}/>
     <div className="content page-enter" key={route.page}>{!statusPage&&route.page==='overview'?<OverviewHero user={user} box={currentBox}>{canWrite&&<><button className="button secondary" disabled={busy||!writable} onClick={()=>startOperation('expense')}><ArrowUpRight size={18}/>{t('Новый расход')}</button><button className="button primary" disabled={busy||!writable} onClick={()=>startOperation('income')}><Plus size={18}/>{t('Новый приход')}</button></>}</OverviewHero>:<div className={'page-heading'+(route.page==='representatives'?' with-photo':'')}><div><h1 id="main-title" tabIndex={-1}>{title}</h1>{!statusPage&&<p>{subtitles[route.page]}</p>}</div><PagePhoto page={statusPage?'':route.page}/><div className="heading-actions">{!statusPage&&route.page==='operations'&&canWrite&&<><button className="button secondary" disabled={busy||!writable} onClick={()=>startOperation('expense')}><ArrowUpRight size={18}/>{t('Новый расход')}</button><button className="button primary" disabled={busy||!writable} onClick={()=>startOperation('income')}><Plus size={18}/>{t('Новый приход')}</button></>}{!statusPage&&['cashboxes','categories','counterparties','users'].includes(route.page)&&(admin||accountant&&['categories','counterparties'].includes(route.page))&&<button className="button primary" disabled={busy||resources.status!=='success'} onClick={addDirectory}><Plus size={18}/>{route.page==='users'?t('Добавить сотрудника'):route.page==='cashboxes'?t('Добавить кассу'):t('Добавить')}</button>}</div></div>}
-    {!statusPage&&(route.page==='overview'||(erpOnly(roles)&&route.page===homePage(roles)))&&<RoleFocus roles={roles} onGo={go}/>}
+    {!statusPage&&(route.page==='overview'||(erpOnly(roles)&&route.page===homePage(roles,permissions)))&&<RoleFocus roles={roles} permissions={permissions} onGo={go}/>}
     {actionError&&<div className="error" role="alert"><span>{actionError}</span><button className="icon-btn" title={t('Закрыть сообщение')} aria-label={t('Закрыть сообщение')} onClick={()=>setActionError('')}><X size={18}/></button></div>}
     {notice&&<div role="status" className="toast"><Check size={20}/><span>{notice}</span><button aria-label={t('Закрыть уведомление')} title={t('Закрыть уведомление')} onClick={()=>setNotice('')}><X size={18}/></button></div>}
     {busyLabel&&<div className="action-progress" role="status">{busyLabel}</div>}
@@ -209,9 +216,9 @@ export default function App(){
     {allowed&&resources.status==='success'&&route.page==='users'&&<div className="table-filters"><label className="search-label">{t('Поиск сотрудников')}<input value={route.q} onChange={e=>change({q:e.target.value,index:1})} placeholder={t('Имя или логин')}/></label></div>}
     {allowed&&resources.status==='success'&&['categories','counterparties'].includes(route.page)&&<div className="table-filters"><label className="search-label">{t('Поиск по названию')}<input value={route.q} onChange={e=>change({q:e.target.value,index:1})} placeholder={t('Введите название')}/></label></div>}
     {allowed&&resources.status==='success'&&route.page==='audit'&&<AuditFilters route={route} options={refs.auditOptions} onChange={change}/>}
-    <ErrorBoundary resetKey={route.page+':'+revision} onRetry={refresh} onHome={()=>go(homePage(roles))}>{statusPage?<StatusPage code={statusPage} onHome={()=>go(homePage(roles))} onBack={()=>window.history.back()}/>:<PageState state={state} onRetry={refresh} onLogin={signIn}><Suspense fallback={<Loading/>}>
+    <ErrorBoundary resetKey={route.page+':'+revision} onRetry={refresh} onHome={()=>go(homePage(roles,permissions))}>{statusPage?<StatusPage code={statusPage} onHome={()=>go(homePage(roles,permissions))} onBack={()=>window.history.back()}/>:<PageState state={state} onRetry={refresh} onLogin={signIn}><Suspense fallback={<Loading/>}>
       {body?.emptyCashbox?<section className="panel"><Empty text={admin?t('Добавьте первую кассу в разделе «Кассы». Затем создайте категории и зарегистрируйте приход.'):t('Доступных касс нет. Попросите администратора назначить вам доступ.')}/></section>:<>
-      {route.page==='dashboard'&&resources.status==='success'&&<DashboardPage onDocument={details} currency={refs.org.currency} boxes={refs.boxes} categories={refs.categories} parties={refs.parties}/>}
+      {route.page==='dashboard'&&resources.status==='success'&&<DashboardPage onDocument={details} currency={refs.org.currency} boxes={refs.boxes} categories={refs.categories} parties={refs.parties} roles={roles} onGo={go}/>}
       {route.page==='approvals'&&body&&<ApprovalsPage route={route} onChange={change} boxes={refs.boxes} currency={refs.org.currency} onDocument={details}/>}
       {route.page==='security'&&body&&<SecurityPage user={user} onUser={setUser} onNotice={setNotice} admin={admin} auditor={roles.includes('auditor')}/>}
       {route.page==='branches'&&body&&<BranchesPage admin={admin} onChange={refresh}/>}
@@ -219,22 +226,23 @@ export default function App(){
       {route.page==='partners'&&body&&<PartnersPage/>}
       {route.page==='insights'&&body&&<InsightsPage onDocument={details} currency={refs.org.currency}/>}
       {EnterprisePage[route.page]&&body&&React.createElement(EnterprisePage[route.page],{roles,currency:refs.org.currency,parties:refs.parties,canManageDistribution:roles.includes('admin')||roles.includes('manager'),canManageBanks:can.financeManage,canManageTreasury:can.financeManage||roles.includes('manager')})}
-      {route.page==='transfers'&&body&&<TransfersPage boxes={body.boxes} currency={refs.org.currency} admin={admin} canWrite={canWrite}/>}
-      {route.page==='shifts'&&body&&<ShiftsPage boxes={body.boxes} currency={refs.org.currency} canWrite={canWrite}/>}
+      {route.page==='transfers'&&body&&<TransfersPage boxes={body.boxes} currency={refs.org.currency} admin={admin} canWrite={canWrite} userId={user?.id} approver={admin||accountant} showApprovals={admin||accountant||roles.includes('cashier')||roles.includes('auditor')}/>}
+      {route.page==='shifts'&&body&&<ShiftsPage boxes={body.boxes} currency={refs.org.currency} canWrite={canWrite} userId={user?.id} showPeriods={admin||accountant||roles.includes('manager')} canManagePeriods={admin||accountant}/>}
       {route.page==='debts'&&body&&<DebtsPage users={refs.representatives} canCancel={can.financeManage} parties={body.parties} boxes={body.boxes} currency={refs.org.currency} canWrite={canCollect}/>}
       {route.page==='representatives'&&body&&<RepresentativesPage users={body.users} parties={body.parties} boxes={body.boxes} currency={refs.org.currency} userId={user.id} canCreate={canCollect} canAccept={canWrite} canCancel={can.financeManage} canReport={auditAllowed}/>}
       {route.page==='overview'&&body&&<><FinanceStats summary={body.summary} currency={refs.org.currency}/><FinanceCharts points={body.points} distribution={body.distribution} currency={refs.org.currency}/><section className="panel"><div className="panel-heading"><div><h2>{t('Последние операции')}</h2><p>{t('Черновики не влияют на остаток.')}</p></div><button className="text-btn" onClick={()=>go('operations')}>{t('Открыть журнал')}</button></div><OperationsTable data={body.rows} currency={refs.org.currency} onDetails={details} preview/></section></>}
       {route.page==='operations'&&body&&<section className="panel"><div className="panel-heading"><h2>{t('Журнал операций')}</h2><div className="row-actions"><button className="button secondary" disabled={busy} onClick={()=>exportFile('csv')}>{t('Скачать CSV')}</button><button className="button secondary" disabled={busy} onClick={()=>exportFile('pdf')}>{t('Скачать PDF')}</button></div></div><p className="export-explanation">{t('Экспорт: все найденные записи с выбранными фильтрами, включая черновики, если они выбраны.')}</p><OperationsTable data={body.rows} currency={refs.org.currency} onDetails={details} onPage={onPage}/></section>}
-      {route.page==='reports'&&body&&<ReportsPage book={body.book} points={body.points} distribution={body.distribution} currency={refs.org.currency} onPage={onPage} onExport={exportFile} onDetails={details} busy={busy}/>}
+      {route.page==='reports'&&body&&<ReportsPage book={body.book} points={body.points} distribution={body.distribution} currency={refs.org.currency} onPage={onPage} onExport={exportFile} onDetails={details} busy={busy} boxes={refs.boxes}/>}
       {route.page==='cashboxes'&&body&&<div className="directory-grid">{body.map(box=><CashCard key={box.id+':'+revision} box={box} currency={refs.org.currency} onOpen={()=>go('operations',{box:String(box.id)})} onEdit={admin?()=>openModal({kind:'directoryEdit',directory:'cashboxes',row:box}):null}><OpeningBalance box={box} currency={refs.org.currency} canEdit={admin} onSaved={refresh}/></CashCard>)}{!body.length&&<section className="panel"><Empty text={t('Кассы не найдены. Администратор может добавить кассу и назначить доступ сотрудникам.')}/></section>}</div>}
       {['categories','counterparties'].includes(route.page)&&Array.isArray(body)&&<section className="panel"><div className="panel-heading"><h2>{titles[route.page]}</h2><span className="muted">{records(body.length)}</span></div><div className="table-scroll"><table><thead><tr><th>{t('Название')}</th><th>{route.page==='categories'?t('Направление'):t('Тип')}</th><th>{t('Состояние')}</th><th>{t('Действия')}</th></tr></thead><tbody>{body.map(row=><tr key={row.id}><td><strong>{row.name}</strong>{row.taxCode&&<small>{t('ИНН')} {row.taxCode}</small>}</td><td>{({income:t('Приход'),expense:t('Расход'),client:t('Клиент'),supplier:t('Поставщик'),employee:t('Сотрудник'),other:t('Прочее')})[row.type||row.kind]}</td><td><span className={'badge '+(row.active?'posted':'archived')}>{row.active?t('Активен'):t('Архив')}</span></td><td>{accountant?<button className="text-btn" onClick={()=>openModal({kind:'directoryEdit',directory:route.page,row})}>{t('Изменить')}</button>:t('Только просмотр')}</td></tr>)}</tbody></table>{!body.length&&<Empty text={t('Записи не найдены. Измените поиск или добавьте запись в справочник.')}/>}</div></section>}
+      {route.page==='hr'&&body&&<HrPage/>}
       {route.page==='users'&&body&&<UsersPage data={body} user={user} boxes={refs.boxes} access={refs.access||[]} onModal={openModal} onRevoke={(assignment,userName,boxName)=>openModal({kind:'revokeAccess',access:assignment,userName,boxName})} onResetPassword={row=>openModal({kind:'resetPassword',row})} onResetTwoFactor={row=>openModal({kind:'resetTwoFactor',row})} onToggle={row=>task(()=>api('/users/'+row.id,{method:'PATCH',body:{active:!row.active}}),{form:false})} onPage={onPage}/>}
       {route.page==='audit'&&body&&<AuditPage data={body.events} options={body.options} route={route} onChange={change} onPage={onPage}/>}
       {route.page==='backups'&&body&&<BackupsPage data={body} onRefresh={refresh} busy={busy} setBusy={setBusy} setNotice={setNotice} setError={setActionError}/>}
       {route.page==='settings'&&body&&<section className="panel settings-panel"><h2>{t('Организация')}</h2><p className="muted">{t('Учёт в сомони (TJS). Часовой пояс — Душанбе (UTC+5).')}</p><form key={revision} onSubmit={e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));data.currency='TJS';task(()=>api('/settings',{method:'PUT',body:data}),{form:false});}}><Field label={t('Название организации *')}><input name="name" required maxLength={160} defaultValue={body.name} disabled={!admin}/></Field><Field label={t('Валюта учёта')}><input value={t('TJS — сомони')} readOnly aria-describedby="currency-hint"/></Field><p id="currency-hint" className="field-hint">{t('В проекте используется одна валюта — TJS. Изменение валюты после начала учёта запрещено.')}</p>{admin?<button className="button primary" disabled={busy}>{t('Сохранить настройки')}</button>:<p className="muted">{t('Настройки организации изменяет администратор.')}</p>}</form><hr/><h2>{t('Безопасность учётной записи')}</h2><p className="muted">{t('Пароль, двухфакторный вход, сеансы и параметры автоблокировки находятся в разделе «Безопасность».')}</p><button className="button secondary" onClick={()=>go('security')}>{t('Открыть раздел «Безопасность»')}</button><hr/><h2>{t('О системе')}</h2><p className="muted">{t('Интерфейс React передаёт запросы в API ASP.NET Core. Бизнес-правила проверяют операцию, PostgreSQL хранит документы и аудит. Учебное приложение; документы не являются официальными бухгалтерскими формами.')}</p></section>}
       </>}
     </Suspense></PageState>}</ErrorBoundary><footer className="page-footer"><span>FAIZA Distribution Company · Enterprise Management System · v{APP_VERSION}</span><span>{t('Независимый дипломный проект. Не является официальной системой компании.')}</span></footer></div></main>
-    {palette&&<CommandPalette user={user} onClose={()=>setPalette(false)} onGo={go} actions={actions} onDocument={details}/>}
+    {palette&&<CommandPalette user={viewer} onClose={()=>setPalette(false)} onGo={go} actions={actions} onDocument={details}/>}
     {modal?.kind==='password'?<Dialog title={t('Смена пароля')} onClose={()=>setModal(null)}><PasswordForm onDone={()=>{setModal(null);setNotice(t('Пароль изменён. При следующем входе используйте новый пароль.'));}}/></Dialog>:modal?.kind==='twoFactor'?<Dialog title={t('Двухфакторный вход')} onClose={()=>setModal(null)}><TwoFactorPanel enabled={user.twoFactorEnabled} onDone={session=>{setModal(null);setUser(session?{...session.user,twoFactorSetupRequired:session.twoFactorSetupRequired}:{...user,twoFactorEnabled:true});setNotice(session?t('Двухфакторный вход отключён.'):t('Двухфакторный вход включён.'));}}/></Dialog>:modal&&<OperationDialog key={modal.key+':'+modal.kind} modal={modal} boxes={refs.boxes} currency={refs.org.currency} user={user} roles={refs.roles} financeWrite={canWrite} busy={busy} error={formError} onClose={()=>!busy&&setModal(null)} onSave={saveModal} onModal={openModal} onDownload={(path,name)=>task(()=>download(path,name),{close:false,message:t('Файл подготовлен для скачивания'),form:true,reload:false})}/>}
   </div>;
 }

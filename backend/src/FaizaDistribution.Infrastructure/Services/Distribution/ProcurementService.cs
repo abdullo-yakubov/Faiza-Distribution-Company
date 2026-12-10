@@ -58,7 +58,7 @@ public sealed class ProcurementService(CashDb db, StockDocumentService stock, IS
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var order = await Lock(id, branches, ct);
-        if (order.Status != "draft") throw new BusinessException("Заказать можно только черновик.", 409);
+        if (!DocumentStates.CanMove("purchase_order", order.Status, "ordered")) throw new BusinessException("Заказать можно только черновик.", 409);
         order.Status = "ordered";
         await db.SaveChangesAsync(ct);
         await audit.Add(actor, "purchase_order_ordered", "purchase_order", id, new { order.Number });
@@ -72,8 +72,8 @@ public sealed class ProcurementService(CashDb db, StockDocumentService stock, IS
         var text = DistributionText.Required(reason, 500, "Укажите причину отмены (до 500 символов).");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var order = await Lock(id, branches, ct);
-        if (order.Status is "received" or "cancelled") throw new BusinessException("Заказ уже завершён.", 409);
         var partial = order.Status == "partial";
+        if (!DocumentStates.CanMove("purchase_order", order.Status, partial ? "received" : "cancelled")) throw new BusinessException("Заказ уже завершён.", 409);
         order.Status = partial ? "received" : "cancelled";
         order.Note = DistributionText.Optional($"{order.Note}\nОтмена: {text}".Trim(), 500);
         await db.SaveChangesAsync(ct);
@@ -96,7 +96,7 @@ public sealed class ProcurementService(CashDb db, StockDocumentService stock, IS
             var settlementId = await db.Settlements.Where(s => s.SourceModule == Module && s.SourceDocumentType == "goods_receipt" && s.SourceDocumentId == replay.Id).Select(s => (long?)s.Id).SingleOrDefaultAsync(ct);
             return new ReceiptResult(order, replay.Id, settlementId, true);
         }
-        if (order.Status is not ("ordered" or "partial")) throw new BusinessException("Принимать можно только заказанный заказ.", 409);
+        if (!DocumentStates.CanMove("purchase_order", order.Status, "received")) throw new BusinessException("Принимать можно только заказанный заказ.", 409);
         var byProduct = x.Lines.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
         foreach (var (productId, quantity) in byProduct)
         {

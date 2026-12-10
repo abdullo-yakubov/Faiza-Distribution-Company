@@ -73,12 +73,23 @@ app.MapPost("/api/auth/login", [AllowAnonymous] async (LoginDto input, HttpConte
     await loginTx.CommitAsync(ctx.RequestAborted);
     return Results.Ok(result);
 }).RequireRateLimiting(RateLimitPolicies.Login);
-app.MapPost("/api/auth/refresh", [AllowAnonymous] async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens) =>
+app.MapPost("/api/auth/refresh", [AllowAnonymous] async (HttpContext ctx, CashDb db, Audit audit, TokenIssuer tokens, Microsoft.Extensions.Options.IOptions<FaizaDistribution.Infrastructure.Settings.SecuritySettings> security) =>
 {
     if (!ctx.Request.Cookies.TryGetValue(Tokens.Cookie, out var raw)) return Results.Problem("Сеанс не найден.", statusCode: 401);
     await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
     var old = await db.RefreshTokens.Include(x => x.User).ThenInclude(x => x.UserRoles).ThenInclude(x => x.Role).SingleOrDefaultAsync(x => x.Hash == Tokens.Hash(raw));
-    if (old is not null && old.RevokedAt != null)
+    var verdict = old is null ? RefreshVerdict.Rotate : RefreshRotation.Classify(old, DateTime.UtcNow, RefreshRotation.Grace(security.Value.RefreshRaceGraceSeconds));
+    if (old is not null && verdict == RefreshVerdict.Superseded)
+    {
+        // F-009: токен только что заменён параллельной вкладкой. Токены не выдаются, сеанс не завершается:
+        // клиент повторит запрос с актуальной cookie. Если сеанс уже отозван — обычный ответ 401.
+        var alive = old.SessionId is { } raceSid && await db.Sessions.AnyAsync(x => x.Id == raceSid && x.RevokedAt == null && x.AbsoluteExpiresAt > DateTime.UtcNow);
+        await tx.CommitAsync();
+        return alive
+            ? Results.Problem("Сеанс уже обновлён в другой вкладке. Повторите запрос.", statusCode: 409, extensions: new Dictionary<string, object?> { ["code"] = "refresh_superseded" })
+            : Results.Problem("Сеанс завершён. Выполните вход.", statusCode: 401, extensions: new Dictionary<string, object?> { ["code"] = "session_revoked" });
+    }
+    if (old is not null && verdict == RefreshVerdict.Reuse)
     {
         // Повтор отозванного токена означает его кражу: завершаются все сеансы сотрудника.
         await Sessions.RevokeAll(db, old.User, "refresh_reuse");
@@ -110,6 +121,13 @@ app.MapPost("/api/auth/logout", [Authorize] async (HttpContext ctx, CashDb db, A
     return Results.NoContent();
 });
 app.MapGet("/api/auth/me", [Authorize] async (HttpContext ctx, CashDb db) => Results.Ok((await db.Users.Include(x => x.UserRoles).ThenInclude(x => x.Role).SingleAsync(x => x.Id == ctx.UserId())).Public()));
+// F-016: эффективные права по текущим ролям из базы (а не из токена) — источник истины для скрытия элементов интерфейса.
+app.MapGet("/api/auth/permissions", [Authorize] async (HttpContext ctx, CashDb db, Microsoft.Extensions.Options.IOptions<FaizaDistribution.Infrastructure.Settings.SecuritySettings> security) =>
+{
+    var roles = await db.UserRoles.AsNoTracking().Where(x => x.UserId == ctx.UserId()).Select(x => x.Role.Code).ToListAsync(ctx.RequestAborted);
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(PermissionCatalog.For(roles, security.Value.SeparateAdminDuties));
+}).RequireRateLimiting(RateLimitPolicies.Session);
 app.MapPost("/api/auth/change-password", [Authorize] async (PasswordDto input, HttpContext ctx, CashDb db, Audit audit, RecoveryMail mail, TokenIssuer tokens) =>
 {
     await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
@@ -215,6 +233,6 @@ app.MapGet("/api/time", (TimeProvider clock) =>
     var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dushanbe");
     var local = TimeZoneInfo.ConvertTime(utc, zone);
     return Results.Ok(new { utc, timeZone = "Asia/Dushanbe", offsetMinutes = (int)zone.GetUtcOffset(utc).TotalMinutes, local = local.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture), today = DateOnly.FromDateTime(local.DateTime) });
-});
+}).AllowAnonymous();
 }
 }

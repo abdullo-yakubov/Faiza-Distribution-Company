@@ -42,11 +42,17 @@ public static partial class ApiEndpoints
 
         app.MapGet("/api/assistant/status", [Authorize] (AssistantService assistant, CancellationToken ct) => assistant.StatusAsync(ct))
             .RequireRateLimiting(RateLimitPolicies.Analytics);
-        app.MapPost("/api/assistant/ask", [Authorize] async (AssistantQuestion input, HttpContext ctx, CashDb db, ICashboxAccess access, AssistantService assistant, DateOnly? from, DateOnly? to) =>
+        app.MapPost("/api/assistant/ask", [Authorize] async (AssistantQuestion input, HttpContext ctx, CashDb db, ICashboxAccess access, AssistantService assistant, Audit audit, DateOnly? from, DateOnly? to) =>
         {
             var period = AnalyticsService.Period(Local.Today, from, to);
             var scope = await AnalyticsScopeFor(ctx, db, access);
-            return Results.Ok(await assistant.AskAsync(scope, input.Question ?? string.Empty, period.From, period.To, ctx.RequestAborted));
+            var answer = await assistant.AskAsync(scope, input.Question ?? string.Empty, period.From, period.To, ctx.RequestAborted);
+            // F-011: отказ политики фиксируется в журнале без текста вопроса (в нём могут быть чужие данные или секреты).
+            if (answer.Refusal is { } refusal)
+            {
+                await audit.Add(ctx.UserId(), "assistant_refused", "assistant", null, new { code = refusal, intent = answer.Intent }, new AuditScope(Result: "denied"));
+            }
+            return Results.Ok(answer);
         }).RequireRateLimiting(RateLimitPolicies.Assistant);
     }
 

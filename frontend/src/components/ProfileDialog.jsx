@@ -4,6 +4,7 @@ import {Dialog} from './Dialog.jsx';
 import {Avatar} from './Avatar.jsx';
 import {api, uploadBinary} from '../services/api.js';
 import {prepareAvatar, setAvatarVersion, useAvatarSrc} from '../hooks/useAvatar.js';
+import {MyCardDialog} from './MyCardDialog.jsx';
 import {rolesText} from '../utils/format.js';
 import {t} from '../i18n/index.js';
 
@@ -16,7 +17,7 @@ const photoErrors = {
 
 // Профиль сотрудника: фото, должность и телефон. ФИО, логин, роли и почту меняет администратор.
 export function ProfileDialog({user, onClose}) {
-  const [profile, setProfile] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [card, setCard] = useState(false), [profile, setProfile] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const file = useRef(null);
   const src = useAvatarSrc(user.id);
   useEffect(() => {
@@ -45,9 +46,10 @@ export function ProfileDialog({user, onClose}) {
     const form = new FormData(event.currentTarget);
     run(() => api('/profile', {method: 'PUT', body: {position: form.get('position'), phone: form.get('phone')}}), t('Профиль сохранён.'));
   };
-  const footer = <><button type="button" className="button secondary" disabled={busy} onClick={onClose}>{t('Закрыть')}</button>
+  const footer = <><button type="button" className="button secondary" disabled={busy} onClick={() => setCard(true)}>{t('Моя карточка')}</button>
+    <button type="button" className="button secondary" disabled={busy} onClick={onClose}>{t('Закрыть')}</button>
     <button form="profile-form" className="button primary" disabled={busy || !profile}>{t('Сохранить')}</button></>;
-  return <Dialog title={t('Мой профиль')} busy={busy} onClose={onClose} footer={footer}>
+  return <><Dialog title={t('Мой профиль')} busy={busy} onClose={onClose} footer={footer}>
     <div className="fz-profile">
       <div className="fz-profile-head">
         <Avatar name={user.fullName} src={src} size={88}/>
@@ -70,5 +72,5 @@ export function ProfileDialog({user, onClose}) {
       {notice && <p className="success" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
-  </Dialog>;
+  </Dialog>{card && <MyCardDialog onClose={() => setCard(false)}/>}</>;
 }

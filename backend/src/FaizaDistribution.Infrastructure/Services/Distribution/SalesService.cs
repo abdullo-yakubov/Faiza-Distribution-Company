@@ -31,13 +31,13 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
 
     public static object View(SalesOrder o) => new
     {
-        o.Id, o.Number, o.CustomerId, o.WarehouseId, o.PriceListId, o.RepresentativeId, o.OrderDate, o.DeliveryDate, o.Status, o.SalesMode, o.TotalAmount, o.Note, o.CancelReason, o.Version, o.CreatedAt, o.ConfirmedAt,
+        o.Id, o.Number, o.CustomerId, o.WarehouseId, o.PriceListId, o.RepresentativeId, o.OrderDate, o.DeliveryDate, o.Status, o.SalesMode, o.TotalAmount, o.Note, o.CancelReason, o.Version, o.CreatedAt, o.ConfirmedAt, nextStates = DocumentStates.Next("sales_order", o.Status),
         lines = o.Lines.OrderBy(l => l.Id).Select(l => new { l.Id, l.ProductId, l.Quantity, l.UnitPrice, l.DiscountPercent, l.Amount, l.ReservedQuantity, l.ShippedQuantity, l.ReturnedQuantity })
     };
 
     public static object View(Shipment s) => new
     {
-        s.Id, s.Number, s.SalesOrderId, s.WarehouseId, s.Date, s.Status, s.Amount, s.WeightKg, s.SettlementId, s.TripId, s.ReceivedByName, s.DeliveryNote, s.DeliveredAt, s.CreatedAt,
+        s.Id, s.Number, s.SalesOrderId, s.WarehouseId, s.Date, s.Status, s.Amount, s.WeightKg, s.SettlementId, s.TripId, s.ReceivedByName, s.DeliveryNote, s.DeliveredAt, s.CreatedAt, nextStates = DocumentStates.Next("shipment", s.Status),
         lines = s.Lines.OrderBy(l => l.Id).Select(l => new { l.Id, l.SalesOrderLineId, l.ProductId, l.LotId, l.LocationId, l.Quantity, l.Amount, l.ReturnedQuantity })
     };
 
@@ -105,7 +105,9 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
     /// </summary>
     public async Task<SalesOrder> Confirm(long id, int version, Guid actor, long[]? branches, CancellationToken ct) => await InTransaction(id, version, branches, async order =>
     {
-        DocumentStates.Require("sales_order", order.Status, "confirmed");
+        // Подтверждается только черновик: переход «зарезервирован → подтверждён» — это снятие резерва (Release),
+        // иначе повторное подтверждение вернуло бы статус, оставив товар в резерве.
+        if (order.Status != "draft") throw new BusinessException($"Переход документа из состояния «{DocumentStates.Label(order.Status)}» в «{DocumentStates.Label("confirmed")}» запрещён.", 409);
         var limit = (await db.Set<PartnerProfile>().FromSqlInterpolated($"""SELECT * FROM "DistPartnerProfiles" WHERE "CounterpartyId" = {order.CustomerId} FOR UPDATE""").SingleAsync(ct)).CreditLimit;
         if (limit is { } credit)
         {
@@ -139,7 +141,7 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
             var quantity = line.Quantity - line.ShippedQuantity - line.ReservedQuantity;
             var candidates = rows.Where(r => r.ProductId == line.ProductId).Select(r => new StockCandidate(r.Id, r.LotId, r.ExpiryDate, r.ReceivedAt, r.OnHand - r.Reserved)).ToList();
             var picks = StockAllocator.Allocate(candidates, quantity, shipDate)
-                ?? throw new BusinessException($"Недостаточно товара для резерва: доступно {candidates.Where(c => c.ExpiryDate is null || c.ExpiryDate >= shipDate).Sum(c => c.Available):0.###}, требуется {quantity:0.###}.", 409);
+                ?? throw new BusinessException($"Недостаточно товара для резерва: доступно {StockAllocator.Usable(candidates, shipDate):0.###}, требуется {quantity:0.###}.", 409);
             foreach (var pick in picks)
             {
                 var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "DistStockBalances" SET "Reserved" = "Reserved" + {pick.Quantity} WHERE "Id" = {pick.BalanceId} AND "OnHand" - "Reserved" >= {pick.Quantity}""", ct);
@@ -196,7 +198,7 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
         var order = await LockOrder(orderId, branches, ct);
         var saved = await db.Shipments.AsNoTracking().Include(s => s.Lines).SingleOrDefaultAsync(s => s.CreatedBy == actor && s.RequestKey == x.RequestKey, ct);
         if (saved is not null) return saved.SalesOrderId == orderId ? (saved, false) : throw new BusinessException("Ключ уже использован для другого запроса.", 409);
-        if (order.Status is not ("reserved" or "partially_shipped")) throw new BusinessException("Отгрузить можно только зарезервированный заказ.", 409);
+        if (!DocumentStates.CanMove("sales_order", order.Status, "shipped")) throw new BusinessException("Отгрузить можно только зарезервированный заказ.", 409);
         if (x.Date < order.OrderDate) throw new BusinessException("Дата отгрузки раньше даты заказа.", 400);
         Dictionary<long, decimal> quantities;
         if (x.Lines is null) quantities = order.Lines.Where(l => l.ReservedQuantity > 0).ToDictionary(l => l.Id, l => l.ReservedQuantity);
@@ -274,7 +276,7 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
         var note = DistributionText.Optional(x.Note, 500);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var (order, shipment) = await LockShipment(shipmentId, branches, ct);
-        if (shipment.Status != "posted") throw new BusinessException("Подтвердить можно только отгруженный и ещё не доставленный товар.", 409);
+        if (!DocumentStates.CanMove("shipment", shipment.Status, "delivered")) throw new BusinessException("Подтвердить можно только отгруженный и ещё не доставленный товар.", 409);
         if (shipment.TripId is { } trip && await db.DeliveryTrips.Where(t => t.Id == trip).Select(t => t.Status).SingleAsync(ct) != "in_progress")
             throw new BusinessException("Рейс этой отгрузки ещё не выехал или уже завершён.", 409);
         (shipment.Status, shipment.ReceivedByName, shipment.DeliveryNote, shipment.DeliveredAt, shipment.DeliveredBy) = ("delivered", receivedBy, note, DateTime.UtcNow, actor);
@@ -302,9 +304,9 @@ public sealed class SalesService(CashDb db, IStockService stock, ISettlementServ
         var (order, shipment) = await LockShipment(shipmentId, branches, ct);
         var saved = await db.CustomerReturns.AsNoTracking().Include(r => r.Lines).SingleOrDefaultAsync(r => r.CreatedBy == actor && r.RequestKey == x.RequestKey, ct);
         if (saved is not null) return saved.ShipmentId == shipmentId ? (saved, false) : throw new BusinessException("Ключ уже использован для другого запроса.", 409);
-        if (shipment.Status is not ("posted" or "delivered")) throw new BusinessException("По этой отгрузке возврат уже оформлен полностью.", 409);
+        if (!DocumentStates.CanMove("shipment", shipment.Status, "returned")) throw new BusinessException("По этой отгрузке возврат уже оформлен полностью.", 409);
         if (x.Date < shipment.Date) throw new BusinessException("Дата возврата раньше даты отгрузки.", 400);
-        if (x.FromRoute && shipment.Status != "posted") throw new BusinessException("Возврат с маршрута возможен только до подтверждения доставки.", 409);
+        if (x.FromRoute && !DocumentStates.CanMove("shipment", shipment.Status, "delivered")) throw new BusinessException("Возврат с маршрута возможен только до подтверждения доставки.", 409);
         await db.Entry(shipment).Collection(s => s.Lines).LoadAsync(ct);
         var shipmentLineIds = shipment.Lines.Select(l => l.Id).ToArray();
         var returnedAmounts = await db.Set<CustomerReturnLine>().Where(l => shipmentLineIds.Contains(l.ShipmentLineId)).GroupBy(l => l.ShipmentLineId)

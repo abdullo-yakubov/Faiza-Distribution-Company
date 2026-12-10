@@ -35,6 +35,7 @@ public static class DependencyInjection
         AddDataProtection(services, configuration);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<TwoFactor>();
+        services.AddSingleton<HrProtector>();
         services.AddSingleton<RecoveryLinks>();
 
         services.AddScoped<ICashboxAccess, CashboxAccessService>();
@@ -50,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped<ISettlementService, SettlementService>();
         services.AddScoped<PaymentRequestService>();
         services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<IDebtDocumentService, DebtDocumentService>();
+        services.AddScoped<IRepresentativeReceiptService, RepresentativeReceiptService>();
         services.AddScoped<ITransferService, TransferService>();
         services.Configure<AnalyticsSettings>(configuration.GetSection(AnalyticsSettings.SectionName));
         services.AddMemoryCache();

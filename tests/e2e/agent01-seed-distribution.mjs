@@ -15,7 +15,8 @@ async function call(path, method = 'GET', body) {
   if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : null;
 }
-token = (await call('/auth/login', 'POST', {login: local.Seed__AdminLogin, password: local.Seed__AdminPassword})).accessToken;
+// Как в scripts/seed-demo-v81.mjs: учётную запись администратора без 2FA можно передать через окружение.
+token = (await call('/auth/login', 'POST', {login: process.env.FAIZA_ADMIN_LOGIN || local.Seed__AdminLogin, password: process.env.FAIZA_ADMIN_PASSWORD || local.Seed__AdminPassword})).accessToken;
 if ((await call('/distribution/stock-documents')).length) { console.log('Складские документы уже есть — наполнение пропущено.'); process.exit(0); }
 
 const branches = await call('/branches');

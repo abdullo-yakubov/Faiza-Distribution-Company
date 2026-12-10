@@ -120,6 +120,14 @@ try {
     await open('reports');
     await see('1 300,50');
   });
+  await step('Сверка нумерации ПКО и РКО показывает выданные номера и экспортируется', async () => {
+    const section = page.locator('section.panel').filter({has: page.getByRole('heading', {name: 'Сверка нумерации ПКО и РКО'})});
+    await section.getByLabel('Касса', {exact: true}).selectOption({label: 'Главная касса'});
+    await section.getByText('Нумерация согласована.').waitFor();
+    await section.getByText('Выдано: 1').first().waitFor();
+    const [file] = await Promise.all([page.waitForEvent('download'), section.getByRole('button', {name: 'Скачать сверку CSV'}).click()]);
+    assert.ok(fs.readFileSync(await file.path()).toString('hex').startsWith('efbbbf'));
+  });
   await step('Задолженность создаётся и отменяется с причиной', async () => {
     await open('debts');
     await button('Создать задолженность').click();
@@ -141,12 +149,21 @@ try {
     for (const [index, value] of ['E2E', 'Учебный филиал', 'Душанбе'].entries()) await dialog.locator('input:not([type=checkbox])').nth(index).fill(value);
     await save();
     await add('cashboxes', {name: 'Касса учебного филиала', code: 'EDU', branchId: {label: 'Учебный филиал'}, balanceLimit: '5000'});
-    await add('users', {fullName: 'Кассир Учебный', login: 'kassir', password: 'Temporary-pass-1', roles: ['cashier']});
-    await add('users', {fullName: 'Представитель Учебный', login: 'predstavitel', password: 'Temporary-pass-2', roles: ['manager']});
+    await add('users', {fullName: 'Кассир Учебный', login: 'kassir', password: 'Temporary-pass-1', phone: '+992900000001', phone2: '+992900000002', roles: ['cashier']});
+    await add('users', {fullName: 'Представитель Учебный', login: 'predstavitel', password: 'Temporary-pass-2', phone: '+992900000003', phone2: '+992900000004', roles: ['manager']});
     await button('Выдать доступ к кассе').click();
     await dialog.locator('[name=userId]').selectOption({label: 'Кассир Учебный'});
     await dialog.locator('[name=cashboxId]').selectOption({label: 'Касса учебного филиала'});
     await save();
+  });
+  await step('Кадровая карточка: два телефона и кнопки звонка', async () => {
+    await open('hr');
+    await button('Открыть карточку: Кассир Учебный').click();
+    for (const [label, number] of [['основной', '+992900000001'], ['дополнительный', '+992900000002']]) {
+      const link = page.getByRole('link', {name: `Позвонить на ${label} номер: ${number}`});
+      await link.waitFor();
+      if (await link.getAttribute('href') !== 'tel:' + number) throw new Error('Неверная ссылка звонка: ' + label);
+    }
   });
   await step('Кассир меняет пароль, открывает смену и видит только свою кассу', async () => {
     const cashier = await newPage();
@@ -291,6 +308,37 @@ try {
       await page.getByLabel('Действие', {exact: true}).or(page.locator('label', {hasText: 'Действие'}).locator('select')).first().selectOption({label: text});
       await page.locator('tbody strong', {hasText: text}).first().waitFor();
     }
+  });
+  await step('Интеграционный клиент: создание, однократный секрет, ротация, отключение и история', async () => {
+    await page.evaluate(() => {location.hash = '#/security';});
+    const section = page.locator('section.panel').filter({has: page.getByRole('heading', {name: 'Интеграционные клиенты'})});
+    await section.waitFor();
+    const form = section.locator('form');
+    await form.locator('[name=name]').fill('Учётная система E2E');
+    await form.locator('[name=system]').fill('erp-e2e');
+    await form.locator('[name=serviceUserId] option', {hasText: 'Представитель Учебный'}).waitFor({state: 'attached'});
+    await form.locator('[name=serviceUserId]').selectOption({label: await form.locator('[name=serviceUserId] option', {hasText: 'Представитель Учебный'}).innerText()});
+    await form.locator('input[name=scopes][value="payments:read"]').check();
+    await button('Создать клиента', form).click();
+    const issued = section.getByRole('alert').filter({hasText: 'Сохраните новые учётные данные сейчас'});
+    const secret = await issued.getByLabel('Секрет').inputValue();
+    assert.ok(secret.length >= 32, 'новый секрет показан');
+    await button('Я сохранил секрет', issued).click();
+    await issued.waitFor({state: 'detached'});
+    assert.equal(await page.getByText(secret).count(), 0, 'после закрытия секрет больше не виден');
+    const row = section.locator('tbody tr', {hasText: 'Учётная система E2E'});
+    await button('Ротировать', row).click();
+    const rotated = await section.getByRole('alert').filter({hasText: 'Сохраните новые учётные данные сейчас'}).getByLabel('Секрет').inputValue();
+    assert.notEqual(rotated, secret, 'ротация выдаёт новый секрет');
+    await button('Я сохранил секрет', section).click();
+    await button('Завершить ротацию', row).click();
+    await button('Завершить ротацию', row).waitFor({state: 'detached'});
+    page.once('dialog', confirm => confirm.accept());
+    await button('Отключить', row).click();
+    await row.getByText('Отключён').waitFor();
+    await button('История', row).click();
+    const history = section.getByRole('region', {name: 'История клиента'});
+    for (const text of ['Создан интеграционный клиент', 'Выпущен новый секрет интеграционного клиента', 'Интеграционный клиент отключён']) await history.getByText(text).first().waitFor();
   });
   await step('Страницы не выходят за экран на ПК, планшете и телефоне', async () => {
     const pages = ['overview', 'dashboard', 'operations', 'shifts', 'transfers', 'debts', 'reports', 'branches', 'representatives', 'cashboxes', 'counterparties', 'audit', 'users', 'backups', 'settings'];

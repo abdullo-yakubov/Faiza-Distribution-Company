@@ -1,6 +1,7 @@
 import React from 'react';
 import {BadgeCheck, Boxes, Building2, ClipboardCheck, ClipboardList, FileSearch, Gauge, Landmark, Megaphone, Package, PiggyBank, ReceiptText, ShieldCheck, ShoppingCart, Truck, Users, Wallet, Warehouse} from './icons.jsx';
 import {canSee} from '../app/access.js';
+import {RoleDashboard} from './RoleDashboard.jsx';
 import {t} from '../i18n/index.js';
 
 // Рабочая зона каждой роли: чем сотрудник отвечает и куда идёт в первую очередь. Ссылки фильтруются правами (canSee),
@@ -26,12 +27,12 @@ const focus = {
     [['marketing', t('Кампании и бюджеты'), Megaphone], ['profiles', t('Клиенты и сегменты'), Users], ['catalog', t('Бренды и товары'), Package]]],
 };
 
-export function RoleFocus({roles = [], onGo}) {
+export function RoleFocus({roles = [], permissions = null, onGo}) {
   const own = roles.filter(role => focus[role]);
   if (!own.length) return null;
   const seen = new Set();
-  const tasks = own.flatMap(role => focus[role][2]).filter(([page]) => canSee(page, roles) && !seen.has(page) && seen.add(page)).slice(0, 6);
-  return <section className="fz-role-focus" aria-labelledby="role-focus-title">
+  const tasks = own.flatMap(role => focus[role][2]).filter(([page]) => canSee(page, roles, permissions) && !seen.has(page) && seen.add(page)).slice(0, 6);
+  return <><section className="fz-role-focus" aria-labelledby="role-focus-title">
     <div className="fz-role-focus-text">
       <h2 id="role-focus-title">{own.map(role => focus[role][0]).join(', ')}</h2>
       <p>{own.map(role => focus[role][1]).join(' ')}</p>
@@ -41,5 +42,6 @@ export function RoleFocus({roles = [], onGo}) {
         <a href={'#/' + page} onClick={event => { event.preventDefault(); onGo(page); }}><Icon size={18} aria-hidden="true"/>{label}</a>
       </li>)}
     </ul></nav>
-  </section>;
+  </section>
+  <RoleDashboard roles={roles} onGo={onGo}/></>;
 }

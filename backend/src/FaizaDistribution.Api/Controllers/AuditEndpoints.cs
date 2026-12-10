@@ -38,7 +38,7 @@ public static class AuditEndpoints
         ["DocumentSequence"]="Нумерация документов",["CashAccess"]="Доступ к кассе",["Currency"]="Валюта",["DocumentType"]="Вид документа",["CashShift"]="Кассовый день",["CashboxOpening"]="Начальный остаток",["audit"]="Журнал аудита",["request"]="Запрос к системе",["OperationApproval"]="Согласование"
     };
     // Модули V10 добавляют свои названия событий и сущностей, не меняя словари выше.
-    static AuditEndpoints(){foreach(var (k,v) in DistributionApi.AuditActions.Concat(ApiEndpoints.FinanceAuditActions).Concat(ApiEndpoints.ProfileAuditActions))Actions.TryAdd(k,v);foreach(var (k,v) in DistributionApi.AuditEntities.Concat(ApiEndpoints.FinanceAuditEntities))Entities.TryAdd(k,v);}
+    static AuditEndpoints(){foreach(var (k,v) in DistributionApi.AuditActions.Concat(ApiEndpoints.FinanceAuditActions).Concat(ApiEndpoints.ProfileAuditActions).Concat(ApiEndpoints.HrAuditActions).Concat(ApiEndpoints.SecurityAuditActions))Actions.TryAdd(k,v);foreach(var (k,v) in DistributionApi.AuditEntities.Concat(ApiEndpoints.FinanceAuditEntities).Concat(ApiEndpoints.HrAuditEntities).Concat(ApiEndpoints.SecurityAuditEntities))Entities.TryAdd(k,v);}
     public static void MapAudit(this WebApplication app)
     {
         var group=app.MapGroup("/api/audit").RequireAuthorization(p=>p.RequireRole("admin","accountant","manager","auditor"));
@@ -89,7 +89,7 @@ public static class AuditEndpoints
     /// <summary>Администратор видит весь журнал, остальные — свои действия, справочники и события назначенных касс.</summary>
     private static async Task<IQueryable<AuditEvent>> Visible(CashDb db,HttpContext ctx,ICashboxAccess access)
     {
-        if(ctx.User.IsInRole("admin"))return db.AuditEvents;
+        if(ctx.User.SeesAllBranches())return db.AuditEvents;
         var user=ctx.UserId();
         var boxes=await access.AllowedCashboxes(user,ctx.RequestAborted);
         var debts=db.Settlements.Visible(await BranchScope.Allowed(ctx,db,access)).Select(x=>x.Id);

@@ -1,6 +1,12 @@
 using FaizaDistribution.Application;
 using System.Security.Claims;
 namespace FaizaDistribution.Api;
+public static class RoleScopeExtensions
+{
+    /// <summary>Администратор и директор видят все кассы и филиалы; остальные — только назначенные.</summary>
+    public static bool SeesAllBranches(this ClaimsPrincipal user) => user.IsInRole("admin") || user.IsInRole("director");
+    public static bool IsSuperAdmin(this ClaimsPrincipal user) => user.IsInRole("superadmin");
+}
 public sealed class CurrentActor(IHttpContextAccessor accessor) : ICurrentActor
 {
     public Guid? UserId=>Guid.TryParse(accessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier),out var id)?id:null;

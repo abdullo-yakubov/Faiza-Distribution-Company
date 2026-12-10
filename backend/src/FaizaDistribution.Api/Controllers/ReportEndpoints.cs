@@ -56,9 +56,10 @@ public static class ReportEndpoints
         {
             if(from.HasValue&&to.HasValue&&from>to)throw new BusinessException("Укажите корректный период.",400);
             var allowed=await access.AllowedCashboxes(ctx.UserId(),ctx.RequestAborted);
-            if(!ctx.User.IsInRole("admin")&&!cashboxId.HasValue)throw new BusinessException("Выберите доступную кассу.",400);
+            if(!ctx.User.SeesAllBranches()&&!cashboxId.HasValue)throw new BusinessException("Выберите доступную кассу.",400);
             if(cashboxId.HasValue)await access.Require(ctx.UserId(),cashboxId.Value,ctx.RequestAborted);
-            var query=db.Transfers.AsNoTracking().Where(x=>allowed.Contains(x.SourceCashboxId)&&allowed.Contains(x.TargetCashboxId)&&(!cashboxId.HasValue||x.SourceCashboxId==cashboxId||x.TargetCashboxId==cashboxId)&&(!from.HasValue||x.Date>=from)&&(!to.HasValue||x.Date<=to));
+            // V11: в отчёт попадают только проведённые переводы; черновики на согласовании денег не двигают.
+            var query=db.Transfers.AsNoTracking().Where(x=>x.Status=="posted"&&allowed.Contains(x.SourceCashboxId)&&allowed.Contains(x.TargetCashboxId)&&(!cashboxId.HasValue||x.SourceCashboxId==cashboxId||x.TargetCashboxId==cashboxId)&&(!from.HasValue||x.Date>=from)&&(!to.HasValue||x.Date<=to));
             await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead,ctx.RequestAborted);
             var count=await query.CountAsync(ctx.RequestAborted);
             if((long)count*2>MaxExportRows)throw TooManyRows();

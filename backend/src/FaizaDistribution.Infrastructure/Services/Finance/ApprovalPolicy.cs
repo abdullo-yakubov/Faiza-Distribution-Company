@@ -7,7 +7,7 @@ namespace FaizaDistribution.Infrastructure;
 /// <summary>Правила согласования из таблицы ApprovalLimits и порога организации (см. <see cref="ApprovalPolicyRules"/>).</summary>
 public sealed class ApprovalPolicy(CashDb db) : IApprovalPolicy
 {
-    static readonly string[] ApproverRoles = ["accountant", "manager"];
+    static readonly string[] ApproverRoles = ["accountant", "manager", "director"];
 
     public async Task<int> RequiredLevels(CashOperation o, CancellationToken ct = default)
     {
@@ -43,7 +43,7 @@ public sealed class ApprovalPolicy(CashDb db) : IApprovalPolicy
         // Полномочия перепроверяются: уволенный, лишённый роли или доступа к кассе согласующий не засчитывается.
         return await db.Users.Where(u => actors.Contains(u.Id) && u.Active
                 && db.UserRoles.Any(r => r.UserId == u.Id && ApproverRoles.Contains(r.Role.Code))
-                && (db.UserRoles.Any(r => r.UserId == u.Id && r.Role.Code == "admin") || db.CashAccess.Any(a => a.UserId == u.Id && a.CashboxId == o.CashboxId)))
+                && (db.UserRoles.Any(r => r.UserId == u.Id && (r.Role.Code == "admin" || r.Role.Code == "director")) || db.CashAccess.Any(a => a.UserId == u.Id && a.CashboxId == o.CashboxId)))
             .CountAsync(ct);
     }
 

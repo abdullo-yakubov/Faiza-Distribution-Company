@@ -2,11 +2,39 @@
 // see docs/v8.1/LOCALIZATION_REPORT.md for terms pending review.
 import {enV10} from './en-v10.js';
 import {enV1011} from './en-v1011.js';
+import {enV11Finance} from './en-v11-finance.js';
+import {enV11Erp} from './en-v11-erp.js';
+import {enV11} from './en-v11.js';
+import {enV11Hr} from './en-v11-hr.js';
+import {enNotifications} from './en-notifications.js';
 
 export const en = {
+  'Без филиала': 'No branch', 'Год': 'Year', 'Выдано': 'Issued', 'Пропуски': 'Gaps', 'Дубли': 'Duplicates',
+  'Сверка нумерации ПКО и РКО': 'Incoming and outgoing cash order numbering',
+  'Проверка выданных номеров по кассе и году. Черновики не получают номер.': 'Check issued numbers by cashbox and year. Drafts do not receive a number.',
+  'Нумерация согласована.': 'Numbering is consistent.', 'Обнаружены расхождения нумерации.': 'Numbering discrepancies found.',
+  'Последний номер': 'Last number', 'Сверх счётчика': 'Beyond counter', 'Без номера': 'Unnumbered',
+  "Чтение контракта API": "Read API contract", "Версия и описание обмена": "Exchange version and description", "Запись контрагентов": "Write counterparties", "Создание и обновление клиентов и поставщиков": "Create and update customers and suppliers", "Запись задолженностей": "Write settlements", "Передача дебиторской и кредиторской задолженности": "Send receivables and payables", "Чтение оплат": "Read payments", "Проведённые кассовые документы разрешённых касс": "Posted cash documents of allowed cashboxes", "Чтение событий": "Read events", "Лента событий проведения и сторно": "Feed of posting and reversal events", "Чтение журнала обмена": "Read exchange journal", "Попытки обмена и их результаты": "Exchange attempts and their results", "Имя или логин": "Name or login", 'Выберите хотя бы одну область доступа.': 'Select at least one scope.', 'Интеграционные клиенты': 'Integration clients',
+  'Секрет показывается только один раз после создания или ротации.': 'The secret is shown only once after creation or rotation.',
+  'Сохраните новые учётные данные сейчас': 'Save the new credentials now',
+  'После закрытия этого блока секрет нельзя получить повторно.': 'After closing this panel, the secret cannot be retrieved again.',
+  'Идентификатор клиента': 'Client ID', 'Секрет': 'Secret', 'Я сохранил секрет': 'I saved the secret',
+  'Создать клиента': 'Create client', 'Код системы': 'System code', 'Служебная учётная запись': 'Service account',
+  'Выберите сотрудника': 'Select an employee', 'Лимит запросов в минуту': 'Requests per minute',
+  'Области доступа': 'Scopes', 'Ротация до': 'Rotation until', 'История': 'History', 'Ротировать': 'Rotate',
+  'Завершить ротацию': 'Finish rotation', 'Отключить интеграционного клиента?': 'Deactivate integration client?',
+  'История клиента': 'Client history',
+  'Поиск сотрудника': 'Search employee',
+  'Пропуск': 'Gap', 'Дубль': 'Duplicate', 'Неверный формат номера': 'Invalid number format',
+  'Скачать сверку CSV': 'Download numbering CSV',
   'Перевод требует согласования. Прямое проведение запрещено.': 'The transfer requires approval. Direct posting is not allowed.',
   'Нельзя открыть смену задним числом после более поздней смены.': 'A shift cannot be opened before a later existing shift.',
+  ...enV11Erp,
+  ...enV11,
+  ...enV11Hr,
+  ...enNotifications,
   ...enV1011,
+  ...enV11Finance,
   ...enV10,
   "24 ч": "24 h",
   "Проверенные сведения о компании, инфраструктуре и контактах.": "Verified company, infrastructure and contact information.",
@@ -238,7 +266,7 @@ export const en = {
   "Устройства, где выполнен вход в вашу учётную запись.": "Devices signed in to your account.", "Остальные сеансы завершены.": "Other sessions have ended.",
   "Завершить все, кроме текущего": "End all except this one", "Устройство": "Device", "IP-адрес": "IP address", "Последняя активность": "Last activity",
   "Текущее устройство": "This device", "Заблокирован": "Locked", "Сеанс завершён.": "Session ended.", "Завершить": "End",
-  "История входов и действий безопасности": "Sign-in and security history", "Последние 20 событий вашей учётной записи.": "The last 20 events of your account.", "Событий пока нет.": "No events yet.",
+  "История входов и действий безопасности": "Sign-in and security history", "Последние 20 событий вашей учётной записи.": "The last 20 events of your account.", "Последние 100 событий вашей учётной записи. Список прокручивается.": "The last 100 events of your account. The list scrolls.", "Событий пока нет.": "No events yet.",
   "Параметры безопасности сохранены.": "Security settings saved.", "Безопасность организации": "Organisation security",
   "Сводка за последние 24 часа и параметры сеансов.": "Last 24 hours summary and session settings.", "Неудачных входов": "Failed sign-ins", "Отказов в доступе": "Access denials",
   "Без двухфакторного входа": "Without two-factor sign-in", "Автоблокировка после простоя, минут (1–60)": "Auto-lock after inactivity, minutes (1–60)",

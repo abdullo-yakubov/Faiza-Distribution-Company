@@ -45,12 +45,16 @@ public static partial class ApiEndpoints
 
     static void MapIntegration(WebApplication app)
     {
-        var g = app.MapGroup("/api/integration/v1").RequireRateLimiting(RateLimitPolicies.Integration);
+        // F-013: служебный клиент (Authorization: Integration <clientId>.<secret>) проходит IntegrationClientFilter —
+        // область доступа, своя система, индивидуальный лимит и журнал обращений. JWT сотрудника работает как прежде.
+        var g = app.MapGroup("/api/integration/v1").RequireRateLimiting(RateLimitPolicies.Integration).AddEndpointFilter<IntegrationClientFilter>();
+        MapIntegrationClients(app);
 
         g.MapGet("/contract", [Authorize(Roles = FinanceWriters + "," + Auditor)] () => Results.Ok(new
         {
             version = IntegrationVersion,
-            authentication = "Bearer JWT служебной учётной записи (роль accountant; справочники — admin или accountant), обязательная 2FA при выдаче токена",
+            authentication = "Authorization: Integration <clientId>.<secret> — служебный клиент с областями доступа (выпускает администратор, секрет показывается один раз, ротация с двумя действующими секретами); для совместимости принимается Bearer JWT сотрудника с ролью accountant",
+            scopes = IntegrationScopes.All,
             idempotency = "(system, entityType, externalId): повтор с теми же данными — 200 и тот же entityId; с другими — 409 integration_conflict",
             money = "Суммы — строки с двумя знаками (\"100.10\"), валюта организации TJS, даты — yyyy-MM-dd по Asia/Dushanbe",
             cursor = "GET /events?after=<cursor>: сохраняйте значение cursor из ответа и передавайте его в следующем запросе; события упорядочены по Sequence публикации, сторно — отдельное событие payment.reversed",
@@ -148,6 +152,8 @@ public static partial class ApiEndpoints
         // только видимых филиалов (и общие для организации); записи других типов видит лишь администратор.
         g.MapGet("/exchanges", [Authorize(Roles = FinanceWriters + "," + Auditor)] async (string? system, CashDb db, HttpContext ctx, ICashboxAccess access, int page = 1, int pageSize = 50) =>
         {
+            // Служебный клиент видит журнал только своей системы (чужая система отклоняется фильтром).
+            system ??= ctx.User.IntegrationSystem();
             var branches = await BranchScope.Allowed(ctx, db, access);
             var query = db.IntegrationExchanges.AsNoTracking().Where(e => system == null || e.System == system);
             if (branches is not null)

@@ -12,34 +12,84 @@ namespace FaizaDistribution.Api;
 
 public static partial class ApiEndpoints
 {
+// Администратор не управляет администраторами и супер-администраторами: 403 с русским текстом.
+static async Task<IResult?> GuardTarget(CashDb db, HttpContext ctx, Guid id)
+{
+    if (ctx.User.IsSuperAdmin()) return null;
+    var roles = await db.UserRoles.Where(x => x.UserId == id).Select(x => x.Role.Code).ToListAsync(ctx.RequestAborted);
+    return RoleRules.CanModify(false, roles, null) is { } denied ? Results.Problem(denied.Message, statusCode: denied.Status) : null;
+}
+// Выдача и снятие admin/superadmin подтверждается паролем действующего супер-администратора.
+static async Task<IResult?> ConfirmActor(CashDb db, HttpContext ctx, string? confirmPassword, Audit audit)
+{
+    if (!ctx.User.IsSuperAdmin()) return Results.Problem(RoleRules.SuperAdminOnly, statusCode: 403);
+    var actor = await db.Users.AsNoTracking().SingleAsync(x => x.Id == ctx.UserId(), ctx.RequestAborted);
+    if (CheckPassword(confirmPassword, actor)) return null;
+    await audit.Add(ctx.UserId(), "user_role_change_denied", "user", null, new { reason = "confirm_password" }, new AuditScope(Result: "denied"));
+    return Results.Problem(RoleRules.ConfirmationRequired, statusCode: 403, extensions: new Dictionary<string, object?> { ["code"] = "identity_confirmation_required" });
+}
 static string? NormalizeEmail(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
 
 static void MapUser(WebApplication app, IConfiguration configuration)
 {
-app.MapGet("/api/users", [Authorize(Roles = Admin)] async (CashDb db, int page = 1, int pageSize = 25, string? q = null) =>
-    q?.Length > 160 || q?.Contains('\0') == true ? Results.Problem("Некорректный поисковый запрос.", statusCode: 400) : await Paged(db.Users.Include(x => x.UserRoles).ThenInclude(x => x.Role).Where(x => q == null || x.Login.Contains(q) || x.FullName.Contains(q) || (x.Email ?? "").Contains(q) || (x.EmployeeCode ?? "").Contains(q)).OrderBy(x => x.Login), page, pageSize, x => x.Public()));
+app.MapGet("/api/users", [Authorize(Roles = Admin + ",hr")] async (HttpContext ctx, CashDb db, int page = 1, int pageSize = 25, string? q = null) =>
+    q?.Length > 160 || q?.Contains('\0') == true ? Results.Problem("Некорректный поисковый запрос.", statusCode: 400) : ctx.User.IsInRole(Admin) ? await Paged(db.Users.Include(x => x.UserRoles).ThenInclude(x => x.Role).Where(x => q == null || x.Login.Contains(q) || x.FullName.Contains(q) || (x.Email ?? "").Contains(q) || (x.EmployeeCode ?? "").Contains(q)).OrderBy(x => x.Login), page, pageSize, x => x.Public())
+    // Кадры видят справочник сотрудников без полей безопасности: пароль, 2FA, признак смены пароля.
+    : await Paged(db.Users.Include(x => x.UserRoles).ThenInclude(x => x.Role).Where(x => q == null || x.FullName.Contains(q) || (x.Email ?? "").Contains(q) || (x.EmployeeCode ?? "").Contains(q)).OrderBy(x => x.FullName), page, pageSize, x => new { x.Id, x.FullName, x.Email, x.EmployeeCode, x.Active, roles = x.UserRoles.Select(r => r.Role.Code).OrderBy(r => r).ToArray() }));
 app.MapPost("/api/users", [Authorize(Roles = Admin)] async (UserInput input, HttpContext ctx, CashDb db, Audit audit) =>
 {
     if (input.Roles is null || string.IsNullOrWhiteSpace(input.Login) || input.Login.Trim().Length>80 || input.Login.Contains('\0') || string.IsNullOrWhiteSpace(input.FullName) || input.FullName.Trim().Length>160 || input.FullName.Contains('\0') || !Password.Valid(input.Password) || input.Password!.Length>256) return Results.Problem("Проверьте логин, имя и пароль.", statusCode: 400);
+    // Оба телефона обязательны при регистрации сотрудника. Начальный администратор создаётся при запуске, а не этим запросом.
+    if (HrRules.ValidateNewContacts(input.Phone, input.Phone2) is { } contactError) return Results.Problem(contactError, statusCode: 400);
     var login = input.Login.Trim().ToLowerInvariant();
     var email = NormalizeEmail(input.Email);
     if (email is not null && !RecoveryMail.IsMailbox(email)) return Results.Problem("Укажите корректный рабочий адрес электронной почты.", statusCode: 400);
     // Логин и почта используются для входа одним полем, поэтому не должны совпадать у разных сотрудников.
     if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login || (email != null && (x.Email == email || x.Login == email)))) return Results.Problem("Логин или адрес почты уже занят.", statusCode: 409);
-    var roles = await db.Roles.Where(x => input.Roles.Contains(x.Code)).ToListAsync();
-    if (input.Roles.Count==0 || roles.Count != input.Roles.Distinct().Count()) return Results.Problem("Неизвестная роль.", statusCode: 400);
+    if (input.Roles.Count==0) return Results.Problem("Неизвестная роль.", statusCode: 400);
+    var requested = RoleRules.Expand(input.Roles);
+    var roles = await db.Roles.Where(x => requested.Contains(x.Code)).ToListAsync();
+    if (roles.Count != requested.Length) return Results.Problem("Неизвестная роль.", statusCode: 400);
+    if (RoleRules.CanCreate(ctx.User.IsSuperAdmin(), requested) is { } denied)
+    {
+        await audit.Add(ctx.UserId(), "user_role_change_denied", "user", null, new { roles = requested }, new AuditScope(Result: "denied"));
+        return Results.Problem(denied.Message, statusCode: denied.Status);
+    }
+    if (RoleRules.NeedsConfirmation([], requested) && await ConfirmActor(db, ctx, input.ConfirmPassword, audit) is { } unconfirmed) return unconfirmed;
     await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
     var u = new User { Login = login, Email = email, FullName = input.FullName.Trim(), PasswordHash = Password.Hash(input.Password!), MustChangePassword = input.MustChangePassword, EmployeeCode = await Numbers.Employee(db, ctx.RequestAborted) };
-    u.UserRoles = roles.Select(x => new UserRole { Role = x }).ToList(); db.Users.Add(u); await db.SaveChangesAsync(); await audit.Add(ctx.UserId(), "user_created", "user", null, new { u.Login, u.EmployeeCode, roles = roles.Select(x => x.Code) });
+    u.UserRoles = roles.Select(x => new UserRole { Role = x }).ToList(); db.Users.Add(u);
+    // Учётная запись, кадровая карточка и аудит сохраняются одной транзакцией. Номера в журнал не пишутся.
+    db.EmployeeProfiles.Add(new EmployeeProfile { UserId = u.Id, Phone = HrRules.NormalizePhone(input.Phone), Phone2 = HrRules.NormalizePhone(input.Phone2), UpdatedAt = DateTime.UtcNow, UpdatedBy = ctx.UserId() });
+    await db.SaveChangesAsync(); await audit.Add(ctx.UserId(), "user_created", "user", null, new { u.Login, u.EmployeeCode, roles = roles.Select(x => x.Code) });
+    if (RoleRules.PrivilegedChanges([], requested).Length > 0) await audit.Add(ctx.UserId(), "user_roles_changed", "user", null, new { userId = u.Id, before = Array.Empty<string>(), after = requested, privileged = true });
     await tx.CommitAsync(ctx.RequestAborted);
     return Results.Created($"/api/users/{u.Id}", u.Public());
 });
 app.MapPatch("/api/users/{id:guid}", [Authorize(Roles = Admin)] async (Guid id, UserPatch input, CashDb db, HttpContext ctx, Audit audit) =>
 {
-    if(id==ctx.UserId() && (input.Active==false || input.Roles!=null&&!input.Roles.Contains(Admin))) return Results.Problem("Нельзя отключить собственную административную учётную запись.",statusCode:400);
     await using var tx=await db.Database.BeginTransactionAsync();
+    // Роли меняются под общей блокировкой: два одновременных запроса не оставят систему без супер-администратора.
+    await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7311001)");
     var u = await db.Users.Include(x => x.UserRoles).SingleOrDefaultAsync(x => x.Id == id); if (u is null) return Results.NotFound();
     var beforeName=u.FullName;var beforeActive=u.Active;var beforeEmail=u.Email;var beforeRoles=await db.UserRoles.Where(x=>x.UserId==id).Select(x=>x.Role.Code).OrderBy(x=>x).ToArrayAsync();
+    var requestedRoles=input.Roles is null?null:RoleRules.Expand(input.Roles);
+    var plannedRoles=requestedRoles??beforeRoles;var plannedActive=input.Active??u.Active;
+    // Сначала право на изменение (403), затем правило последнего супер-администратора (409): иначе отказ раскрывает лишнее.
+    if(id!=ctx.UserId()&&RoleRules.CanModify(ctx.User.IsSuperAdmin(),beforeRoles,requestedRoles) is {} denied)
+    {
+        await audit.Add(ctx.UserId(),"user_modify_denied","user",null,new{id,roles=requestedRoles,active=input.Active},new AuditScope(Result:"denied"));
+        return Results.Problem(denied.Message,statusCode:denied.Status);
+    }
+    var activeSupers=await db.UserRoles.CountAsync(x=>x.Role.Code==RoleRules.SuperAdmin&&x.User.Active);
+    if(RoleRules.KeepsLastSuperAdmin(activeSupers,beforeRoles.Contains(RoleRules.SuperAdmin)&&u.Active,plannedRoles.Contains(RoleRules.SuperAdmin)&&plannedActive) is {} last)
+    {
+        await audit.Add(ctx.UserId(),"user_modify_denied","user",null,new{id,reason="last_superadmin"},new AuditScope(Result:"denied"));
+        return Results.Problem(last.Message,statusCode:last.Status);
+    }
+    if(id==ctx.UserId() && (input.Active==false || requestedRoles!=null&&!requestedRoles.Contains(Admin))) return Results.Problem("Нельзя отключить собственную административную учётную запись.",statusCode:400);
+    if(id==ctx.UserId()&&RoleRules.NeedsConfirmation(beforeRoles,plannedRoles)&&!ctx.User.IsSuperAdmin())return Results.Problem(RoleRules.SuperAdminOnly,statusCode:403);
+    if(RoleRules.NeedsConfirmation(beforeRoles,plannedRoles)&&await ConfirmActor(db,ctx,input.ConfirmPassword,audit) is {} unconfirmed)return unconfirmed;
     if(input.FullName is not null && (string.IsNullOrWhiteSpace(input.FullName)||input.FullName.Trim().Length>160||input.FullName.Contains('\0'))) return Results.Problem("Укажите имя пользователя длиной до 160 символов.",statusCode:400);
     if(input.Email is not null || input.ClearEmail)
     {
@@ -49,16 +99,17 @@ app.MapPatch("/api/users/{id:guid}", [Authorize(Roles = Admin)] async (Guid id, 
         u.Email=email;
     }
     if (input.FullName is not null) u.FullName = input.FullName.Trim(); if (input.Active.HasValue) u.Active = input.Active.Value;
-    if (input.Roles is not null) { var rs = await db.Roles.Where(x => input.Roles.Contains(x.Code)).ToListAsync(); if (input.Roles.Count==0 || rs.Count != input.Roles.Distinct().Count()) return Results.Problem("Неизвестная роль.", statusCode: 400); u.UserRoles.RemoveAll(x=>!rs.Any(r=>r.Id==x.RoleId)); foreach(var role in rs) if(!u.UserRoles.Any(x=>x.RoleId==role.Id)) u.UserRoles.Add(new UserRole {UserId=id,RoleId=role.Id}); }
+    if (input.Roles is not null) { var rs = await db.Roles.Where(x => requestedRoles!.Contains(x.Code)).ToListAsync(); if (input.Roles.Count==0 || rs.Count != requestedRoles!.Length) return Results.Problem("Неизвестная роль.", statusCode: 400); u.UserRoles.RemoveAll(x=>!rs.Any(r=>r.Id==x.RoleId)); foreach(var role in rs) if(!u.UserRoles.Any(x=>x.RoleId==role.Id)) u.UserRoles.Add(new UserRole {UserId=id,RoleId=role.Id}); }
     await db.SaveChangesAsync();
     var changes=new Dictionary<string,object>();
     if(beforeName!=u.FullName)changes["FullName"]=new {before=beforeName,after=u.FullName};
     if(beforeActive!=u.Active)changes["Active"]=new {before=beforeActive,after=u.Active};
     if(beforeEmail!=u.Email)changes["Email"]=new {before=beforeEmail is null?null:"***",after=u.Email is null?null:"***"};
-    var afterRoles=input.Roles?.Distinct().OrderBy(x=>x).ToArray()??beforeRoles;
+    var afterRoles=requestedRoles??beforeRoles;
     if(!beforeRoles.SequenceEqual(afterRoles))changes["Roles"]=new {before=beforeRoles,after=afterRoles};
     // Блокировка сотрудника или изменение его ролей завершает все его сеансы сразу.
     await audit.Add(ctx.UserId(),"user_updated","user",null,new{id,changes});
+    if(changes.ContainsKey("Roles"))await audit.Add(ctx.UserId(),"user_roles_changed","user",null,new{userId=id,before=beforeRoles,after=afterRoles,privileged=RoleRules.NeedsConfirmation(beforeRoles,afterRoles)});
     if(changes.ContainsKey("Roles")||changes.ContainsKey("Active"))
     {
         var reason=changes.ContainsKey("Active")&&!u.Active?"user_blocked":"roles_changed";
@@ -72,6 +123,7 @@ app.MapPost("/api/users/{id:guid}/password-reset", [Authorize(Roles = Admin)] as
 {
     if(!security.Value.AdminCanSetPassword)return Results.Problem("Администратор не задаёт пароль сотрудника. Используйте одноразовую ссылку сброса.",statusCode:410,extensions:new Dictionary<string,object?>{["code"]="use_reset_link"});
     if(!Password.Valid(input.NewPassword)||input.NewPassword!.Length>256)return Results.Problem("Пароль должен содержать от 10 до 256 символов, буквы и цифры.",statusCode:400);
+    if(id!=ctx.UserId()&&await GuardTarget(db,ctx,id) is {} blocked)return blocked;
     await using var tx=await db.Database.BeginTransactionAsync(ctx.RequestAborted);
     var user=await db.Users.FromSqlInterpolated($"SELECT * FROM \"Users\" WHERE \"Id\"={id} FOR UPDATE").SingleOrDefaultAsync(ctx.RequestAborted);
     if(user is null)return Results.NotFound();
@@ -95,6 +147,7 @@ app.MapPost("/api/users/{id:guid}/password-reset-link", [Authorize(Roles = Admin
     }
     if(string.IsNullOrEmpty(reason)||reason.Length>500||reason.Contains('\0'))return Results.Problem("Укажите основание сброса (до 500 символов).",statusCode:400);
     if(id==ctx.UserId())return Results.Problem("Собственный пароль меняется в настройках.",statusCode:400);
+    if(await GuardTarget(db,ctx,id) is {} blocked)return blocked;
     var user=await db.Users.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id,ctx.RequestAborted);
     if(user is null)return Results.NotFound();
     if(!user.Active)return Results.Problem("Учётная запись заблокирована.",statusCode:409);
@@ -114,6 +167,7 @@ app.MapGet("/api/users/{id:guid}/sessions", [Authorize(Roles = Admin)] async (Gu
 });
 app.MapDelete("/api/users/{id:guid}/sessions", [Authorize(Roles = Admin)] async (Guid id, CashDb db, HttpContext ctx, Audit audit) =>
 {
+    if(id!=ctx.UserId()&&await GuardTarget(db,ctx,id) is {} blocked)return blocked;
     await using var tx=await db.Database.BeginTransactionAsync(ctx.RequestAborted);
     var user=await LockUser(db,id,ctx.RequestAborted);
     if(user is null)return Results.NotFound();
@@ -131,6 +185,7 @@ app.MapGet("/api/access", [Authorize(Roles=Admin)] async(CashDb db)=>Results.Ok(
 app.MapPost("/api/access", [Authorize(Roles=Admin)] async(AccessInput x,HttpContext ctx,CashDb db,Audit audit)=>
 {
     if(!await db.Users.AnyAsync(u=>u.Id==x.UserId)||!await db.Cashboxes.AnyAsync(c=>c.Id==x.CashboxId))return Results.Problem("Пользователь или касса не найдены.",statusCode:400);
+    if(x.UserId!=ctx.UserId()&&await GuardTarget(db,ctx,x.UserId) is {} blocked)return blocked;
     await using var tx=await db.Database.BeginTransactionAsync();
     if(!await db.CashAccess.AnyAsync(a=>a.UserId==x.UserId&&a.CashboxId==x.CashboxId))
     {
@@ -143,6 +198,7 @@ app.MapPost("/api/access", [Authorize(Roles=Admin)] async(AccessInput x,HttpCont
 });
 app.MapDelete("/api/access/{userId:guid}/{cashboxId:long}", [Authorize(Roles=Admin)] async(Guid userId,long cashboxId,HttpContext ctx,CashDb db,Audit audit)=>
 {
+    if(userId!=ctx.UserId()&&await GuardTarget(db,ctx,userId) is {} blocked)return blocked;
     await using var tx=await db.Database.BeginTransactionAsync();
     var access=await db.CashAccess.SingleOrDefaultAsync(a=>a.UserId==userId&&a.CashboxId==cashboxId);
     if(access is not null)

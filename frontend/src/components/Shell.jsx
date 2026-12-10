@@ -1,9 +1,10 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {LayoutDashboard, UserRound, Refrigerator, Gauge, Landmark, PiggyBank, BadgeCheck, ShoppingCart, Package, Boxes, ClipboardList, Warehouse, Sparkles, Building, FolderTree, ReceiptText, ClipboardCheck, Clock, ArrowLeftRight, HandCoins, FileText, Building2, Truck, Wallet, Handshake, Tags, History,
   UsersRound, Database, Settings, ShieldCheck, LogOut, LockKeyhole, Bell, Search, ArrowLeft, ArrowRight, Sun, Moon, Monitor, ChevronDown, Menu, X, CornerDownLeft,
   ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound} from './icons.jsx';
 import {api} from '../services/api.js';
-import {useServerClock} from '../hooks/useWorkplace.js';
+import {Clock24} from './ClockPopover.jsx';
 import {canSee, erpOnly} from '../app/access.js';
 import {rolesText, dateTimeText, money} from '../utils/format.js';
 import {PasswordInput} from './PasswordInput.jsx';
@@ -12,6 +13,9 @@ import {Avatar} from './Avatar.jsx';
 import {ProfileDialog} from './ProfileDialog.jsx';
 import {setAvatarVersion, useAvatarSrc} from '../hooks/useAvatar.js';
 import {t, language, languages, locale, switchLanguage} from '../i18n/index.js';
+import {pages} from '../utils/route.js';
+import {readKey, settingsKey, loadJson, saveJson, normalizeSettings, unreadItems, pruneRead, groupBySeverity, newUrgent, shouldPlaySound} from '../utils/notifications.js';
+import {installAudioUnlock, playNotificationTone} from '../utils/notificationSound.js';
 
 // Разделы меню по направлениям FAIZA V10.
 export const navigation = [
@@ -31,7 +35,7 @@ export const navigation = [
   {label: t('Дистрибуция'), items: [['logistics', t('Логистика'), Route], ['marketing', t('Маркетинг'), Megaphone], ['equipment', t('Торговое оборудование'), Refrigerator]]},
   {label: t('Настройки'), items: [
     ['company', t('О компании'), Building], ['branches', t('Филиалы'), Building2], ['categories', t('Категории'), FolderTree],
-    ['users', t('Сотрудники'), UsersRound], ['audit', t('Журнал аудита'), History], ['backups', t('Резервные копии'), Database],
+    ['users', t('Сотрудники'), UsersRound], ['hr', t('Кадры'), UsersRound], ['audit', t('Журнал аудита'), History], ['backups', t('Резервные копии'), Database],
     ['settings', t('Настройки'), Settings], ['security', t('Безопасность'), ShieldCheck]]}
 ];
 export const titles = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, title]) => [id, title])));
@@ -39,12 +43,13 @@ const groupOf = Object.fromEntries(navigation.flatMap(group => group.items.map((
 export const iconOf = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, , Icon]) => [id, Icon])));
 
 export function Sidebar({user, org, page, open, onGo, onClose}) {
-  const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles))})).filter(group => group.items.length);
+  const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles, user.permissions))})).filter(group => group.items.length);
+  const companyClick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo('company'); };
   return <>
     {open && <button className="menu-scrim" aria-label={t('Закрыть меню')} onClick={onClose}/>}
     <aside className={'sidebar fc-sidebar' + (open ? ' open' : '')} aria-label={t('Основная навигация')}>
-      <div className="fc-sidebar-head"><Brand/><button className="icon-btn fc-only-mobile" aria-label={t('Закрыть меню')} title={t('Закрыть меню')} onClick={onClose}><X size={20}/></button></div>
-      <div className="workspace"><span className="workspace-icon"><Building2 size={18}/></span><div><strong>{org.name}</strong><small>{t('Управление предприятием')}</small></div></div>
+      <div className="fc-sidebar-head"><a className="fc-home-link" href="#/company" aria-label={t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><Brand/></a><button className="icon-btn fc-only-mobile" aria-label={t('Закрыть меню')} title={t('Закрыть меню')} onClick={onClose}><X size={20}/></button></div>
+      <a className="workspace workspace-link" href="#/company" aria-label={org.name + ': ' + t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><span className="workspace-icon"><Building2 size={18}/></span><div><strong>{org.name}</strong><small>{t('Управление предприятием')}</small></div></a>
       <nav>{groups.map(group => <div key={group.label} className="nav-group"><div className="nav-label">{group.label}</div>
         {group.items.map(([id, label, Icon]) => <a key={id} className={page === id ? 'active' : ''} href={'#/' + id} aria-current={page === id ? 'page' : undefined}
           onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo(id); }}><span className="fc-nav-icon"><Icon size={18} aria-hidden="true"/></span>{label}</a>)}</div>)}</nav>
@@ -53,17 +58,6 @@ export function Sidebar({user, org, page, open, onGo, onClose}) {
   </>;
 }
 
-function Clock24() {
-  const now = useServerClock();
-  const date = new Date(now);
-  const time = new Intl.DateTimeFormat(locale, {timeZone: 'Asia/Dushanbe', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'}).format(date);
-  const day = new Intl.DateTimeFormat(locale, {timeZone: 'Asia/Dushanbe', weekday: 'short', day: 'numeric', month: 'short'}).format(date);
-  const hour = Number(new Intl.DateTimeFormat('en-US', {timeZone: 'Asia/Dushanbe', hour: '2-digit', hourCycle: 'h23'}).format(date));
-  return <div className={'fc-clock' + (hour >= 19 || hour < 6 ? ' is-night' : '')} title={t('Время Душанбе (UTC+5) по часам сервера')}>
-    <span className="fc-clock-icon" aria-hidden="true"><Clock size={17}/></span>
-    <time dateTime={date.toISOString()}><strong>{time}</strong><span>{day} · {t('Душанбе')}</span></time>
-  </div>;
-}
 
 // Меню-кнопка с закрытием по Escape и щелчку снаружи.
 function Dropdown({label, title, icon, children, className = '', badge}) {
@@ -83,36 +77,116 @@ function Dropdown({label, title, icon, children, className = '', badge}) {
   </div>;
 }
 
-const noticeTitles = {overdue_debt: t('Просроченные задолженности'), cash_limit: t('Превышен лимит кассы'), shift_discrepancy: t('Расхождения при закрытии смен'), backup_failed: t('Ошибка резервного копирования')};
-const noticePage = {overdue_debt: 'debts', cash_limit: 'cashboxes', shift_discrepancy: 'shifts', backup_failed: 'backups'};
+const noticeTitles = {
+  approval_pending: t('Документ ждёт вашего согласования'), transit_incoming: t('Деньги в пути в вашу кассу'), shift_difference_pending: t('Расхождение смены ждёт решения'),
+  shift_open_late: t('Смена не закрыта'), cash_limit: t('Превышен лимит кассы'), overdue_settlement: t('Просроченная задолженность'), lot_expiring: t('Истекает срок годности'),
+  low_stock: t('Низкий остаток товара'), security_failed_logins: t('Неудачные попытки входа'), security_new_device: t('Вход с нового устройства'),
+  backup_problem: t('Резервное копирование'), automation: t('Оповещение системы'),
+};
+const severityTitles = {urgent: t('Срочные'), warning: t('Важные'), info: t('Информация')};
+const browserStorage = () => { try { return window.localStorage; } catch { return null; } };
 
-function Notifications({onGo}) {
+// Ссылка уведомления — хэш-маршрут вида #/approvals?tab=pending_approval; неизвестная страница игнорируется.
+function noticeTarget(link) {
+  const [path, query] = String(link || '').replace(/^#\/?/, '').split('?');
+  if (!pages.includes(path)) return null;
+  return {page: path, extra: Object.fromEntries(new URLSearchParams(query || ''))};
+}
+
+// Колокольчик: список по важности, прочитанное и настройки звука хранятся в localStorage по сотруднику.
+function Notifications({user, onGo}) {
   const [items, setItems] = useState(null);
+  const [read, setRead] = useState(() => loadJson(browserStorage(), readKey(user.id), []));
+  const [settings, setSettings] = useState(() => normalizeSettings(loadJson(browserStorage(), settingsKey(user.id), null)));
+  const [toast, setToast] = useState(null);
+  const seen = useRef(null), readRef = useRef(read), settingsRef = useRef(settings), toastTimer = useRef(null);
+  readRef.current = read; settingsRef.current = settings;
+  useEffect(() => installAudioUnlock(), []);
   useEffect(() => {
     let active = true;
-    const load = () => api('/notifications', {background: true}).then(list => active && setItems(Array.isArray(list) ? list : [])).catch(() => active && setItems(null));
+    const announce = fresh => {
+      setToast({count: fresh.length, item: fresh[0]});
+      clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(null), 8000);
+      if (shouldPlaySound(settingsRef.current)) playNotificationTone();
+    };
+    const load = () => {
+      if (document.hidden) return;
+      api('/notifications', {background: true}).then(list => {
+        if (!active) return;
+        const next = Array.isArray(list) ? list : [];
+        const fresh = newUrgent(seen.current, next, readRef.current);
+        seen.current = new Set(next.map(x => x.id));
+        setItems(next);
+        if (fresh.length) announce(fresh);
+      }).catch(() => { if (active && seen.current === null) setItems(null); });
+    };
     load();
-    const timer = setInterval(load, 120_000);
-    return () => { active = false; clearInterval(timer); };
+    const timer = setInterval(load, 60_000);
+    document.addEventListener('visibilitychange', load);
+    return () => { active = false; clearInterval(timer); clearTimeout(toastTimer.current); document.removeEventListener('visibilitychange', load); };
   }, []);
-  const count = items?.length || 0;
-  return <Dropdown className="fc-notifications" title={count ? t('Уведомления') + ': ' + count : t('Уведомления')} icon={<Bell size={19} aria-hidden="true"/>} badge={count || null}>
-    <div className="fc-menu-title">{t('Уведомления')}</div>
-    {items === null ? <p className="fc-menu-empty">{t('Не удалось загрузить уведомления.')}</p> : !count ? <p className="fc-menu-empty">{t('Новых уведомлений нет.')}</p> :
-      items.map((item, i) => <button key={item.code + i} type="button" role="menuitem" data-close className={'fc-notice ' + (item.severity || 'warning')} onClick={() => noticePage[item.code] && onGo(noticePage[item.code])}>
-        <strong>{noticeTitles[item.code] || t('Уведомление')}</strong>{language === 'ru' && <span>{item.message}</span>}
-      </button>)}
-  </Dropdown>;
+  useEffect(() => {
+    if (!items) return;
+    const kept = pruneRead(read, items);
+    if (kept.length !== read.length) { setRead(kept); saveJson(browserStorage(), readKey(user.id), kept); }
+  }, [items]);
+  const markRead = ids => setRead(prev => {
+    const next = [...new Set([...prev, ...ids])];
+    saveJson(browserStorage(), readKey(user.id), next);
+    return next;
+  });
+  const change = patch => setSettings(prev => {
+    const next = normalizeSettings({...prev, ...patch});
+    saveJson(browserStorage(), settingsKey(user.id), next);
+    return next;
+  });
+  const unread = items ? unreadItems(items, read) : [];
+  const count = unread.length;
+  const open = item => {
+    markRead([item.id]);
+    const target = noticeTarget(item.link);
+    if (target) onGo(target.page, target.extra);
+  };
+  return <>
+    <Dropdown className="fc-notifications" title={count ? t('Уведомления') + ': ' + count : t('Уведомления')} icon={<Bell size={19} aria-hidden="true"/>} badge={count || null}>
+      <div className="fc-menu-title">{t('Уведомления')}</div>
+      {items === null ? <p className="fc-menu-empty">{t('Не удалось загрузить уведомления.')}</p> : !items.length ? <p className="fc-menu-empty">{t('Новых уведомлений нет.')}</p> : <>
+        {count > 0 && <button type="button" role="menuitem" className="fc-notice-readall" onClick={() => markRead(items.map(x => x.id))}>{t('Отметить всё прочитанным')}</button>}
+        {groupBySeverity(items).map(group => <div key={group.severity} role="group" aria-label={severityTitles[group.severity]}>
+          <div className="fc-notice-group">{severityTitles[group.severity]}</div>
+          {group.items.map(item => <button key={item.id} type="button" role="menuitem" data-close className={'fc-notice ' + item.severity + (read.includes(item.id) ? ' read' : '')} onClick={() => open(item)}>
+            <strong>{noticeTitles[item.kind] || t('Уведомление')}</strong>{language === 'ru' && <span>{item.text}</span>}
+          </button>)}
+        </div>)}
+      </>}
+      <div className="fc-notice-settings">
+        <label><input type="checkbox" checked={settings.sound} onChange={e => change({sound: e.target.checked})}/> {t('Звуковой сигнал для срочных')}</label>
+        <label><input type="checkbox" checked={settings.quiet} onChange={e => change({quiet: e.target.checked})}/> {t('Тихие часы')}</label>
+        {settings.quiet && <span className="fc-notice-quiet">
+          <label>{t('С')} <input type="time" value={settings.from} onChange={e => change({from: e.target.value})}/></label>
+          <label>{t('До')} <input type="time" value={settings.to} onChange={e => change({to: e.target.value})}/></label>
+        </span>}
+      </div>
+    </Dropdown>
+    <div className="fc-toast-region" aria-live="polite" aria-atomic="true">
+      {toast && <div className="fc-toast" role="status">
+        <strong>{t('Новое срочное уведомление')}{toast.count > 1 ? ' (' + toast.count + ')' : ''}</strong>
+        <span>{noticeTitles[toast.item.kind] || t('Уведомление')}</span>
+        <button type="button" onClick={() => setToast(null)} aria-label={t('Закрыть')}>×</button>
+      </div>}
+    </div>
+  </>;
 }
 
 export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, menuOpen, onLock, lockSupported, onLogout, onSearch, busy}) {
   const box = boxes.find(b => String(b.id) === route.box);
-  const [shift, setShift] = useState(null);
+  const [shift, setShift] = useState(null), [openedAt, setOpenedAt] = useState(null);
   useEffect(() => {
-    if (!box) { setShift(null); return; }
+    if (!box) { setShift(null); setOpenedAt(null); return; }
     const controller = new AbortController();
     api('/shifts?cashboxId=' + box.id, {signal: controller.signal, background: true})
-      .then(list => setShift(Array.isArray(list) && list.some(s => s.status === 'open') ? 'open' : 'closed')).catch(() => setShift(null));
+      .then(list => { const open = Array.isArray(list) ? list.find(s => s.status === 'open') : null; setShift(Array.isArray(list) ? (open ? 'open' : 'closed') : null); setOpenedAt(open?.openedAt || null); }).catch(() => { setShift(null); setOpenedAt(null); });
     return () => controller.abort();
   }, [box?.id, page]);
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
@@ -142,9 +216,9 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
       <Wallet size={16} aria-hidden="true"/><span><strong>{box.name}</strong>{box.branch && <small>{box.branch}</small>}</span>
       {shift && <span className={'fc-shift ' + shift}>{shift === 'open' ? t('Смена открыта') : t('Смена закрыта')}</span>}
     </div>}
-    <Clock24/>
+    <Clock24 shiftOpenedAt={shift === 'open' ? openedAt : null}/>
     <div className="fc-actions">
-      {!erpOnly(user.roles) && <Notifications onGo={onGo}/>}
+      <Notifications user={user} onGo={onGo}/>
       <Dropdown className="fc-lang" title={t('Язык интерфейса')} label={<span className="fc-lang-code">{languages.find(l => l.code === language).short}</span>}>
         <div className="fc-menu-title">{t('Язык интерфейса')}</div>
         {languages.map(item => <button key={item.code} type="button" role="menuitemradio" aria-checked={item.code === language} lang={item.code} data-close onClick={() => switchLanguage(item.code)}>{item.label}</button>)}
@@ -162,7 +236,8 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
         <button type="button" role="menuitem" data-close disabled={busy} onClick={onLogout}><LogOut size={16} aria-hidden="true"/>{t('Выйти из системы')}</button>
       </Dropdown>
     </div>
-    {profileOpen && <ProfileDialog user={user} onClose={() => setProfileOpen(false)}/>}
+    {/* Portal: the header has backdrop-filter, so position:fixed inside it was relative to the header and the dialog ended up off screen. */}
+    {profileOpen && createPortal(<ProfileDialog user={user} onClose={() => setProfileOpen(false)}/>, document.body)}
   </header>;
 }
 
@@ -226,7 +301,7 @@ export function CommandPalette({user, onClose, onGo, actions, onDocument}) {
   const input = useRef(null);
   const search = useServerSearch(query);
   const items = useMemo(() => {
-    const pages = navigation.flatMap(group => group.items.filter(([id]) => canSee(id, user.roles)).map(([id, label, Icon]) => ({id: 'page:' + id, label, hint: group.label, Icon, run: () => onGo(id)})));
+    const pages = navigation.flatMap(group => group.items.filter(([id]) => canSee(id, user.roles, user.permissions)).map(([id, label, Icon]) => ({id: 'page:' + id, label, hint: group.label, Icon, run: () => onGo(id)})));
     const all = [...actions, ...pages];
     const q = query.trim().toLocaleLowerCase();
     const local = q ? all.filter(item => (item.label + ' ' + item.hint).toLocaleLowerCase().includes(q)) : all;

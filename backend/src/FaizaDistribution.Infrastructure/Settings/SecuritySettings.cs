@@ -20,4 +20,10 @@ public sealed class SecuritySettings
 
     /// <summary>Comma-separated role codes that need a second factor; narrow it only for a training stand.</summary>
     public string TwoFactorRoles { get => _twoFactorRoles ?? AllRoles; set => _twoFactorRoles = value; }
+
+    /// <summary>
+    /// F-009: window (seconds, 0..60; not set = 0, strict) in which a just-rotated refresh token presented by a parallel
+    /// tab gets 409 refresh_superseded instead of revoking every session. No tokens are issued inside the window.
+    /// </summary>
+    public int? RefreshRaceGraceSeconds { get; set; }
 }

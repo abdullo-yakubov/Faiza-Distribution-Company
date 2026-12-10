@@ -13,7 +13,7 @@ namespace FaizaDistribution.Infrastructure;
 /// </summary>
 public sealed class PaymentRequestService(CashDb db, IBankingService banking, IApprovalPolicy policy, Audit audit)
 {
-    static readonly string[] ApproverRoles = ["accountant", "manager"];
+    static readonly string[] ApproverRoles = ["accountant", "manager", "director"];
 
     public static object View(PaymentRequest r) => new
     {
@@ -165,7 +165,7 @@ public sealed class PaymentRequestService(CashDb db, IBankingService banking, IA
         var branch = await db.BankAccounts.Where(a => a.Id == r.BankAccountId).Select(a => a.BranchId).SingleAsync(ct);
         return await db.Users.Where(u => actors.Contains(u.Id) && u.Active
                 && db.UserRoles.Any(x => x.UserId == u.Id && ApproverRoles.Contains(x.Role.Code))
-                && (db.UserRoles.Any(x => x.UserId == u.Id && x.Role.Code == "admin") || db.CashAccess.Any(a => a.UserId == u.Id && db.Cashboxes.Any(c => c.Id == a.CashboxId && c.BranchId == branch))))
+                && (db.UserRoles.Any(x => x.UserId == u.Id && (x.Role.Code == "admin" || x.Role.Code == "director")) || db.CashAccess.Any(a => a.UserId == u.Id && db.Cashboxes.Any(c => c.Id == a.CashboxId && c.BranchId == branch))))
             .CountAsync(ct);
     }
 

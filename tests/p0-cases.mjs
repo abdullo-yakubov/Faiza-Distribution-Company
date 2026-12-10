@@ -1,4 +1,5 @@
 // Критические правила: единый остаток, начальный остаток, смены, идемпотентность, изоляция филиалов.
+import {phones} from './support/phones.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
@@ -13,7 +14,7 @@ export async function runP0Cases({test, request, ok, date, income, expense, suff
   const auditHas = async (action, id) => (await ok('/audit?action=' + action)).items.some(x => id === undefined || x.entityId === id);
   const employee = async (role, boxes) => {
     const login = role + crypto.randomUUID().slice(0, 8), password = crypto.randomBytes(14).toString('hex') + 'Aa1';
-    const user = await ok('/users', {method: 'POST', body: {login, password, fullName: 'P0 ' + role, roles: [role], mustChangePassword: false}});
+    const user = await ok('/users', {method: 'POST', body: {...phones, login, password, fullName: 'P0 ' + role, roles: [role], mustChangePassword: false}});
     for (const cashboxId of boxes) assert.equal(await status('/access', {userId: user.id, cashboxId}), 204);
     const response = await request('/auth/login', {method: 'POST', body: {login, password}, auth: null, cookies: null});
     assert.equal(response.status, 200);

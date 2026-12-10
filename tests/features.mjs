@@ -1,4 +1,5 @@
 // Восстановление копии, отчёт по представителям, двухфакторный вход. Требует базу <имя>_restore.
+import {phones} from './support/phones.mjs';
 import {loadConfig, pgTool, pgBin} from './support/environment.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -121,7 +122,7 @@ try {
   await test('Administrator resets a lost second factor, others cannot', async () => {
     await new Promise(resolve => setTimeout(resolve, 61000)); // окно ограничения запросов входа
     const login = {login: 'second', password: crypto.randomBytes(14).toString('hex') + 'Aa1'};
-    person = await expect('/users', {method: 'POST', body: {...login, fullName: 'Представитель', roles: ['manager']}}, 201);
+    person = await expect('/users', {method: 'POST', body: {...phones, ...login, fullName: 'Представитель', roles: ['manager']}}, 201);
     const me = await expect('/auth/me');
     await expect(`/users/${me.id}/two-factor-reset`, {method: 'POST'}, 400);
     let auth = (await expect('/auth/login', {method: 'POST', body: login, auth: null})).accessToken;

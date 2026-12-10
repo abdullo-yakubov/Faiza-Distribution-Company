@@ -17,7 +17,7 @@ app.MapGet("/api/operations", [Authorize] async (HttpContext ctx,CashDb db,ICash
     if(type is not (null or "income" or "expense")||status is not (null or "all" or "draft" or "pending_approval" or "approved" or "rejected" or "posted")||sort is not (null or "amount_asc" or "amount_desc" or "date_asc" or "date_desc")||q?.Length>1000||q?.Contains('\0')==true)
         throw new BusinessException("Некорректный фильтр операций.",400);
     var allowed=await access.AllowedCashboxes(ctx.UserId(),ctx.RequestAborted);
-    if(!ctx.User.IsInRole(Admin)&&!cashboxId.HasValue)throw new BusinessException("Выберите доступную кассу.",400);
+    if(!ctx.User.SeesAllBranches()&&!cashboxId.HasValue)throw new BusinessException("Выберите доступную кассу.",400);
     if(cashboxId.HasValue)await access.Require(ctx.UserId(),cashboxId.Value,ctx.RequestAborted);
     var rows = db.Operations.Include(x => x.Category).Include(x => x.Counterparty).Include(x => x.Author).Where(x => allowed.Contains(x.CashboxId) &&
         (!cashboxId.HasValue || x.CashboxId == cashboxId) && (!from.HasValue || x.Date >= from) && (!to.HasValue || x.Date <= to) &&
