@@ -72,3 +72,30 @@ Baseline HEAD: `c9fc7b75a4eff9c8380eab1b4be1dc6cb40f21b0`
 | `5b0f09f` | Fixes found by the first V11 API suite run |
 | `57ee089` | Ledger F-001 checks isolated (pre-existing failure on main) |
 | `0272cfe` | /api/time public under fallback policy (pre-existing failure on main) |
+
+## Checkpoint 2026-12-10: employee contacts (release target 1.0.0)
+
+Branch `feature/v11-global-enterprise-upgrade`, HEAD `6f4166f` (equal to origin; 58 commits ahead of `main` `45afb04`, 0 behind). The changes below are **uncommitted**. Commits after the integration table above: role hierarchy (`b76099a`..`3591bf9`), notification center (`4304384`), HR module (`6f4166f`).
+
+### Two mandatory phone numbers: VERIFIED
+
+- `POST /api/users` requires `phone` and `phone2` (+992, different); account, roles, employee profile and audit are saved in one transaction. No migration: `EmployeeProfiles.Phone/Phone2` already existed. The bootstrap administrator is seeded in code and is not affected.
+- HR edit: a stored number can be replaced, not removed; identical numbers are rejected. Legacy employees without numbers stay editable and are flagged (`contactsMissing`).
+- UI: two required fields in the new-employee form, `tel:` buttons and a missing-contact note in the HR card, ru/tg/en strings. Automatic call failover: BLOCKED_EXTERNAL (no telephony provider).
+- Main files: `HrRules.cs`, `UserEndpoints.cs`, `HrEndpoints.cs`, `UserInput.cs`, `OperationDialog.jsx`, `HrCard.jsx`, `HrPage.jsx`, `tests/v11-hr.mjs`, `tests/support/phones.mjs`.
+
+### Test evidence (local Windows, real PostgreSQL)
+
+| Command | Result |
+|---|---|
+| `node tests/run-all.mjs` | PASS, exit 0: build 0 warnings; xUnit 505/505; frontend 47/47 and build; integration 48; security 23; catalog 92/92; ledger 13/13; features; V8.1 19; V10 15/15; V10.1 32/32; V10.1.1 10/10; V10.1.2 16/16; V11 performance 7/7, finance 10/10, ERP 9/9, security 10/10, isolation 9/9, notifications 9/9, roles 9/9, HR 19/19 |
+| `node tests/e2e/workday.mjs` | PASS, all steps including the new HR card contacts step |
+| CI, Docker, load benchmark, demo seed scripts | NOT RUN for these changes |
+
+Native-speaker review of the new Tajik strings: BLOCKED_EXTERNAL.
+
+### Next task
+
+1. Commit these changes after owner approval, push and check CI.
+2. Reconcile the requirement statuses in `REQUIREMENTS_MATRIX.md` with the role, notification, HR and contact changes.
+3. Financial stabilization: serialization conflicts under concurrent writes, with before/after measurements.

@@ -111,7 +111,8 @@ public static partial class ApiEndpoints
                        join pr in db.EmployeeProfiles.AsNoTracking() on u.Id equals pr.UserId into pp
                        from p in pp.DefaultIfEmpty()
                        select new { u.Id, u.FullName, u.EmployeeCode, u.Active, Position = p != null ? p.Position : u.Position, Department = p != null ? p.Department : null,
-                           BranchId = p != null ? p.BranchId : null, Status = p != null ? p.EmploymentStatus : "active", HireDate = p != null ? p.HireDate : null };
+                           BranchId = p != null ? p.BranchId : null, Status = p != null ? p.EmploymentStatus : "active", HireDate = p != null ? p.HireDate : null,
+                           ContactsMissing = p == null || p.Phone == null || p.Phone2 == null };
             if (rights.BranchLimited)
             {
                 var branches = await BranchScope.Allowed(ctx, db, access) ?? [];
@@ -128,7 +129,7 @@ public static partial class ApiEndpoints
             {
                 page, pageSize, total, canWrite = rights.Write,
                 items = items.Select(x => new { userId = x.Id, x.FullName, x.EmployeeCode, x.Active, x.Position, x.Department, x.BranchId,
-                    branchName = x.BranchId is { } id ? names.GetValueOrDefault(id) : null, employmentStatus = x.Status, hireDate = x.HireDate }),
+                    branchName = x.BranchId is { } id ? names.GetValueOrDefault(id) : null, employmentStatus = x.Status, hireDate = x.HireDate, x.ContactsMissing }),
             });
         });
 
@@ -146,13 +147,14 @@ public static partial class ApiEndpoints
             var p = await db.EmployeeProfiles.SingleOrDefaultAsync(x => x.UserId == userId, ctx.RequestAborted);
             var isNew = p is null;
             if (isNew) db.EmployeeProfiles.Add(p = new EmployeeProfile { UserId = userId, Position = user.Position });
-            p = p!;
+            var phone = HrRules.NormalizePhone(input.Phone); var phone2 = HrRules.NormalizePhone(input.Phone2);
+            if (p!.Phone is not null && phone is null || p.Phone2 is not null && phone2 is null) throw new BusinessException(HrRules.PhoneCannotBeCleared, 400);
             var changed = new List<string>();
             void Set<T>(string name, T before, T after, Action<T> apply) { if (!EqualityComparer<T>.Default.Equals(before, after)) { apply(after); changed.Add(name); } }
             string? Text(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
             Set("birthDate", p.BirthDate, input.BirthDate, v => p.BirthDate = v);
-            Set("phone", p.Phone, HrRules.NormalizePhone(input.Phone), v => p.Phone = v);
-            Set("phone2", p.Phone2, HrRules.NormalizePhone(input.Phone2), v => p.Phone2 = v);
+            Set("phone", p.Phone, phone, v => p.Phone = v);
+            Set("phone2", p.Phone2, phone2, v => p.Phone2 = v);
             Set("personalEmail", p.PersonalEmail, Text(input.PersonalEmail)?.ToLowerInvariant(), v => p.PersonalEmail = v);
             Set("address", p.Address, Text(input.Address), v => p.Address = v);
             Set("emergencyName", p.EmergencyName, Text(input.EmergencyName), v => p.EmergencyName = v);

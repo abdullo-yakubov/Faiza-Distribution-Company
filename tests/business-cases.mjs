@@ -1,4 +1,5 @@
 // Сценарии ООО «Фаиза»: деньги торговых представителей, возврат долга при сторно, цельность переводов.
+import {phones} from './support/phones.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
@@ -10,7 +11,7 @@ export async function runBusinessCases({test, request, ok, date, box, income, su
   const party = (await ok('/counterparties?q=' + encodeURIComponent(name)))[0];
 
   await test('Accepting a representative receipt posts one income document and raises the balance once', async () => {
-    const person = await ok('/users', {method: 'POST', body: {login: 'rep' + suffix, password: crypto.randomBytes(14).toString('hex') + 'Aa1', fullName: 'Представитель', roles: ['manager']}});
+    const person = await ok('/users', {method: 'POST', body: {...phones, login: 'rep' + suffix, password: crypto.randomBytes(14).toString('hex') + 'Aa1', fullName: 'Представитель', roles: ['manager']}});
     const people = await ok('/representatives');
     assert.deepEqual(Object.keys(people.find(x => x.id === person.id)).sort(), ['fullName', 'id']);
     const body = {representativeId: person.id, counterpartyId: party.id, basisType: 'order', basisReference: 'ЗАКАЗ-1', amount: '12.50', cashboxId: box, requestKey: crypto.randomUUID()};

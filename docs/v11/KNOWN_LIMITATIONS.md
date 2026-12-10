@@ -11,4 +11,6 @@ Authoritative status per requirement: [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATR
 - **Accessibility**: static audit only; input border contrast 1.4:1; no axe or screen-reader run ([ACCESSIBILITY_REPORT.md](ACCESSIBILITY_REPORT.md)).
 - **Localization**: 216 Tajik strings await native-speaker review ([TAJIK_REVIEW.md](TAJIK_REVIEW.md)).
 - **Repository**: no merge, tag or release; draft PR not created; branch protection and staging absent.
+- **Telephony**: no telephony provider is connected. The HR card offers two explicit `tel:` links (primary and secondary number); the system cannot detect a call result, so automatic failover to the second number is BLOCKED_EXTERNAL.
+- **Legacy contacts**: employees created before the two-number rule may have no numbers; they are flagged in the HR list and card until HR fills them in. Numbers are never generated.
 - **Monitoring**: Prometheus rules exist; Grafana dashboards and live alert delivery are not demonstrated.

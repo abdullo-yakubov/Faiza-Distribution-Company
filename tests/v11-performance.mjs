@@ -2,6 +2,7 @@
 // V11 F-024..F-028 regressions: the aggregated posting window, extracted finance services and the one-query
 // AccessMiddleware must keep balances, reconciliation, idempotency and immediate revocation exactly as before.
 // Uses only the dedicated loopback *_test database; resets its public schema (same harness as ledger-integrity.mjs).
+import {phones} from './support/phones.mjs';
 import {loadConfig, pgTool, testBase, testPort} from './support/environment.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -87,7 +88,7 @@ try {
   const users = {}, tokens = {}, passwords = {};
   for (const role of ['accountant', 'cashier', 'manager']) {
     passwords[role] = crypto.randomBytes(20).toString('hex') + 'Aa1';
-    users[role] = await expect('/users', {method: 'POST', body: {login: `perf-${role}-${suffix}`, fullName: 'Perf ' + role, password: passwords[role], roles: [role], mustChangePassword: false}}, 201);
+    users[role] = await expect('/users', {method: 'POST', body: {...phones, login: `perf-${role}-${suffix}`, fullName: 'Perf ' + role, password: passwords[role], roles: [role], mustChangePassword: false}}, 201);
     tokens[role] = (await expect('/auth/login', {method: 'POST', body: {login: `perf-${role}-${suffix}`, password: passwords[role]}, token: null}, 200)).accessToken;
   }
   const date = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Dushanbe'}).format(new Date());

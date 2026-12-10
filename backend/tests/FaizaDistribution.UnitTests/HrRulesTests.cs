@@ -20,6 +20,19 @@ public class HrRulesTests
     public void PhoneIsNormalizedToTajikFormat(string raw, string? expected) => Assert.Equal(expected, HrRules.NormalizePhone(raw));
 
     [Fact]
+    public void NewEmployeeWithTwoDifferentNumbersPasses() => Assert.Null(HrRules.ValidateNewContacts("+992 93 123-45-67", "+992907654321"));
+
+    [Theory]
+    [InlineData(null, "+992907654321", HrRules.PrimaryPhoneRequired)]
+    [InlineData(" ", "+992907654321", HrRules.PrimaryPhoneRequired)]
+    [InlineData("+992931234567", null, HrRules.SecondaryPhoneRequired)]
+    [InlineData("+992931234567", "", HrRules.SecondaryPhoneRequired)]
+    [InlineData("931234567", "+992907654321", HrRules.PhoneFormat)]
+    [InlineData("+992931234567", "+7 900 123 45 67", HrRules.PhoneFormat)]
+    [InlineData("+992931234567", "+992 (93) 123-45-67", HrRules.PhonesMustDiffer)]
+    public void NewEmployeeContactsAreRejected(string? phone, string? phone2, string expected) => Assert.Equal(expected, HrRules.ValidateNewContacts(phone, phone2));
+
+    [Fact]
     public void ValidCardPasses() => Assert.Null(HrRules.Validate(Input("+992931234567", "A 1234567", "123456789", "2500.50", new DateOnly(1990, 5, 1)), Today));
 
     [Theory]

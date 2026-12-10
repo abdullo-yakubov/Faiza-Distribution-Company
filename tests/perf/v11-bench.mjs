@@ -15,6 +15,7 @@
 //      are unique and gap-free per cashbox, each posted transfer has two equal sides, pending transfers move nothing.
 // Rate limits are raised for the benchmark (documented in the result) so that the limiter does not hide latency.
 // Results: .runtime/perf/v11-bench-<time>.json; numbers in PERFORMANCE_REPORT.md are copied only from this file.
+import {phones} from '../support/phones.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -108,7 +109,7 @@ try {
 
   async function employee(roles, boxes) {
     const password = newPassword(), login = roles[0] + crypto.randomBytes(4).toString('hex');
-    const user = await ok('/users', {method: 'POST', token: admin, body: {login, password, fullName: 'Синт. ' + login, roles, mustChangePassword: false}});
+    const user = await ok('/users', {method: 'POST', token: admin, body: {...phones, login, password, fullName: 'Синт. ' + login, roles, mustChangePassword: false}});
     for (const cashboxId of boxes) await ok('/access', {method: 'POST', token: admin, body: {userId: user.id, cashboxId}});
     const first = await ok('/auth/login', {method: 'POST', body: {login, password}});
     const s = await ok('/auth/2fa/setup', {method: 'POST', token: first.accessToken, body: {password}});

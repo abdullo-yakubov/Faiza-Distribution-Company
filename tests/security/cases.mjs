@@ -1,3 +1,4 @@
+import {phones} from '../support/phones.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 export async function runSecurityCases({test,request,ok,draft,date,box,posted,suffix,cookie,admin,currencies,base}) {
@@ -6,7 +7,7 @@ let cashier,foreign;
   for(const path of ['/users','/audit',`/operations?cashboxId=${box}`,`/cashboxes/${box}/balance`])
    assert.equal((await request(path,{auth:null,cookies:null})).status,401,path);
  });
- const password=crypto.randomBytes(12).toString('hex')+'Aa1';cashier=await ok('/users',{method:'POST',body:{login:'cashier'+suffix,fullName:'Test Cashier',password,roles:['cashier'],mustChangePassword:false}});
+ const password=crypto.randomBytes(12).toString('hex')+'Aa1';cashier=await ok('/users',{method:'POST',body:{...phones, login:'cashier'+suffix,fullName:'Test Cashier',password,roles:['cashier'],mustChangePassword:false}});
  const cashierLogin=await ok('/auth/login',{method:'POST',body:{login:cashier.login,password},auth:null,cookies:null});const cashierToken=cashierLogin.accessToken;
  await test('Cashier access grants and revocations are audited and take effect immediately',async()=>{
   assert.equal((await request('/users',{auth:cashierToken,cookies:null})).status,403);
@@ -38,7 +39,7 @@ let cashier,foreign;
   assert.equal((await request('/users/'+cashier.id,{...options,method:'PATCH',body:{roles:['admin']}})).status,403);
   assert.equal((await request('/users/'+cashier.id+'/password-reset',{...options,method:'POST',body:{newPassword:password}})).status,403);
   assert.equal((await request('/access',{...options,method:'POST',body:{userId:cashier.id,cashboxId:box}})).status,403);
-  assert.equal((await request('/users',{...options,method:'POST',body:{login:'escalate'+suffix,password,fullName:'Escalation attempt',roles:['admin']}})).status,403);
+  assert.equal((await request('/users',{...options,method:'POST',body:{...phones, login:'escalate'+suffix,password,fullName:'Escalation attempt',roles:['admin']}})).status,403);
  });
  await test('Foreign cashbox documents and exports remain forbidden after one cashbox is assigned',async()=>{
   foreign=await ok('/cashboxes',{method:'POST',body:{code:'FOREIGN'+suffix,name:'Foreign cashbox',currencyId:currencies[0].id,balanceLimit:null}});
@@ -59,7 +60,7 @@ let cashier,foreign;
   const credentials={};
   for(const role of ['accountant','manager','auditor']){
    const password=crypto.randomBytes(12).toString('hex')+'Aa1';
-   const user=await ok('/users',{method:'POST',body:{login:role+suffix,fullName:'Test '+role,password,roles:[role],mustChangePassword:false}});
+   const user=await ok('/users',{method:'POST',body:{...phones, login:role+suffix,fullName:'Test '+role,password,roles:[role],mustChangePassword:false}});
    const login=await ok('/auth/login',{method:'POST',body:{login:user.login,password},auth:null,cookies:null});
    credentials[role]={user,token:login.accessToken};
   }
@@ -116,12 +117,12 @@ let cashier,foreign;
   assert.equal((await request('/operations',{...options,method:'POST',body:[]})).status,400);
  });
  await test('Duplicate logins are rejected after normalization and public registration is absent',async()=>{
-  assert.equal((await request('/users',{method:'POST',body:{login:'  '+cashier.login.toUpperCase()+'  ',password,fullName:'Duplicate',roles:['cashier']}})).status,409);
+  assert.equal((await request('/users',{method:'POST',body:{...phones, login:'  '+cashier.login.toUpperCase()+'  ',password,fullName:'Duplicate',roles:['cashier']}})).status,409);
   assert.equal((await ok('/users?q='+encodeURIComponent(cashier.login))).total,1);
   assert.equal((await request('/auth/register',{method:'POST',auth:null,cookies:null,body:{login:'public'+suffix,password}})).status,404);
  });
  await test('Concurrent user creation cannot register the same login twice',async()=>{
-  const login='parallel'+suffix;const body={login,password,fullName:'Concurrent registration',roles:['cashier']};
+  const login='parallel'+suffix;const body={...phones, login,password,fullName:'Concurrent registration',roles:['cashier']};
   const responses=await Promise.all([request('/users',{method:'POST',body}),request('/users',{method:'POST',body})]);
   assert.deepEqual(responses.map(x=>x.status).sort(),[201,409]);assert.equal((await ok('/users?q='+login)).total,1);
  });

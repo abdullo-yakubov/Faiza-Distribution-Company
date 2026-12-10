@@ -25,7 +25,7 @@ try {
   const count = action => Number(sql(`SELECT count(*) FROM "AuditEvents" WHERE "Action" = '${action}'`));
 
   const card = {
-    birthDate: '1990-05-01', phone: '+992 93 123-45-67', phone2: null, personalEmail: 'person@example.com', address: 'г. Душанбе, ул. Рудаки, 1',
+    birthDate: '1990-05-01', phone: '+992 93 123-45-67', phone2: '+992 90 555-12-34', personalEmail: 'person@example.com', address: 'г. Душанбе, ул. Рудаки, 1',
     emergencyName: 'Мать (синт.)', emergencyPhone: '+992931112233', emergencyRelation: 'мать', passport: PASSPORT, taxId: TAX_ID, salary: SALARY,
     position: 'Кассир', department: 'Касса', branchId: 1, hireDate: '2024-01-15', contractType: 'permanent', employmentStatus: 'active',
     dismissalDate: null, dismissalReason: null, education: [{institution: 'ТГУ', specialty: 'Экономика', yearFrom: 2008, yearTo: 2013}],
@@ -167,14 +167,87 @@ try {
 
   await test('Dismissal sets the status and is audited; nothing is deleted', async () => {
     const before = count('hr_employee_dismissed');
+    const profiles = Number(sql(`SELECT count(*) FROM "EmployeeProfiles"`));
     await expect(`/hr/employees/${worker2.id}`, {method: 'PUT', ...as(hr), body: {...card, branchId: 2, passport: null, taxId: null, salary: null, employmentStatus: 'dismissed', dismissalReason: 'По собственному желанию'}}, 204);
     assert.equal(count('hr_employee_dismissed'), before + 1);
     const view = await expect(`/hr/employees/${worker2.id}`, as(hr));
     assert.equal(view.employment.employmentStatus, 'dismissed');
     assert.ok(view.employment.dismissalDate);
     assert.equal((await expect('/hr/employees?status=dismissed', as(hr))).items.length, 1);
-    assert.equal(Number(sql(`SELECT count(*) FROM "EmployeeProfiles"`)), 2);
+    assert.equal(Number(sql(`SELECT count(*) FROM "EmployeeProfiles"`)), profiles);
     assert.ok((await expect(`/hr/employees/${worker2.id}/history`, as(hr))).some(x => x.kind === 'status' && x.newValue === 'dismissed'));
+  });
+
+  const total = table => Number(sql(`SELECT count(*) FROM "${table}"`));
+  const newUser = (login, patch = {}) => ({login, password: 'Contact-test-pass-1', fullName: 'Контакты ' + login, roles: ['cashier'], phone: '+992 90 111-22-33', phone2: '+992(91)4445566', ...patch});
+
+  await test('New employee: both numbers are saved normalized together with the account', async () => {
+    const created = await expect('/users', {method: 'POST', body: newUser('contacts-ok')}, 201);
+    assert.equal(sql(`SELECT concat_ws('|', "Phone", "Phone2") FROM "EmployeeProfiles" WHERE "UserId" = '${created.id}'`), '+992901112233|+992914445566');
+    const view = await expect(`/hr/employees/${created.id}`, as(hr));
+    assert.equal(view.personal.phone, '+992901112233');
+    assert.equal(view.personal.phone2, '+992914445566');
+    const listed = await expect('/hr/employees?q=contacts-ok', as(hr));
+    assert.equal(listed.items.length, 1);
+    assert.equal(listed.items[0].contactsMissing, false);
+  });
+
+  await test('New employee: missing, invalid or identical numbers are rejected and nothing is created', async () => {
+    const before = [total('Users'), total('EmployeeProfiles'), count('user_created')];
+    for (const [patch, text] of [
+      [{phone: undefined}, /основной телефон/], [{phone: '   '}, /основной телефон/],
+      [{phone2: undefined}, /дополнительный телефон/], [{phone2: ''}, /дополнительный телефон/],
+      [{phone: '901112233'}, /\+992/], [{phone2: '+79001234567'}, /\+992/],
+      [{phone: '+992901112233', phone2: '+992 90 111-22-33'}, /различаться/]]) {
+      const response = await request('/users', {method: 'POST', body: newUser('contacts-bad', patch)});
+      assert.equal(response.status, 400, JSON.stringify(patch));
+      assert.match((await response.json()).detail, text);
+    }
+    assert.deepEqual([total('Users'), total('EmployeeProfiles'), count('user_created')], before);
+  });
+
+  await test('New employee: a database failure on the card rolls back the account and the audit', async () => {
+    const before = [total('Users'), total('UserRoles'), total('EmployeeProfiles'), total('AuditEvents')];
+    sql(`CREATE FUNCTION test_reject_profile() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test failure'; END $$;
+      CREATE TRIGGER test_reject_profile BEFORE INSERT ON "EmployeeProfiles" FOR EACH ROW EXECUTE FUNCTION test_reject_profile();`);
+    try {
+      const response = await request('/users', {method: 'POST', body: newUser('contacts-rollback')});
+      assert.ok(response.status >= 400, 'creation must fail, got ' + response.status);
+    } finally {
+      sql('DROP TRIGGER test_reject_profile ON "EmployeeProfiles"; DROP FUNCTION test_reject_profile();');
+    }
+    assert.deepEqual([total('Users'), total('UserRoles'), total('EmployeeProfiles'), total('AuditEvents')], before);
+    await expect('/users', {method: 'POST', body: newUser('contacts-rollback')}, 201);
+  });
+
+  await test('Contacts: stored numbers can be replaced but not removed or made identical', async () => {
+    const body = {...card, passport: null, taxId: null, salary: null};
+    for (const patch of [{phone: null}, {phone2: null}, {phone2: ''}, {phone2: card.phone}])
+      await expect(`/hr/employees/${worker1.id}`, {method: 'PUT', ...as(hr), body: {...body, ...patch}}, 400);
+    await expect(`/hr/employees/${worker1.id}`, {method: 'PUT', ...as(hr), body: {...body, phone2: '+992935556677'}}, 204);
+    assert.equal((await expect('/hr/me', as(worker1))).personal.phone2, '+992935556677', 'employee sees own contacts');
+    await expect(`/hr/employees/${worker1.id}`, {method: 'PUT', ...as(worker1), body}, 403);
+  });
+
+  await test('Contacts: legacy employee without numbers is flagged, keeps data and stays editable', async () => {
+    sql(`UPDATE "EmployeeProfiles" SET "Phone" = NULL, "Phone2" = NULL, "Position" = 'Ветеран' WHERE "UserId" = '${director.id}'`);
+    const find = async () => (await expect(`/hr/employees?q=${encodeURIComponent(director.login)}`, as(hr))).items[0];
+    assert.equal((await find()).contactsMissing, true);
+    const empty = {...card, phone: null, phone2: null, passport: null, taxId: null, salary: null, position: 'Директор', branchId: null};
+    await expect(`/hr/employees/${director.id}`, {method: 'PUT', ...as(hr), body: empty}, 204);
+    assert.equal((await find()).contactsMissing, true, 'numbers are never invented');
+    await expect(`/hr/employees/${director.id}`, {method: 'PUT', ...as(hr), body: {...empty, phone: '+992900000011', phone2: '+992900000012'}}, 204);
+    assert.equal((await find()).contactsMissing, false);
+  });
+
+  await test('Contacts: employment-level viewers and audit never receive the numbers', async () => {
+    const numbers = /931234567|905551234|935556677|901112233|914445566|900000011|900000012/;
+    for (const who of [admin, manager1]) {
+      assert.doesNotMatch(JSON.stringify(await expect('/hr/employees?pageSize=100', as(who))), numbers);
+    }
+    const adminView = await expect(`/hr/employees/${worker1.id}`, as(admin));
+    assert.doesNotMatch(JSON.stringify(adminView), numbers);
+    assert.doesNotMatch(sql(`SELECT string_agg(coalesce("Details", ''), ' ') FROM "AuditEvents"`), numbers);
   });
 
   await test('Audit events carry readable Russian names', async () => {

@@ -39,6 +39,11 @@ Composite roles are stored together with their base roles (`RoleRules.Expand`), 
 | Read finance, reports, analytics, distribution, audit | all | all | all branches (auditor scope + all cashboxes) | accountant scope | manager scope | no |
 | Employee directory `GET /api/users` (without login, 2FA and password flags) | full | full | no | no | no | yes |
 | Section `hr` | yes | yes | no | no | no | yes |
+| See another employee's phone numbers (HR card) | yes | no | yes | no | no | yes |
+| Change an employee's phone numbers `PUT /api/hr/employees/{id}` | yes | no | no | no | no | yes |
+| Set both numbers when creating an account `POST /api/users` | yes | yes | no | no | no | no |
+
+Phone numbers: every employee sees their own (`GET /api/hr/me`, read-only). The employee list exposes only the flag `contactsMissing`, never the numbers; audit rows record changed field names, not values. Covered by `tests/v11-hr.mjs`.
 
 Rules: users are never deleted, only deactivated; every role change is audited (`user_roles_changed`, denied attempts as `user_role_change_denied` / `user_modify_denied`). Existing installations: at start the first administrator (`Seed__AdminLogin`, otherwise the oldest active admin) receives `superadmin` in addition to `admin` when nobody holds it yet. `hr` is limited by `ErpRoles.Allows` (403 `erp_scope` elsewhere); hidden sections answer 403, not 404, to stay compatible with existing tests. API suite: `tests/v11-roles.mjs`; unit tests: `RoleRulesTests`; UI matrix: `frontend/tests/permissions.test.js`.
 

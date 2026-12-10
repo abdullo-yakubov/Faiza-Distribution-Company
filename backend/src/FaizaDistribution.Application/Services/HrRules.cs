@@ -39,6 +39,23 @@ public static partial class HrRules
         return value.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
+    public const string PrimaryPhoneRequired = "Укажите основной телефон сотрудника.";
+    public const string SecondaryPhoneRequired = "Укажите дополнительный телефон сотрудника.";
+    public const string PhoneFormat = "Телефон указывается в формате +992XXXXXXXXX.";
+    public const string PhonesMustDiffer = "Основной и дополнительный телефоны должны различаться.";
+    public const string PhoneCannotBeCleared = "Сохранённый телефон нельзя удалить, его можно только заменить.";
+
+    /// <summary>Контакты нового сотрудника: оба номера обязательны, в формате Таджикистана и различаются. null — всё верно.</summary>
+    public static string? ValidateNewContacts(string? phone, string? phone2)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return PrimaryPhoneRequired;
+        if (string.IsNullOrWhiteSpace(phone2)) return SecondaryPhoneRequired;
+        var first = NormalizePhone(phone);
+        var second = NormalizePhone(phone2);
+        if (first is null || second is null) return PhoneFormat;
+        return first == second ? PhonesMustDiffer : null;
+    }
+
     public static string? NormalizePassport(string? raw) => raw is null ? null : Regex.Replace(raw.Trim(), @"\s+", " ");
 
     /// <summary>Проверяет карточку; возвращает первое сообщение об ошибке или null.</summary>
@@ -48,7 +65,8 @@ public static partial class HrRules
             if (BadText(value, max)) return "Проверьте длину текстовых полей: адрес до 300, ФИО контакта до 160, должность и подразделение до 120 символов, без служебных символов.";
         if (BadText(x.Skills, 2000, true)) return "Навыки — не длиннее 2000 символов, без служебных символов.";
         foreach (var phone in new[] { x.Phone, x.Phone2, x.EmergencyPhone })
-            if (!string.IsNullOrWhiteSpace(phone) && NormalizePhone(phone) is null) return "Телефон указывается в формате +992XXXXXXXXX.";
+            if (!string.IsNullOrWhiteSpace(phone) && NormalizePhone(phone) is null) return PhoneFormat;
+        if (NormalizePhone(x.Phone) is { } main && main == NormalizePhone(x.Phone2)) return PhonesMustDiffer;
         if (!string.IsNullOrWhiteSpace(x.PersonalEmail) && !EmailPattern().IsMatch(x.PersonalEmail.Trim())) return "Укажите корректный адрес электронной почты.";
         if (x.BirthDate is { } birth && (birth < new DateOnly(1930, 1, 1) || birth > today.AddYears(-16))) return "Дата рождения указана неверно: сотруднику должно быть не меньше 16 лет.";
         if (x.HireDate is { } hire && (hire < new DateOnly(1990, 1, 1) || hire > today.AddYears(1))) return "Дата приёма на работу указана неверно.";

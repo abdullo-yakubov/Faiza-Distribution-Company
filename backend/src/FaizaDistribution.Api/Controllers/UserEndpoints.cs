@@ -39,6 +39,8 @@ app.MapGet("/api/users", [Authorize(Roles = Admin + ",hr")] async (HttpContext c
 app.MapPost("/api/users", [Authorize(Roles = Admin)] async (UserInput input, HttpContext ctx, CashDb db, Audit audit) =>
 {
     if (input.Roles is null || string.IsNullOrWhiteSpace(input.Login) || input.Login.Trim().Length>80 || input.Login.Contains('\0') || string.IsNullOrWhiteSpace(input.FullName) || input.FullName.Trim().Length>160 || input.FullName.Contains('\0') || !Password.Valid(input.Password) || input.Password!.Length>256) return Results.Problem("Проверьте логин, имя и пароль.", statusCode: 400);
+    // Оба телефона обязательны при регистрации сотрудника. Начальный администратор создаётся при запуске, а не этим запросом.
+    if (HrRules.ValidateNewContacts(input.Phone, input.Phone2) is { } contactError) return Results.Problem(contactError, statusCode: 400);
     var login = input.Login.Trim().ToLowerInvariant();
     var email = NormalizeEmail(input.Email);
     if (email is not null && !RecoveryMail.IsMailbox(email)) return Results.Problem("Укажите корректный рабочий адрес электронной почты.", statusCode: 400);
@@ -56,7 +58,10 @@ app.MapPost("/api/users", [Authorize(Roles = Admin)] async (UserInput input, Htt
     if (RoleRules.NeedsConfirmation([], requested) && await ConfirmActor(db, ctx, input.ConfirmPassword, audit) is { } unconfirmed) return unconfirmed;
     await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
     var u = new User { Login = login, Email = email, FullName = input.FullName.Trim(), PasswordHash = Password.Hash(input.Password!), MustChangePassword = input.MustChangePassword, EmployeeCode = await Numbers.Employee(db, ctx.RequestAborted) };
-    u.UserRoles = roles.Select(x => new UserRole { Role = x }).ToList(); db.Users.Add(u); await db.SaveChangesAsync(); await audit.Add(ctx.UserId(), "user_created", "user", null, new { u.Login, u.EmployeeCode, roles = roles.Select(x => x.Code) });
+    u.UserRoles = roles.Select(x => new UserRole { Role = x }).ToList(); db.Users.Add(u);
+    // Учётная запись, кадровая карточка и аудит сохраняются одной транзакцией. Номера в журнал не пишутся.
+    db.EmployeeProfiles.Add(new EmployeeProfile { UserId = u.Id, Phone = HrRules.NormalizePhone(input.Phone), Phone2 = HrRules.NormalizePhone(input.Phone2), UpdatedAt = DateTime.UtcNow, UpdatedBy = ctx.UserId() });
+    await db.SaveChangesAsync(); await audit.Add(ctx.UserId(), "user_created", "user", null, new { u.Login, u.EmployeeCode, roles = roles.Select(x => x.Code) });
     if (RoleRules.PrivilegedChanges([], requested).Length > 0) await audit.Add(ctx.UserId(), "user_roles_changed", "user", null, new { userId = u.Id, before = Array.Empty<string>(), after = requested, privileged = true });
     await tx.CommitAsync(ctx.RequestAborted);
     return Results.Created($"/api/users/{u.Id}", u.Public());

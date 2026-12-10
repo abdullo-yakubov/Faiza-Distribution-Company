@@ -1,6 +1,7 @@
 // V8.1: безопасность и финансовая целостность в конфигурации рабочей среды.
 // Обязательная 2FA для всех ролей, разделение обязанностей администратора, сброс пароля только ссылкой.
 // Пересоздаёт схему public базы <имя>_test. Запускать отдельно от других наборов.
+import {phones} from './support/phones.mjs';
 import {loadConfig, pgTool} from './support/environment.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -63,7 +64,7 @@ const date = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Dushanbe'}).forma
 /** Создаёт сотрудника и проходит обязательное подключение 2FA. Возвращает токен, секрет и резервные коды. */
 async function employee(roles, boxes = [], extra = {}) {
   const password = newPassword(), login = roles[0] + crypto.randomBytes(4).toString('hex');
-  const user = await expect('/users', {method: 'POST', body: {login, password, fullName: 'Сотрудник ' + login, roles, mustChangePassword: false, ...extra}}, 201);
+  const user = await expect('/users', {method: 'POST', body: {...phones, login, password, fullName: 'Сотрудник ' + login, roles, mustChangePassword: false, ...extra}}, 201);
   for (const cashboxId of boxes) await expect('/access', {method: 'POST', body: {userId: user.id, cashboxId}}, 204);
   const first = await expect('/auth/login', {method: 'POST', body: {login, password}, auth: null});
   assert.equal(first.twoFactorSetupRequired, true);
@@ -109,7 +110,7 @@ try {
     assert.match(created.code, /^CASH-[A-Z0-9]+-\d{3}$/);
     box = created.id;
     foreignBox = (await expect('/cashboxes', {method: 'POST', body: {name: 'Чужая касса', currencyId: currency.id, balanceLimit: null, branchId: 2}}, 201)).id;
-    const people = await Promise.all(Array.from({length: 8}, (_, i) => expect('/users', {method: 'POST', body: {login: 'parallel' + i + Date.now(), password: newPassword(), fullName: 'Параллельный ' + i, roles: ['auditor']}}, 201)));
+    const people = await Promise.all(Array.from({length: 8}, (_, i) => expect('/users', {method: 'POST', body: {...phones, login: 'parallel' + i + Date.now(), password: newPassword(), fullName: 'Параллельный ' + i, roles: ['auditor']}}, 201)));
     const codes = people.map(x => x.employeeCode);
     assert.ok(codes.every(x => /^EMP-\d{6}$/.test(x)), codes.join());
     assert.equal(new Set(codes).size, codes.length);

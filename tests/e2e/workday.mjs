@@ -149,12 +149,21 @@ try {
     for (const [index, value] of ['E2E', 'Учебный филиал', 'Душанбе'].entries()) await dialog.locator('input:not([type=checkbox])').nth(index).fill(value);
     await save();
     await add('cashboxes', {name: 'Касса учебного филиала', code: 'EDU', branchId: {label: 'Учебный филиал'}, balanceLimit: '5000'});
-    await add('users', {fullName: 'Кассир Учебный', login: 'kassir', password: 'Temporary-pass-1', roles: ['cashier']});
-    await add('users', {fullName: 'Представитель Учебный', login: 'predstavitel', password: 'Temporary-pass-2', roles: ['manager']});
+    await add('users', {fullName: 'Кассир Учебный', login: 'kassir', password: 'Temporary-pass-1', phone: '+992900000001', phone2: '+992900000002', roles: ['cashier']});
+    await add('users', {fullName: 'Представитель Учебный', login: 'predstavitel', password: 'Temporary-pass-2', phone: '+992900000003', phone2: '+992900000004', roles: ['manager']});
     await button('Выдать доступ к кассе').click();
     await dialog.locator('[name=userId]').selectOption({label: 'Кассир Учебный'});
     await dialog.locator('[name=cashboxId]').selectOption({label: 'Касса учебного филиала'});
     await save();
+  });
+  await step('Кадровая карточка: два телефона и кнопки звонка', async () => {
+    await open('hr');
+    await button('Открыть карточку: Кассир Учебный').click();
+    for (const [label, number] of [['основной', '+992900000001'], ['дополнительный', '+992900000002']]) {
+      const link = page.getByRole('link', {name: `Позвонить на ${label} номер: ${number}`});
+      await link.waitFor();
+      if (await link.getAttribute('href') !== 'tel:' + number) throw new Error('Неверная ссылка звонка: ' + label);
+    }
   });
   await step('Кассир меняет пароль, открывает смену и видит только свою кассу', async () => {
     const cashier = await newPage();

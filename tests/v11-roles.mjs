@@ -1,6 +1,7 @@
 // V11 — иерархия ролей и наименьшие привилегии на реальном PostgreSQL: супер-администратор, администратор,
 // директор, главный бухгалтер, руководитель филиала, кадры. Проверяются 403/409, подтверждение паролем,
 // защита последнего супер-администратора, область директора и раздел «Кадры». Синтетические данные.
+import {phones} from './support/phones.mjs';
 import assert from 'node:assert/strict';
 import {startApi, newPassword} from './support/v81-harness.mjs';
 
@@ -20,13 +21,13 @@ try {
 
   const admin = await (async () => {
     // Роль admin выдаётся только с паролем действующего супер-администратора.
-    await expect('/users', {method: 'POST', body: {login: 'adm-no-pass', password: newPassword(), fullName: 'Админ без пароля', roles: ['admin']}}, 403);
+    await expect('/users', {method: 'POST', body: {...phones, login: 'adm-no-pass', password: newPassword(), fullName: 'Админ без пароля', roles: ['admin']}}, 403);
     return api.employee(['admin'], [], {confirmPassword: root.password});
   })();
 
   await test('Admin cannot assign or touch admin/superadmin; wrong password is 403', async () => {
     const cashier = await api.employee(['cashier']);
-    await expect('/users', {method: 'POST', ...as(admin), body: {login: 'x' + Date.now(), password: newPassword(), fullName: 'Новый админ', roles: ['admin']}}, 403);
+    await expect('/users', {method: 'POST', ...as(admin), body: {...phones, login: 'x' + Date.now(), password: newPassword(), fullName: 'Новый админ', roles: ['admin']}}, 403);
     await expect(`/users/${cashier.id}`, {method: 'PATCH', ...as(admin), body: {roles: ['cashier', 'superadmin']}}, 403);
     await expect(`/users/${me.id}`, {method: 'PATCH', ...as(admin), body: {active: false}}, 403);
     await expect(`/users/${me.id}/password-reset-link`, {method: 'POST', ...as(admin), body: {password: admin.password, reason: 'тест'}}, 403);

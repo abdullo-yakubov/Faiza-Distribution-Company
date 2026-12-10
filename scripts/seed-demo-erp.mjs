@@ -70,7 +70,7 @@ const cashboxes = await as(A, '/cashboxes');
 async function ensureRole(loginName, role, fullName) {
   if (creds[loginName]) return;
   const password = crypto.randomBytes(12).toString('hex') + 'Aa1';
-  const user = await as(A, '/users', {method: 'POST', body: {login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false}}, [201]);
+  const user = await as(A, '/users', {method: 'POST', body: {phone: '+992000000001', phone2: '+992000000002', login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false}}, [201]);
   await as(A, '/access', {method: 'POST', body: {userId: user.id, cashboxId: cashboxes[0].id}});
   creds[loginName] = {password, role, fullName};
   fs.writeFileSync(credentialsFile, JSON.stringify(creds, null, 2), {mode: 0o600});

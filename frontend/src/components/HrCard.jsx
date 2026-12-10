@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {api, download, uploadBinary} from '../services/api.js';
 import {t} from '../i18n/index.js';
 import {dateText} from '../utils/format.js';
-import {contractTypes, employmentStatuses, historyKinds, labelOf, leaveKinds, maskSensitive, phoneValid} from '../utils/hr.js';
+import {contractTypes, employmentStatuses, historyKinds, labelOf, leaveKinds, maskSensitive, normalizePhone, phoneValid} from '../utils/hr.js';
 
 const emptyForm = {
   birthDate: '', phone: '', phone2: '', personalEmail: '', address: '', emergencyName: '', emergencyPhone: '', emergencyRelation: '',
@@ -65,6 +65,8 @@ export function HrCard({userId, self = false, branches = [], onChanged, onBack})
   const save = event => {
     event.preventDefault();
     if (![form.phone, form.phone2, form.emergencyPhone].every(phoneValid)) { setError(t('Телефон указывается в формате +992XXXXXXXXX.')); return; }
+    if (form.phone && normalizePhone(form.phone) === normalizePhone(form.phone2)) { setError(t('Основной и дополнительный телефоны должны различаться.')); return; }
+    if (card.personal?.phone && !form.phone || card.personal?.phone2 && !form.phone2) { setError(t('Сохранённый телефон нельзя удалить, его можно только заменить.')); return; }
     const sens = name => (touched[name] ? form[name] : null);
     const body = {
       birthDate: orNull(form.birthDate), phone: orNull(form.phone), phone2: orNull(form.phone2), personalEmail: orNull(form.personalEmail), address: orNull(form.address),
@@ -130,6 +132,11 @@ export function HrCard({userId, self = false, branches = [], onChanged, onBack})
         {onBack && <button type="button" className="button secondary" onClick={onBack}>{t('К списку')}</button>}
       </div>
     </div>
+    {full && <div className="row-actions hr-contacts">
+      {card.personal?.phone && <a className="button secondary small" href={'tel:' + card.personal.phone}>{t('Позвонить на основной номер')}: {card.personal.phone}</a>}
+      {card.personal?.phone2 && <a className="button secondary small" href={'tel:' + card.personal.phone2}>{t('Позвонить на дополнительный номер')}: {card.personal.phone2}</a>}
+      {!(card.personal?.phone && card.personal?.phone2) && <p className="warning" role="note">{t('Не заполнены контактные телефоны.')}</p>}
+    </div>}
     <div className="company-tabs" role="tablist" aria-label={t('Разделы карточки')}>
       {tabs.map(([key, label]) => <button type="button" role="tab" id={'hr-tab-' + key} aria-selected={tab === key} aria-controls="hr-panel" key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>)}
     </div>
@@ -140,7 +147,7 @@ export function HrCard({userId, self = false, branches = [], onChanged, onBack})
         {tab === 'personal' && full && <>
           <div className="fz-profile-form">
             {text('birthDate', t('Дата рождения'), {type: 'date'})}
-            {text('phone', t('Телефон'), {type: 'tel', placeholder: '+992…', maxLength: 20})}
+            {text('phone', t('Основной телефон'), {type: 'tel', placeholder: '+992…', maxLength: 20})}
             {text('phone2', t('Дополнительный телефон'), {type: 'tel', placeholder: '+992…', maxLength: 20})}
             {text('personalEmail', t('Личная почта'), {type: 'email', maxLength: 254})}
             {text('address', t('Адрес проживания'), {maxLength: 300})}

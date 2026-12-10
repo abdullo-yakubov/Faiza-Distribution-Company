@@ -1,3 +1,4 @@
+import {phones} from './support/phones.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -72,7 +73,7 @@ export async function runReviewCases({test,request,ok,draft,box,date,income,expe
   });
   await test('User role changes keep the same contract and produce readable audit records',async()=>{
     const password=crypto.randomBytes(14).toString('hex')+'Aa1';
-    const user=await ok('/users',{method:'POST',body:{login:'review'+Date.now(),password,fullName:'Тестовый сотрудник',roles:['cashier']}});
+    const user=await ok('/users',{method:'POST',body:{...phones, login:'review'+Date.now(),password,fullName:'Тестовый сотрудник',roles:['cashier']}});
     await ok('/users/'+user.id,{method:'PATCH',body:{roles:['accountant']}});
     const users=await ok('/users?q='+user.login);assert.deepEqual(users.items[0].roles,['accountant']);
     const audit=await ok('/audit?action=user_updated');const event=audit.items.find(e=>JSON.parse(e.details).id===user.id);assert.ok(event);

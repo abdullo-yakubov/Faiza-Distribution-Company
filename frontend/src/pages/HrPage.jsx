@@ -45,7 +45,7 @@ export function HrPage() {
     <div className="table-scroll"><table>
       <thead><tr><th>{t('Сотрудник')}</th><th>{t('Табельный номер')}</th><th>{t('Должность')}</th><th>{t('Филиал')}</th><th>{t('Статус')}</th></tr></thead>
       <tbody>{items.map(row => <tr key={row.userId}>
-        <td><button type="button" className="document-btn" onClick={() => setSelected(row.userId)} aria-label={t('Открыть карточку') + ': ' + row.fullName}>{row.fullName || t('Имя не указано')}</button></td>
+        <td><button type="button" className="document-btn" onClick={() => setSelected(row.userId)} aria-label={t('Открыть карточку') + ': ' + row.fullName}>{row.fullName || t('Имя не указано')}</button>{row.contactsMissing && <small className="field-error">{t('Не заполнены контактные телефоны.')}</small>}</td>
         <td>{row.employeeCode || '—'}</td>
         <td>{row.position || '—'}{row.department ? <small>{row.department}</small> : null}</td>
         <td>{row.branchName || '—'}</td>
