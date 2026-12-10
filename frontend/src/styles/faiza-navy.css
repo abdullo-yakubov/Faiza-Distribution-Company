@@ -163,3 +163,31 @@ body { margin: 0; overflow-x: hidden; }
 
 /* HR card (V11) */
 .hr-card .hr-body{padding:20px 23px}.hr-card .hr-contacts{flex-wrap:wrap;padding:12px 23px 0}.hr-card h3{font-size:14px;margin:18px 0 10px}.hr-secret output{display:block;padding:10px 12px;border:1px dashed var(--border);border-radius:8px;letter-spacing:2px;min-height:40px}.hr-entries{display:grid;gap:12px;margin-bottom:12px}.hr-entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px;align-items:end;border:1px solid var(--border);border-radius:8px;padding:12px}.hr-file p{margin:6px 0 12px}.hr-empty{padding:14px 18px}@media(max-width:760px){.hr-card .hr-body{padding:16px}.hr-card .company-tabs{overflow-x:auto}}
+
+/* ---- V11: контраст рамок полей (WCAG 2.2, 1.4.11 — не меньше 3:1) ---- */
+:root { --control-border: #7d849b; }
+[data-theme=dark] { --control-border: #6b7596; }
+input:where(:not([type=checkbox], [type=radio], :hover, :focus, [aria-invalid=true])),
+textarea:where(:not(:hover, :focus, [aria-invalid=true])),
+select:where(:not(:hover, :focus, [aria-invalid=true])),
+.field input:where(:not(:hover, :focus, [aria-invalid=true])),
+.field textarea:where(:not(:hover, :focus, [aria-invalid=true])),
+.field select:where(:not(:hover, :focus, [aria-invalid=true])),
+select:where(:not([multiple], [size], :hover, :focus, [aria-invalid=true])):not([multiple]):not([size]) { border-color: var(--control-border); }
+input:where(:hover:not(:disabled, :focus, [aria-invalid=true])),
+textarea:where(:hover:not(:disabled, :focus, [aria-invalid=true])) { border-color: var(--royal); }
+
+/* ---- V11: микроанимации. Только transform/opacity и цвет; денежные значения не интерполируются ---- */
+.stat-value { transition: none; }
+.panel, .stat { transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.stat:hover { box-shadow: var(--shadow-md); }
+tbody tr { transition: background-color var(--dur-fast) var(--ease); }
+.badge { transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.company-tabs button { transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.fz-region-track span { transform-origin: left; animation: fz-grow .5s var(--ease) both; }
+@keyframes fz-grow { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .stat, tbody tr, .badge, .company-tabs button { transition: none; }
+  .fz-region-track span { animation: none; }
+}

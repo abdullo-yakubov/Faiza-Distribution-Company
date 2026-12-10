@@ -99,3 +99,20 @@ Native-speaker review of the new Tajik strings: BLOCKED_EXTERNAL.
 1. Commit these changes after owner approval, push and check CI.
 2. Reconcile the requirement statuses in `REQUIREMENTS_MATRIX.md` with the role, notification, HR and contact changes.
 3. Financial stabilization: serialization conflicts under concurrent writes, with before/after measurements.
+
+## Checkpoint 2026-12-10 (2): write queue, input contrast, CI suites
+
+HR increment committed and pushed as `0114b26`. This checkpoint:
+
+- F-027: `SerializableRetry` runs money transactions one at a time inside the API process; Serializable isolation, row locks and retry are unchanged. **Effect not measured**: the benchmark run was not permitted in this session, so F-025/F-027/F-033 stay PARTIAL.
+- F-023: input, select and textarea borders use `--control-border` (target 3:1); short microanimations with `prefers-reduced-motion`. No browser or axe run.
+- CI: the eight `tests/v11-*.mjs` suites added to `.github/workflows/verify.yml`.
+
+| Check | Result |
+|---|---|
+| `dotnet build` | PASS, 0 warnings |
+| xUnit | PASS, 505/505 |
+| Frontend tests and build | PASS, 47/47 |
+| PostgreSQL API suites, browser E2E, benchmark | NOT RUN for this checkpoint |
+
+Next: `node tests/run-all.mjs`; `node tests/perf/v11-bench.mjs --db=faiza_distribution_perf_10k` before and after the write queue; check CI.
