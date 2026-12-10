@@ -4,7 +4,7 @@ Generated 2026-12-09 from project lockfiles and cached NuGet package metadata.
 
 UNVERIFIED means a package did not declare a license in the available metadata. This inventory does not establish deployment rights; retain bundled third-party notices.
 
-QuestPDF 2026.2.4 is source-available. Confirm the applicable license and deployment eligibility against the [official guide](https://www.questpdf.com/license/guide.html) before commercial use.
+QuestPDF 2026.2.4 is source-available. It is used under the Community license: on 2026-12-10 the owner confirmed that this is an educational project not used by a company. Check the [official guide](https://www.questpdf.com/license/guide.html) again before commercial use.
 
 | Package | Version | Declared license | Ecosystem |
 |---|---|---|---|
