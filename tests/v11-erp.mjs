@@ -174,6 +174,40 @@ try {
     assert.ok(orders.customers.some(c => c.id === client));
   });
 
+  // ---------- F-018: деньги — оплата отгрузки и возврат денег за возвращённый товар ----------
+  await test('Payment leg: cash receipt closes the shipment receivable, cash refund closes the return payable', async () => {
+    await expect('/categories', {method: 'POST', body: {name: 'Оплата V11', type: 'income'}}, 204);
+    await expect('/categories', {method: 'POST', body: {name: 'Возврат V11', type: 'expense'}}, 204);
+    const categories = await expect('/categories');
+    const ok = async (path, body) => {
+      const response = await request(path, {method: 'POST', body});
+      assert.ok(response.ok, `${path}: ${response.status}`);
+      return response.json();
+    };
+    await ok('/shifts/open', {cashboxId: box, date, openingBalance: '0.00'});
+    const pay = async (type, category, amount) => {
+      const draft = await ok('/operations', {cashboxId: box, date, type, amount, description: 'Расчёт V11', categoryId: categories.find(c => c.name === category).id,
+        counterpartyId: client, documentTypeId: null, requestKey: key()});
+      await ok(`/operations/${draft.id}/post`, {expectedVersion: draft.version});
+      return draft.id;
+    };
+    const debt = async debtId => (await expect('/settlements')).find(s => s.id === debtId);
+    const returned = (await expect(`${D}/shipments/${shipment.id}`, as(keeper))).returns[0];
+    // 4 шт. по 12.00 отгружено, 1 шт. возвращена.
+    const receivable = await debt(shipment.settlementId);
+    assert.deepEqual([receivable.direction, receivable.remaining], ['receivable', '48.00']);
+    const payable = await debt(returned.settlementId);
+    assert.deepEqual([payable.direction, payable.remaining], ['payable', '12.00']);
+
+    const receipt = await pay('income', 'Оплата V11', '48.00');
+    await ok(`/settlements/${receivable.id}/allocate`, {operationId: receipt, amount: '48.00'});
+    const refund = await pay('expense', 'Возврат V11', '12.00');
+    await ok(`/settlements/${payable.id}/allocate`, {operationId: refund, amount: '12.00'});
+    assert.equal((await debt(receivable.id)).status, 'paid');
+    assert.equal((await debt(payable.id)).status, 'paid');
+    assert.equal((await expect(`/cashboxes/${box}/balance`)).balance, '36.00');
+  });
+
   await test('Trips: shipments are added only before departure; the trip list is paged and searchable', async () => {
     const extra = await act(manager, await act(manager, await newOrder(manager, 1), 'confirm'), 'reserve');
     const second = await expect(`${D}/sales-orders/${extra.id}/shipments`, {method: 'POST', ...as(keeper), body: {requestKey: key(), date, lines: null}}, 201);
