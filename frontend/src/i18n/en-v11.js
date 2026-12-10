@@ -33,5 +33,14 @@ export const enV11 = {
   "Версия системы": "System version",
   "Часовой пояс": "Time zone",
   "Филиалы в системе": "Branches in the system",
-  "О компании": "About the company"
+  "О компании": "About the company",
+  'Нет данных за выбранный период.': 'No data for the selected period.',
+  'Остальные статьи': 'Other items',
+  'Доли статей в расходах периода': 'Share of each item in period expenses',
+  'Всего расходов': 'Total expenses',
+  'От прихода к чистому потоку': 'From income to net cash flow',
+  'Каждая статья расходов уменьшает приход периода': 'Each expense item reduces the income of the period',
+  'Остатки по филиалам': 'Balances by branch',
+  'От большего к меньшему': 'Largest first',
+  'Непогашенные суммы: кто должен компании и кому должна компания': 'Outstanding amounts: who owes the company and whom the company owes',
 };
