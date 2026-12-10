@@ -179,8 +179,11 @@ try {
     await expect('/categories', {method: 'POST', body: {name: 'Оплата V11', type: 'income'}}, 204);
     await expect('/categories', {method: 'POST', body: {name: 'Возврат V11', type: 'expense'}}, 204);
     const categories = await expect('/categories');
+    // Администратор не выполняет денежные операции (разделение обязанностей) — их проводит бухгалтер.
+    await expect('/shifts/open', {method: 'POST', body: {cashboxId: box, date, openingBalance: '0.00'}}, 403);
+    const accountant = await api.employee(['accountant'], [box]);
     const ok = async (path, body) => {
-      const response = await request(path, {method: 'POST', body});
+      const response = await request(path, {method: 'POST', body, ...as(accountant)});
       assert.ok(response.ok, `${path}: ${response.status}`);
       return response.json();
     };
