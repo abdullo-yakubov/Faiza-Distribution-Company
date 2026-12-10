@@ -1,10 +1,10 @@
 # CLAUDE.md
 
-Для V10 действуют [AGENTS.md](AGENTS.md), [ТЗ V10](docs/v10/MASTER_TECHNICAL_SPECIFICATION.md) и [отчёт приёмки](docs/v10/FINAL_READINESS_REPORT.md). Проекты, сборки и пространства имён — `FaizaDistribution.*`. Идентификаторы `FaizaCash` в Data Protection, JWT и томах Compose сохранены для совместимости (README, раздел «Совместимость»). Единые команды: `npm run setup | dev | stop | build | test:all | verify`.
+Для выпуска 1.0.0 (внутренний этап V11) действуют [AGENTS.md](AGENTS.md), [требования и статусы](docs/v11/REQUIREMENTS_MATRIX.md) и [известные ограничения](docs/v11/KNOWN_LIMITATIONS.md). Проекты, сборки и пространства имён — `FaizaDistribution.*`. Идентификаторы `FaizaCash` в Data Protection, JWT и томах Compose сохранены для совместимости (README, раздел «Совместимость»). Единые команды: `npm run setup | dev | stop | build | test:all | verify`.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-FAIZA Distribution Company (Enterprise Management System, v10.1.2, formerly Faiza Cash) is a diploma project: cash, finance and distribution management for ООО «Фаиза» (Tajikistan, currency TJS, time zone Asia/Dushanbe). The user communicates in Russian; the UI is Russian with a Tajik translation. Current requirements are in `docs/v10/MASTER_TECHNICAL_SPECIFICATION.md`; `docs/TZ.md` (V8.0), `docs/v8.1/` and `docs/v9/` are historical. README, architecture, security matrix and testing notes are in `README.md` and `docs/`.
+FAIZA Distribution Company (Enterprise Management System, release 1.0.0, formerly Faiza Cash) is a diploma project: cash, finance and distribution management for ООО «Фаиза» (Tajikistan, currency TJS, time zone Asia/Dushanbe). The user communicates in Russian; the UI is Russian with Tajik and English translations. Current statuses are in `docs/v11/`; `docs/TZ.md` (V8.0), `docs/v8.1/`, `docs/v9/` and `docs/v10/` are historical. README, architecture, security matrix and testing notes are in `README.md` and `docs/`.
 
 ## Commands
 
@@ -42,7 +42,7 @@ Frontend (`frontend/src`, React 19 + Vite, plain JSX): `app/App.jsx` holds the s
 
 ## Conventions that tests enforce
 
-- Every Russian UI string must be wrapped in `t('...')` and have a Tajik entry in `frontend/src/i18n/tg.js` (or `tg-finance.js`, spread into it); `frontend/tests/i18n.test.js` fails on unwrapped Cyrillic or missing keys.
+- Every Russian UI string must be wrapped in `t('...')` and have Tajik (`frontend/src/i18n/tg*.js`) and English (`en*.js`) entries; `frontend/tests/i18n.test.js` fails on unwrapped Cyrillic or missing keys.
 - Every `T("...")` string in `PdfReport.cs`, `ReportEndpoints.cs`, `RepresentativeReportEndpoints.cs` and `ShiftReportEndpoints.cs` needs a Tajik entry in `Application/Services/Texts.cs` (`TextsTests`).
 - CSV cells go through `ReportEndpoints.Cell` / `Csv.File` (formula-injection guard); exports are capped at 10 000 rows (413).
 - Backend files mix LF and CRLF line endings; keep each file's existing style.

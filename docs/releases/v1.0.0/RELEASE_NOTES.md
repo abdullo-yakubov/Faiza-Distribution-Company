@@ -6,14 +6,16 @@ FAIZA Distribution Company is presented as the first official stable release of 
 
 ## Included implementation
 
-- Clean Architecture and modular monolith boundaries
-- Cash management and financial ledger safeguards
-- Financial period controls
-- CRM isolation and ERP workspaces
-- PostgreSQL migrations and backup tooling
-- Authentication fallback policy and server-side authorization
-- React 19 / Vite frontend
-- Docker Compose and GitHub Actions verification
+- Cash management with an immutable ledger, financial periods, transfer approvals and numbering control
+- Sales, warehouse, logistics, marketing, CRM and HR workspaces
+- Role dashboards and charts; Russian, Tajik and English interface; light, dark and system themes
+- Server-side authorization, two-factor sign-in, branch isolation, read-only local AI assistant
+- PostgreSQL migrations, 3-2-1 backup tooling, metrics and alert rules
+- Clean modular monolith on .NET 10 and React 19; Docker Compose and GitHub Actions verification
+
+## Known limitations
+
+See [known limitations](../../v11/KNOWN_LIMITATIONS.md). This is an educational (diploma) release, not a production deployment.
 
 ## Development mapping
 
