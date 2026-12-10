@@ -59,6 +59,8 @@ const routes = {
   '/distribution/stock': page([]), '/distribution/stock-documents': page([]),
   '/distribution/stock/lots': [[1, 'Сок яблочный 1 л', 'L-2026-114', 480], [2, 'Вода питьевая 0,5 л', 'L-2026-120', 1260], [3, 'Печенье овсяное', 'L-2026-098', 75]]
     .map(([id, product, lotNumber, onHand]) => ({balanceId: id, productId: id, lotId: id, locationId: 1, product, lotNumber, onHand, available: onHand, state: 'available', zone: 'A', location: 'A-0' + id, expiryDate: day(-40 * id), expiry: 'ok'})),
+  '/distribution/stock/alerts': {warningDays: 30, expiredLots: 1, expiringLots: 4, draftDocuments: 2, inTransitDocuments: 0, activeReservations: 3},
+  '/distribution/sales-orders': page([]), '/distribution/shipments': page([]), '/distribution/trips': page([]),
   '/users': page([]),'/approvals': page([]), '/audit': page([]), '/backups/status': {lastSuccessfulAt: new Date().toISOString()}
 };
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json'};

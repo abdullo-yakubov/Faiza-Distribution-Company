@@ -52,4 +52,6 @@ export const enV11 = {
   "Посчитано строк": "Rows counted",
   "С расхождением": "With a difference",
   "По учёту": "In the books",
+  'Продажи, склад и доставка': 'Sales, stock and delivery',
+  'Состояние на сейчас по всем доступным вам филиалам. Фильтры периода на эти числа не влияют.': 'Current state across all branches available to you. Period filters do not affect these numbers.'
 };

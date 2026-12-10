@@ -6,6 +6,7 @@ import {api} from '../services/api.js';
 import {dateText} from '../utils/format.js';
 import {t} from '../i18n/index.js';
 import {StatusBadge} from '../components/StatusBadge.jsx';
+import {TileStrip,operationTiles} from '../components/RoleDashboard.jsx';
 
 const money=(value,c='TJS')=>{
   const raw=String(value??0),negative=raw.startsWith('-'),[whole='0',fraction='']=raw.replace(/^-/, '').split('.');
@@ -43,7 +44,7 @@ function Delta({now,before,invert=false}){
 }
 function Loading(){return <div className="v5-skeleton" role="status" aria-label={t('Загрузка')}><i/><i/><i/></div>}
 
-export function DashboardPage({onDocument,currency='TJS',boxes=[],categories=[],parties=[]}){
+export function DashboardPage({onDocument,currency='TJS',boxes=[],categories=[],parties=[],roles=[],onGo}){
   const [result,setResult]=useState(null),[previous,setPrevious]=useState(null),[signals,setSignals]=useState(null);
   const [reduceMotion,setReduceMotion]=useState(()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false);
   const [f,setF]=useState({from:presets.month30().from,to:presets.month30().to,branchId:'',cashboxId:'',categoryId:'',counterpartyId:''});
@@ -142,6 +143,10 @@ export function DashboardPage({onDocument,currency='TJS',boxes=[],categories=[],
       {d.warnings?.length?<ul>{d.warnings.map((item,index)=><li key={item.code+':'+index}>{item.message}{item.amount!=null&&<strong>{money(item.amount,currency)}</strong>} {item.cashboxId && <a href={routeHash({page:"operations",box:item.cashboxId,from:f.from,to:f.to,status:"posted"})}>{t('Документы кассы')}</a>}{['shift_discrepancy','stale_shift'].includes(item.code) && <a href="#/shifts">{t('Кассовые смены')}</a>}{item.code==="backup_failed" && <a href="#/backups">{t('Резервные копии')}</a>}{item.code==="overdue_debt" && <a href="#/debts">{t('Задолженности')}</a>}</li>)}</ul>:<p className="muted">{t('В выбранных кассах и периоде отклонений не обнаружено.')}</p>}
     </section>
     </div>
+    <section aria-labelledby="dashboard-operations-title">
+      <div className="fz-section-head"><h2 id="dashboard-operations-title">{t('Продажи, склад и доставка')}</h2><p className="muted">{t('Состояние на сейчас по всем доступным вам филиалам. Фильтры периода на эти числа не влияют.')}</p></div>
+      <TileStrip wanted={operationTiles} roles={roles} onGo={onGo} label={t('Продажи, склад и доставка')}/>
+    </section>
     <BalanceChart rows={d.balanceTrend||[]} currency={currency} motion={!reduceMotion}/>
     <div className="fz-grid fz-grid-wide">
       <CashflowChart rows={d.cashflow||[]} currency={currency} motion={!reduceMotion}/>

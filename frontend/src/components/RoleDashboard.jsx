@@ -63,8 +63,15 @@ export const roleTiles = {
   hr: ['employees']
 };
 
+// Панель руководителя: продажи, доставка, склад и согласования теми же плитками.
+export const operationTiles = ['draftOrders', 'toShip', 'inDelivery', 'activeTrips', 'belowMin', 'expired', 'expiring', 'approvals'];
+
 export function RoleDashboard({roles = [], onGo}) {
-  const keys = [...new Set(roles.flatMap(role => roleTiles[role] || []))].filter(key => canSee(tiles[key][1], roles)).slice(0, 8);
+  return <TileStrip wanted={[...new Set(roles.flatMap(role => roleTiles[role] || []))]} roles={roles} onGo={onGo} label={t('Показатели на сегодня')}/>;
+}
+
+export function TileStrip({wanted, roles = [], onGo, label: title}) {
+  const keys = wanted.filter(key => canSee(tiles[key][1], roles)).slice(0, 8);
   const [values, setValues] = useState({});
   const signature = keys.join(',');
   useEffect(() => {
@@ -83,7 +90,7 @@ export function RoleDashboard({roles = [], onGo}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
   if (!keys.length) return null;
-  return <section className="fz-kpis fz-role-kpis" aria-label={t('Показатели на сегодня')}>
+  return <section className="fz-kpis fz-role-kpis" aria-label={title}>
     {keys.map(key => {
       const [label, page] = tiles[key];
       const item = values[key];
