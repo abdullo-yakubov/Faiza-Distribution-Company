@@ -4,7 +4,7 @@ namespace FaizaDistribution.Infrastructure.Settings;
 public sealed class SecuritySettings
 {
     public const string SectionName = "Security";
-    public const string AllRoles = "admin,accountant,cashier,manager,auditor";
+    public const string AllRoles = "admin,accountant,cashier,manager,auditor,treasurer";
     private string? _twoFactorRoles;
 
     /// <summary>Every employee in <see cref="TwoFactorRoles"/> must set up a second factor before working.</summary>

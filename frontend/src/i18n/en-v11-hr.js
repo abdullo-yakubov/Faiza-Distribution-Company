@@ -82,4 +82,8 @@ export const enV11Hr = {
   "Позвонить на основной номер": "Call primary number",
   "Позвонить на дополнительный номер": "Call secondary number",
   "Не заполнены контактные телефоны.": "Contact phone numbers are missing.",
+  "Должность, роли и контакты назначает администрация в кадровой карточке.": "Management assigns the position, roles, and contacts in the HR record.",
+  "Данные о работе": "Employment details", "Место проживания": "Home address", "Адрес и телефоны доступны только администрации и кадровой службе.": "Address and phone numbers are available only to management and HR.",
+  "Город *": "City *", "Улица *": "Street *", "Дом *": "Building *", "Квартира": "Apartment", "Город": "City", "Улица": "Street", "Дом": "Building", "Прежний адрес": "Previous address",
+  "Должность *": "Position *", "Укажите город, улицу и дом; квартиру можно оставить пустой.": "Enter the city, street, and building; apartment is optional.",
 };

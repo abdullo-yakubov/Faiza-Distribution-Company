@@ -225,11 +225,11 @@ try {
     await create(doc('writeoff', whA, [line({unitQuantity: 1, locationId: a1})], {reason: 'Без партии'}), keeper, 400);
     assert.equal(sql(`SELECT count(*) FROM "DistStockBalances" WHERE "OnHand" < 0`), '0');
   });
-  await test('Profiles: ERP-only employees edit their own profile and see colleague photos, but not the user directory', async () => {
+  await test('Profiles: ERP-only employees cannot edit their role and see colleague photos, but not the user directory', async () => {
     for (const user of [keeper, salesRep]) {
       const profile = await expect('/profile', as(user));
       assert.equal(profile.login, user.login);
-      await expect('/profile', {method: 'PUT', ...as(user), body: {position: 'Сотрудник склада (синт.)', phone: '+992 00 000-00-00'}}, 204);
+      await expect('/profile', {method: 'PUT', ...as(user), body: {position: 'Director', phone: '+992 00 000-00-00'}}, 403);
       const png = pngImage(64, 64);
       const upload = await fetch(testBase + '/api/profile/avatar', {method: 'PUT', body: png, headers: {'Content-Type': 'image/png', 'X-Faiza-Request': '1', Authorization: 'Bearer ' + user.token}});
       assert.ok([200, 204].includes(upload.status), 'avatar upload: ' + upload.status + ' ' + await upload.text());

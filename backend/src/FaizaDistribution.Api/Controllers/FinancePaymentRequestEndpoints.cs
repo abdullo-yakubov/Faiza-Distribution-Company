@@ -21,7 +21,7 @@ public static partial class ApiEndpoints
             (page, pageSize) = (Math.Max(1, page), Math.Clamp(pageSize, 1, 100));
             var total = await query.CountAsync(ctx.RequestAborted);
             var rows = await query.OrderBy(r => r.Status == "pending_approval" ? 0 : 1).ThenByDescending(r => r.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ctx.RequestAborted);
-            var approver = ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager) || ctx.User.IsInRole("director");
+            var approver = ctx.User.IsInRole(Accountant) || ctx.User.IsInRole(Manager) || ctx.User.IsInRole("director") || ctx.User.IsInRole("cfo");
             return Results.Ok(new { page, pageSize, total, items = rows.Select(r => new { request = PaymentRequestService.View(r), canDecide = approver && r.Status == "pending_approval" && r.CreatedBy != me }) });
         });
 
@@ -49,15 +49,17 @@ public static partial class ApiEndpoints
             return Results.Ok(PaymentRequestService.View(await requests.Update(id, expectedVersion, x, ctx.UserId(), ctx.RequestAborted)));
         });
 
-        g.MapPost("/{id:long}/{action:regex(^(submit|approve|reject|cancel|post)$)}", [Authorize(Roles = Admin + "," + Accountant + "," + Manager + ",director")]
+        g.MapPost("/{id:long}/{action:regex(^(submit|approve|reject|cancel|post)$)}", [Authorize(Roles = Admin + "," + Accountant + "," + Manager + ",director,cfo,treasurer")]
             async (long id, string action, PaymentRequestActionInput x, HttpContext ctx, CashDb db, ICashboxAccess access, PaymentRequestService requests) =>
         {
             var accountId = await db.PaymentRequests.Where(r => r.Id == id).Select(r => (long?)r.BankAccountId).SingleOrDefaultAsync(ctx.RequestAborted);
             if (accountId is null) return Results.NotFound();
             await RequireAccount(accountId.Value, ctx, db, access);
             var writer = ctx.User.IsInRole(Admin) || ctx.User.IsInRole(Accountant);
-            if (action is "submit" or "cancel" or "post" && !writer) return Results.Problem("Действие доступно бухгалтеру.", statusCode: 403);
-            var roles = new[] { Admin, Accountant, Manager, "director" }.Where(ctx.User.IsInRole).ToArray();
+            if (action is "submit" or "cancel" && !writer) return Results.Problem("Действие доступно бухгалтеру.", statusCode: 403);
+            if (action == "post" && !writer && !ctx.User.IsInRole("treasurer")) return Results.Problem("Действие доступно бухгалтеру или казначею.", statusCode: 403);
+            var roles = new[] { Admin, Accountant, Manager, "director", "cfo" }.Where(ctx.User.IsInRole).ToArray();
+            if (action is "approve" or "reject" && roles.Length == 0) return Results.Problem("Согласуют бухгалтер или руководитель.", statusCode: 403);
             var (me, ct) = (ctx.UserId(), ctx.RequestAborted);
             var request = action switch
             {

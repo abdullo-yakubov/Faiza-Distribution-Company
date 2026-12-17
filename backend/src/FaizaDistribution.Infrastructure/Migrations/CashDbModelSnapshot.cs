@@ -1722,6 +1722,62 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.Delegation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FromUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ToUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("FromUserId");
+
+                    b.HasIndex("ToUserId", "EndsAt");
+
+                    b.ToTable("Delegations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Delegations_Period", "\"EndsAt\" > \"StartsAt\" AND \"FromUserId\" <> \"ToUserId\"");
+                        });
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.DeliveryTrip", b =>
                 {
                     b.Property<long>("Id")
@@ -1800,6 +1856,48 @@ namespace FaizaDistribution.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_DistDeliveryTrips_Odometer", "\"EndOdometer\" IS NULL OR \"StartOdometer\" IS NULL OR \"EndOdometer\" >= \"StartOdometer\"");
 
                             t.HasCheckConstraint("CK_DistDeliveryTrips_Status", "\"Status\" IN ('planned','loading','in_progress','completed','cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.Department", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<long?>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ParentId");
+
+                    b.ToTable("Departments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Departments_Parent", "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");
                         });
                 });
 
@@ -2659,6 +2757,72 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.ToTable("NumberSequences");
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.Objective", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Current")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<long?>("DepartmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Target")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("Objectives", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Objectives_Values", "\"Target\" > 0 AND \"Current\" >= 0 AND \"Level\" IN ('company','department') AND \"Status\" IN ('active','achieved','cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.OperationApproval", b =>
                 {
                     b.Property<long>("Id")
@@ -2696,6 +2860,40 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.ToTable("Approvals", t =>
                         {
                             t.HasCheckConstraint("CK_OperationApprovals_Action", "\"Action\" IN ('submitted','approved','rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.OrgAssignment", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("DepartmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ManagerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("PositionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("ManagerId");
+
+                    b.HasIndex("PositionId");
+
+                    b.ToTable("OrgAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OrgAssignments_Manager", "\"ManagerId\" IS NULL OR \"ManagerId\" <> \"UserId\"");
                         });
                 });
 
@@ -3152,6 +3350,40 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.Position", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<long>("DepartmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("DepartmentId");
+
+                    b.ToTable("Positions", (string)null);
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.PriceList", b =>
                 {
                     b.Property<long>("Id")
@@ -3424,6 +3656,9 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Property<DateOnly>("OrderDate")
                         .HasColumnType("date");
 
+                    b.Property<long?>("PurchaseRequestId")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("RequestKey")
                         .HasColumnType("uuid");
 
@@ -3442,6 +3677,10 @@ namespace FaizaDistribution.Infrastructure.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("PurchaseRequestId")
+                        .IsUnique()
+                        .HasFilter("\"PurchaseRequestId\" IS NOT NULL");
 
                     b.HasIndex("SupplierId");
 
@@ -3492,6 +3731,92 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.ToTable("DistPurchaseOrderLines", null, t =>
                         {
                             t.HasCheckConstraint("CK_DistPurchaseOrderLines_Quantity", "\"OrderedQuantity\" > 0 AND \"ReceivedQuantity\" >= 0 AND \"ReceivedQuantity\" <= \"OrderedQuantity\"");
+                        });
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.PurchaseRequest", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<long>("BranchId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("DelegatedFrom")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Justification")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly?>("NeededBy")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("RequestKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long?>("SupplierId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("Number")
+                        .IsUnique();
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex("CreatedBy", "RequestKey")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "BranchId");
+
+                    b.ToTable("PurchaseRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PurchaseRequests_Values", "\"Amount\" > 0 AND \"Status\" IN ('draft','pending','approved','rejected','cancelled') AND (\"DecidedBy\" IS NULL OR \"DecidedBy\" <> \"CreatedBy\")");
                         });
                 });
 
@@ -5466,6 +5791,26 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Navigation("CustomerReturn");
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.Delegation", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ToUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.DeliveryTrip", b =>
                 {
                     b.HasOne("FaizaDistribution.Domain.Branch", null)
@@ -5495,6 +5840,19 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Navigation("Driver");
 
                     b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.Department", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FaizaDistribution.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("FaizaDistribution.Domain.DocumentSequence", b =>
@@ -5674,6 +6032,20 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Navigation("Campaign");
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.Objective", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.OperationApproval", b =>
                 {
                     b.HasOne("FaizaDistribution.Domain.User", null)
@@ -5685,6 +6057,31 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.HasOne("FaizaDistribution.Domain.CashOperation", null)
                         .WithMany()
                         .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.OrgAssignment", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FaizaDistribution.Domain.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -5825,6 +6222,15 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.Position", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.Product", b =>
                 {
                     b.HasOne("FaizaDistribution.Domain.Brand", "Brand")
@@ -5901,6 +6307,11 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("FaizaDistribution.Domain.PurchaseRequest", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FaizaDistribution.Domain.Counterparty", "Supplier")
                         .WithMany()
                         .HasForeignKey("SupplierId")
@@ -5935,6 +6346,26 @@ namespace FaizaDistribution.Infrastructure.Migrations
                     b.Navigation("Product");
 
                     b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.PurchaseRequest", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.Counterparty", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("FaizaDistribution.Domain.RefreshToken", b =>

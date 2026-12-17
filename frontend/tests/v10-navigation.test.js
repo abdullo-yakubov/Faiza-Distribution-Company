@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {canSee, sectionRoles} from '../src/app/access.js';
+import {canSee, moduleRoles, sectionRoles} from '../src/app/access.js';
 import {pages, readRoute} from '../src/utils/route.js';
 
 // Пункты меню читаются из исходника Shell.jsx: модуль содержит JSX и не импортируется в node:test.
@@ -12,7 +12,7 @@ const v10 = ['banks', 'budgets', 'catalog', 'purchases', 'products', 'stock', 's
 test('every menu item has a route and a role rule, and no section is listed twice', () => {
   assert.ok(menu.length >= 28);
   assert.deepEqual(menu.filter(id => !pages.includes(id)), []);
-  assert.deepEqual(menu.filter(id => !sectionRoles[id]), []);
+  assert.deepEqual(menu.filter(id => !sectionRoles[id] && !moduleRoles[id]), []);
   assert.equal(new Set(menu).size, menu.length);
   for (const id of v10) assert.equal(readRoute('#/' + id).page, id);
 });

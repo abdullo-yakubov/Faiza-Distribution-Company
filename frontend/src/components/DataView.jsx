@@ -91,6 +91,7 @@ export function DataView({state, onRetry, columns, title, hint, empty, searchPla
       !visible.length ? <><Empty text={search ? t('По запросу ничего не найдено. Измените условия поиска.') : (empty ?? t('Нет записей.'))}/>
         {paged && paged.page > 1 && <div className="table-footer"><span>{records(paged.total ?? 0)}</span><Pager page={paged.page} pageSize={paged.pageSize} total={Math.max(paged.total ?? 0, (paged.page - 1) * paged.pageSize + 1)} onPage={paged.setPage}/></div>}</> :
       <>
+        {paged && paged.total != null && <div className="table-footer fz-table-footer-top"><span>{records(paged.total)}</span><Pager page={paged.page} pageSize={paged.pageSize} total={paged.total} onPage={paged.setPage}/></div>}
         <div className="table-scroll" tabIndex={0} role="region" aria-label={title || t('Таблица')}><table className="fz-table">{title && <caption className="sr-only">{title}</caption>}
           <thead><tr>{columns.map(c => <th key={c.key} scope="col" className={c.numeric ? 'numeric' : undefined}>{c.label}</th>)}</tr></thead>
           <tbody>{visible.map(row => <tr key={rowKey(row)} className={onRow ? 'fz-row-link' : undefined} onClick={onRow ? () => onRow(row) : undefined}>

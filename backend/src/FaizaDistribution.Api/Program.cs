@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddApiServices();
 builder.AddObservability();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHostedService<FaizaDistribution.Api.ActivityRetentionService>();
 
 var app = builder.Build();
 app.UseObservability();

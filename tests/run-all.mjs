@@ -14,6 +14,7 @@ const commands=[
  [process.execPath,['tests/v81.mjs']],
  [process.execPath,['tests/v10.mjs']],
  [process.execPath,['tests/v101.mjs']],
+ [process.execPath,['tests/v101-enterprise.mjs']],
  [process.execPath,['tests/v1011.mjs']],
  [process.execPath,['tests/v1012.mjs']],
  [process.execPath,['tests/v11-performance.mjs']],
@@ -23,7 +24,8 @@ const commands=[
  [process.execPath,['tests/v11-isolation.mjs']],
  [process.execPath,['tests/v11-notifications.mjs']],
  [process.execPath,['tests/v11-roles.mjs']],
- [process.execPath,['tests/v11-hr.mjs']]
+ [process.execPath,['tests/v11-hr.mjs']],
+ [process.execPath,['tests/v12-activity.mjs']]
 ];
 for(const [command,args] of commands){
  const code=await new Promise((resolve,reject)=>{const child=spawn(command,args,{stdio:'inherit',shell:command.endsWith('.cmd')});child.on('error',reject);child.on('exit',resolve);});

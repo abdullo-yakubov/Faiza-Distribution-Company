@@ -6,8 +6,8 @@ import {rolesText} from '../src/utils/format.js';
 const sections = Object.keys(sectionRoles);
 const visible = roles => sections.filter(page => canSee(page, roles));
 
-test('hr sees only the HR section and the profile page', () => {
-  assert.deepEqual(visible(['hr']).sort(), ['hr', 'security']);
+test('hr sees HR, personal activity, and security', () => {
+  assert.deepEqual(visible(['hr']).sort(), ['activity', 'hr', 'security']);
   assert.equal(homePage(['hr']), 'hr');
   assert.equal(erpOnly(['hr']), true);
   for (const role of ['cashier', 'accountant', 'manager', 'auditor', 'storekeeper']) assert.equal(canSee('hr', [role]), false, role);

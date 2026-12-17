@@ -87,7 +87,7 @@ try {
     stdio: ['ignore', log, log]
   });
   let ready = false;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 240; i++) {
     if (server.exitCode !== null) throw new Error('Test API exited during startup; inspect .runtime/ledger-server.log');
     try { ready = (await fetch(base + '/health', {signal: AbortSignal.timeout(1000)})).ok; } catch {}
     if (ready) break;

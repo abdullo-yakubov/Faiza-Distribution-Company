@@ -149,8 +149,8 @@ try {
     for (const [index, value] of ['E2E', 'Учебный филиал', 'Душанбе'].entries()) await dialog.locator('input:not([type=checkbox])').nth(index).fill(value);
     await save();
     await add('cashboxes', {name: 'Касса учебного филиала', code: 'EDU', branchId: {label: 'Учебный филиал'}, balanceLimit: '5000'});
-    await add('users', {fullName: 'Кассир Учебный', login: 'kassir', password: 'Temporary-pass-1', phone: '+992900000001', phone2: '+992900000002', roles: ['cashier']});
-    await add('users', {fullName: 'Представитель Учебный', login: 'predstavitel', password: 'Temporary-pass-2', phone: '+992900000003', phone2: '+992900000004', roles: ['manager']});
+    await add('users', {fullName: 'Кассир Учебный', login: 'kassir', password: 'Temporary-pass-1', phone: '+992900000001', phone2: '+992900000002', position: 'Кассир', addressCity: 'Душанбе', addressStreet: 'Рудаки', addressBuilding: '1', roles: ['cashier']});
+    await add('users', {fullName: 'Представитель Учебный', login: 'predstavitel', password: 'Temporary-pass-2', phone: '+992900000003', phone2: '+992900000004', position: 'Представитель', addressCity: 'Душанбе', addressStreet: 'Рудаки', addressBuilding: '2', roles: ['manager']});
     await button('Выдать доступ к кассе').click();
     await dialog.locator('[name=userId]').selectOption({label: 'Кассир Учебный'});
     await dialog.locator('[name=cashboxId]').selectOption({label: 'Касса учебного филиала'});
@@ -363,7 +363,7 @@ try {
   assert.deepEqual(problems, []);
   console.log('Рабочий день пройден в браузере.');
 } catch (error) {
-  console.error('FAIL ' + error.message);
+  console.error('FAIL ' + current + ': ' + error.message + ' URL=' + page.url());
   // В GitHub Actions причина видна в аннотациях без доступа к журналу.
   if (process.env.GITHUB_ACTIONS) console.log('::error title=e2e::' + (current + ': ' + error.message).slice(0, 1500).replaceAll('%', '%25').replaceAll('\n', '%0A'));
   await page.screenshot({path: '.runtime/e2e-failure.png'}).catch(() => {});

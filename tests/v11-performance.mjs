@@ -77,7 +77,7 @@ try {
     stdio: ['ignore', log, log]
   });
   let ready = false;
-  for (let i = 0; i < 100 && !ready; i++) {
+  for (let i = 0; i < 240 && !ready; i++) {
     if (server.exitCode !== null) throw new Error('Test API exited during startup; inspect .runtime/v11-performance-server.log');
     try { ready = (await fetch(testBase + '/health', {signal: AbortSignal.timeout(1000)})).ok; } catch {}
     if (!ready) await new Promise(resolve => setTimeout(resolve, 250));

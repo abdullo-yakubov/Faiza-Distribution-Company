@@ -1,2 +1,2 @@
-// Fictional contact numbers for test accounts: POST /api/users requires two different +992 numbers.
-export const phones = {phone: '+992000000001', phone2: '+992000000002'};
+// Fictional employee onboarding details shared by API test accounts.
+export const phones = {phone: '+992000000001', phone2: '+992000000002', position: 'Test employee', addressCity: 'Dushanbe', addressStreet: 'Test street', addressBuilding: '1'};

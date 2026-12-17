@@ -126,7 +126,9 @@ app.MapGet("/api/auth/permissions", [Authorize] async (HttpContext ctx, CashDb d
 {
     var roles = await db.UserRoles.AsNoTracking().Where(x => x.UserId == ctx.UserId()).Select(x => x.Role.Code).ToListAsync(ctx.RequestAborted);
     ctx.Response.Headers.CacheControl = "no-store";
-    return Results.Ok(PermissionCatalog.For(roles, security.Value.SeparateAdminDuties));
+    // A delegated right opens its page too; ERP-only accounts stay limited by ErpRoles whatever was delegated.
+    var delegated = ErpRoles.ErpOnly(roles) ? [] : (await PermissionAccess.Delegations(db, ctx.UserId(), ctx.RequestAborted)).Select(x => x.Permission);
+    return Results.Ok(PermissionCatalog.For(roles, security.Value.SeparateAdminDuties, delegated));
 }).RequireRateLimiting(RateLimitPolicies.Session);
 app.MapPost("/api/auth/change-password", [Authorize] async (PasswordDto input, HttpContext ctx, CashDb db, Audit audit, RecoveryMail mail, TokenIssuer tokens) =>
 {
@@ -167,6 +169,7 @@ app.MapPost("/api/auth/lock", [Authorize] async (HttpContext ctx, CashDb db, Aud
     var sid = ctx.SessionId() ?? throw new BusinessException("Сеанс не найден.", 401);
     var now = DateTime.UtcNow;
     var changed = await db.Sessions.Where(x => x.Id == sid && x.LockedAt == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.LockedAt, now), ctx.RequestAborted);
+    if (changed > 0) await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"EmployeeActivityCursor\" SET \"LastPulseAt\"={now.AddMinutes(-2)} WHERE \"UserId\"={ctx.UserId()}", ctx.RequestAborted);
     if (changed > 0) await audit.Add(ctx.UserId(), "session_locked", "user", null, new { sessionId = sid, manual = true });
     return Results.NoContent();
 });
@@ -192,6 +195,7 @@ app.MapPost("/api/auth/unlock", [Authorize] async (UnlockInput input, HttpContex
     }
     (session.LockedAt, session.UnlockFailures, session.LastActivityAt) = (null, 0, DateTime.UtcNow);
     await db.SaveChangesAsync(ctx.RequestAborted);
+    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"EmployeeActivityCursor\" SET \"LastPulseAt\"={DateTime.UtcNow.AddMinutes(-2)} WHERE \"UserId\"={user.Id}", ctx.RequestAborted);
     await audit.Add(user.Id, "session_unlocked", "user", null, new { sessionId = sid });
     await tx.CommitAsync(ctx.RequestAborted);
     return Results.NoContent();

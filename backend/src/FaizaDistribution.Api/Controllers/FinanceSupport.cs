@@ -8,7 +8,7 @@ namespace FaizaDistribution.Api;
 /// <summary>Общие правила доступа V10 (агент 02): филиал счёта определяет, кто его видит.</summary>
 public static partial class ApiEndpoints
 {
-    const string FinanceReaders = Admin + "," + Accountant + "," + Manager + "," + Auditor;
+    const string FinanceReaders = Admin + "," + Accountant + "," + Manager + "," + Auditor + ",treasurer";
     const string FinanceWriters = Admin + "," + Accountant;
     const int MaxFinanceExportRows = 10000;
 

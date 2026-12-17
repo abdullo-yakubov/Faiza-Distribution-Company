@@ -7,6 +7,13 @@ namespace FaizaDistribution.UnitTests;
 
 public class HrRulesTests
 {
+    [Fact]
+    public void EmployeeAddressRequiresCityStreetAndBuilding()
+    {
+        Assert.Equal("г. Душанбе, ул. Рудаки, д. 7, кв. 12", HrRules.FormatAddress(" Душанбе ", " Рудаки ", " 7 ", " 12 "));
+        Assert.Null(HrRules.FormatAddress(null, "Рудаки", "7", null));
+        Assert.Null(HrRules.FormatAddress("Душанбе", "bad, street", "7", null));
+    }
     static readonly DateOnly Today = new(2026, 12, 9);
     static EmployeeProfileInput Input(string? phone = null, string? passport = null, string? taxId = null, string? salary = null, DateOnly? birth = null, string? status = null, string? reason = null, DateOnly? hire = null, DateOnly? dismissed = null)
         => new(birth, phone, null, null, null, null, null, null, passport, taxId, salary, "Кассир", null, null, hire, null, status, dismissed, reason, null, null, null);

@@ -26,7 +26,8 @@ public static partial class ApiEndpoints
 
     /// <summary>
     /// Права на кадровые данные. Запись — «Кадры» и супер-администратор; полное чтение (паспорт, ИНН, оклад, отпуска) — они же и директор;
-    /// трудовые поля без чувствительных данных — ещё администратор и руководитель филиала (только своего). Свою карточку читает каждый.
+    /// трудовые поля без чувствительных данных — ещё администратор и руководитель филиала (только своего).
+    /// Сотрудник видит в своей карточке только трудовые поля; личные телефоны и адрес доступны кадровым ролям.
     /// </summary>
     sealed record HrAccess(bool Write, bool Full, bool Employment, bool BranchLimited);
 
@@ -43,7 +44,8 @@ public static partial class ApiEndpoints
     {
         var rights = HrRights(ctx);
         var self = userId == ctx.UserId();
-        if (rights.Full || self) return (rights, self, true);
+        if (rights.Full) return (rights, self, true);
+        if (self) return (rights, true, false);
         if (!rights.Employment) throw new BusinessException("Нет доступа к кадровой карточке.", 403);
         if (rights.BranchLimited)
         {
@@ -218,8 +220,8 @@ public static partial class ApiEndpoints
         app.MapGet("/api/hr/employees/{userId:guid}/leaves", [Authorize] async (Guid userId, HttpContext ctx, CashDb db, ICashboxAccess access) =>
         {
             var profile = await db.EmployeeProfiles.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId, ctx.RequestAborted);
-            var (_, _, full) = await HrResolve(ctx, db, access, userId, profile);
-            if (!full) throw new BusinessException("Нет доступа к отпускам сотрудника.", 403);
+            var (_, self, full) = await HrResolve(ctx, db, access, userId, profile);
+            if (!full && !self) throw new BusinessException("Нет доступа к отпускам сотрудника.", 403);
             if (!await db.Users.AnyAsync(x => x.Id == userId, ctx.RequestAborted)) throw new BusinessException("Сотрудник не найден.", 404);
             return Results.Ok(await db.EmployeeLeaves.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.StartDate)
                 .Select(x => new { x.Id, x.Kind, x.StartDate, x.EndDate, x.Note, x.CreatedAt }).ToListAsync(ctx.RequestAborted));

@@ -27,20 +27,17 @@ try {
   const cashier = await api.employee(['cashier']);
   const colleague = await api.employee(['accountant']);
 
-  await test('A07: profile returns own data without avatar; position and phone are self-editable', async () => {
+  await test('A07: profile hides company contacts and rejects self-edits', async () => {
     const profile = await expect('/profile', {auth: cashier.token});
     assert.equal(profile.login, cashier.login);
     assert.equal(profile.avatar, null);
     assert.deepEqual(profile.roles, ['cashier']);
-    await expect('/profile', {method: 'PUT', auth: cashier.token, body: {position: '  Старший кассир\u0007 ', phone: '+992 (37) 221-00-00'}}, 204);
+    assert.equal(Object.hasOwn(profile, 'phone'), false);
+    await expect('/profile', {method: 'PUT', auth: cashier.token, body: {position: 'Director', phone: '+992 00 000-00-00'}}, 403);
     const saved = await expect('/profile', {auth: cashier.token});
-    assert.equal(saved.position, 'Старший кассир');
-    assert.equal(saved.phone, '+992 (37) 221-00-00');
-    assert.equal(saved.fullName, profile.fullName, 'full name is admin-managed and must not change');
-    await expect('/profile', {method: 'PUT', auth: cashier.token, body: {phone: '<script>'}}, 400);
-    await expect('/profile', {method: 'PUT', auth: cashier.token, body: {position: 'x'.repeat(121)}}, 400);
+    assert.equal(saved.position, profile.position);
+    assert.equal(saved.fullName, profile.fullName);
   });
-
   let version;
   await test('A07: avatar upload strips EXIF/XMP, colleagues can view it with safe headers', async () => {
     const response = await put('/profile/avatar', cashier.token, webp(256, 256));
@@ -78,7 +75,7 @@ try {
 
   await test('A07: avatar changes are audited without image bytes and can be removed', async () => {
     const actions = sql(`SELECT string_agg("Action", ',' ORDER BY "Id") FROM "AuditEvents" WHERE "UserId" = '${cashier.id}' AND "Action" IN ('profile_updated','avatar_updated','avatar_removed')`);
-    assert.equal(actions, 'profile_updated,avatar_updated');
+    assert.equal(actions, 'avatar_updated');
     assert.equal(sql(`SELECT count(*) FROM "AuditEvents" WHERE "Details" LIKE '%RIFF%' OR "Details" LIKE '%GPS%'`), '0');
     await expect('/profile/avatar', {method: 'DELETE', auth: cashier.token}, 204);
     assert.equal((await get(`/users/${cashier.id}/avatar`, colleague.token)).status, 404);

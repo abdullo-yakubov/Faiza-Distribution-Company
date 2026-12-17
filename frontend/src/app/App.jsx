@@ -5,6 +5,7 @@ import {usersPageContract} from '../services/contracts.js';
 import {usePageData} from '../hooks/usePageData.js';
 import {useRoute} from '../hooks/useRoute.js';
 import {useWorkplaceLock} from '../hooks/useWorkplace.js';
+import {useActivityPulse} from '../hooks/useActivityPulse.js';
 import {clearAvatars} from '../hooks/useAvatar.js';
 import {operationParams} from '../utils/route.js';
 import {records} from '../utils/format.js';
@@ -31,6 +32,7 @@ const TransfersPage=lazy(()=>import('../pages/TransfersPage.jsx').then(m=>({defa
 const DebtsPage=lazy(()=>import('../pages/DebtsPage.jsx').then(m=>({default:m.DebtsPage})));
 const RepresentativesPage=lazy(()=>import('../pages/RepresentativesPage.jsx').then(m=>({default:m.RepresentativesPage})));
 const DashboardPage=lazy(()=>import('../pages/DashboardPage.jsx').then(m=>({default:m.DashboardPage})));
+const ActivityPage=lazy(()=>import('../pages/ActivityPage.jsx').then(m=>({default:m.ActivityPage})));
 const BranchesPage=lazy(()=>import('../pages/BranchesPage.jsx').then(m=>({default:m.BranchesPage})));
 const ApprovalsPage=lazy(()=>import('../pages/ApprovalsPage.jsx').then(m=>({default:m.ApprovalsPage})));
 const AuditPage=lazy(()=>import('../pages/AuditPage').then(m=>({default:m.AuditPage})));
@@ -45,7 +47,16 @@ const InsightsPage=lazy(()=>import('../pages/InsightsPage.jsx').then(m=>({defaul
 const enterprise=name=>lazy(()=>import('../pages/EnterprisePages.jsx').then(m=>({default:m[name]})));
 const EnterprisePage={banks:enterprise('BanksPage'),budgets:enterprise('BudgetsPage'),catalog:enterprise('CatalogPage'),purchases:enterprise('PurchasesPage'),products:enterprise('ProductsPage'),stock:enterprise('StockPage'),stockdocs:enterprise('StockDocumentsPage'),warehouses:enterprise('WarehousesPage'),sales:enterprise('SalesPage'),logistics:enterprise('LogisticsPage'),marketing:enterprise('MarketingPage'),equipment:enterprise('EquipmentPage'),profiles:enterprise('PartnerProfilesPage')};
 
-const subtitles={banks:t('Банковские счета филиалов и остатки по ним.'),budgets:t('Исполнение бюджета: план, факт и отклонение по статьям.'),catalog:t('Бренды и производители, которых представляет компания.'),purchases:t('Заказы поставщикам и их приёмка на склад.'),products:t('Каталог товаров дистрибуции.'),stock:t('Остатки по складам, резерв, товары в пути и партии.'),stockdocs:t('Приёмка, перемещение, списание и инвентаризация.'),warehouses:t('Склады филиалов и их зоны хранения.'),insights:t('Сигналы и прогнозы по проведённым данным с объяснением метода.'),overview:t('Остатки и движение наличных по проведённым документам.'),dashboard:t('Показатели по кассам, филиалам и задолженностям.'),operations:t('Черновики и проведённые кассовые документы.'),approvals:t('Двойной контроль: документы, ожидающие решения второго сотрудника.'),shifts:t('Открытие, закрытие и история кассовых смен.'),transfers:t('Перемещение наличных между кассами и филиалами.'),debts:t('Контрагенты, основания и частичные оплаты.'),branches:t('Филиалы, кассы и доступы сотрудников.'),company:t('Проверенные сведения о компании, инфраструктуре и контактах.'),partners:t('Реестр производителей, брендов, клиентов и торговых партнёров.'),representatives:t('Деньги торговых точек: от представителя до кассы.'),reports:t('Движение денег, категории и учебная кассовая книга.'),cashboxes:t('Доступные кассы и текущие остатки.'),counterparties:t('Клиенты, поставщики и сотрудники.'),categories:t('Категории прихода и расхода.'),audit:t('Кто, когда и какое действие выполнил.'),users:t('Сотрудники, роли и доступ к кассам.'),backups:t('Создание и проверка целостности копий базы данных.'),settings:t('Параметры организации.'),security:t('Двухфакторный вход, пароль, сеансы и история входов.')};
+// V1.0.1: management modules, each in its own chunk.
+const ModulePage={
+  workspace:lazy(()=>import('../pages/modules/Workspace.jsx')),executive:lazy(()=>import('../pages/modules/Executive.jsx')),
+  fincenter:lazy(()=>import('../pages/modules/FinanceCenter.jsx')),approvalcenter:lazy(()=>import('../pages/modules/ApprovalCenter.jsx')),
+  strategy:lazy(()=>import('../pages/modules/Strategy.jsx')),processes:lazy(()=>import('../pages/modules/Processes.jsx')),
+  orgchart:lazy(()=>import('../pages/modules/Organization.jsx')),branchcenter:lazy(()=>import('../pages/modules/BranchCenter.jsx')),
+  accesscenter:lazy(()=>import('../pages/modules/AccessCenter.jsx')),requests:lazy(()=>import('../pages/modules/PurchaseRequests.jsx')),
+  mytrips:lazy(()=>import('../pages/modules/MyTrips.jsx'))};
+
+const subtitles={workspace:t('Ваше место в структуре, задачи и доступные действия.'),executive:t('Сводные показатели компании по проведённым данным.'),fincenter:t('Остатки, движение денег, бюджеты и платежи.'),approvalcenter:t('Заявки на решение, история и временное делегирование.'),strategy:t('Цели компании и фактическое выполнение показателей.'),processes:t('Связанные документы, ответственные, сроки и отклонения.'),orgchart:t('Подразделения, должности и подчинённость сотрудников.'),branchcenter:t('Показатели филиалов в пределах вашего доступа.'),accesscenter:t('Роли, действующие права, конфликты и история назначений.'),requests:t('Заявки на закупку: согласование, заказ поставщику и приёмка.'),mytrips:t('Назначенные вам рейсы и подтверждение доставки.'),banks:t('Банковские счета филиалов и остатки по ним.'),budgets:t('Исполнение бюджета: план, факт и отклонение по статьям.'),catalog:t('Бренды и производители, которых представляет компания.'),purchases:t('Заказы поставщикам и их приёмка на склад.'),products:t('Каталог товаров дистрибуции.'),stock:t('Остатки по складам, резерв, товары в пути и партии.'),stockdocs:t('Приёмка, перемещение, списание и инвентаризация.'),warehouses:t('Склады филиалов и их зоны хранения.'),insights:t('Сигналы и прогнозы по проведённым данным с объяснением метода.'),overview:t('Остатки и движение наличных по проведённым документам.'),dashboard:t('Показатели по кассам, филиалам и задолженностям.'),operations:t('Черновики и проведённые кассовые документы.'),approvals:t('Двойной контроль: документы, ожидающие решения второго сотрудника.'),shifts:t('Открытие, закрытие и история кассовых смен.'),transfers:t('Перемещение наличных между кассами и филиалами.'),debts:t('Контрагенты, основания и частичные оплаты.'),branches:t('Филиалы, кассы и доступы сотрудников.'),company:t('Проверенные сведения о компании, инфраструктуре и контактах.'),partners:t('Реестр производителей, брендов, клиентов и торговых партнёров.'),representatives:t('Деньги торговых точек: от представителя до кассы.'),reports:t('Движение денег, категории и учебная кассовая книга.'),cashboxes:t('Доступные кассы и текущие остатки.'),counterparties:t('Клиенты, поставщики и сотрудники.'),categories:t('Категории прихода и расхода.'),audit:t('Кто, когда и какое действие выполнил.'),users:t('Сотрудники, роли и доступ к кассам.'),backups:t('Создание и проверка целостности копий базы данных.'),settings:t('Параметры организации.'),security:t('Двухфакторный вход, пароль, сеансы и история входов.')};
 export default function App(){
   const [user,setUser]=useState(null),[boot,setBoot]=useState(true),[route,navigate]=useRoute();
   const [revision,setRevision]=useState(0),[modal,setModal]=useState(null),[busy,setBusy]=useState(false),[busyLabel,setBusyLabel]=useState(''),[formError,setFormError]=useState(''),[actionError,setActionError]=useState(''),[notice,setNotice]=useState(''),[mobile,setMobile]=useState(false),[palette,setPalette]=useState(false),[theme,setTheme]=useState(()=>localStorage.getItem('faiza-theme')||'system');
@@ -59,6 +70,7 @@ export default function App(){
   const enabled=Boolean(user&&!user.mustChangePassword&&!user.twoFactorSetupRequired);
   const signIn=useCallback(()=>{setToken(null);clearAvatars();setUser(null);setModal(null);},[]);
   const lock=useWorkplaceLock({enabled,onRevoked:signIn});
+  useActivityPulse(enabled && !lock.locked, route.page);
   const serverPermissions=usePageData('permissions:'+user?.id+':'+roles.join(','),signal=>api('/auth/permissions',{signal}),enabled&&!lock.locked);
   useEffect(()=>{setPermissions(serverPermissions.status==='success'?serverPermissions.data:null);},[serverPermissions.status,serverPermissions.data]);
   const viewer=useMemo(()=>user&&{...user,permissions},[user,permissions]);
@@ -98,8 +110,10 @@ export default function App(){
   const previousUser=useRef(null);
   useEffect(()=>{if(user&&previousUser.current&&previousUser.current!==user.id)navigate({page:homePage(user.roles,permissions),box:'',q:'',index:1},{replace:true});if(user)previousUser.current=user.id;},[user?.id]);
   const refresh=()=>setRevision(v=>v+1);
+  // Driver-only accounts have no access to shared directories (the server answers 403).
+  const driverOnly=roles.length>0&&roles.every(role=>role==='driver');
   const resources=usePageData('resources:'+user?.id+':'+revision,async signal=>{
-    const [boxes,categories,parties,org,roleList,access,auditOptions,representatives,security]=await Promise.all([...['/cashboxes','/categories','/counterparties','/settings','/roles'].map(path=>erpOnly(roles)&&(path==='/cashboxes'||path==='/categories')?Promise.resolve([]):api(path,{signal})),admin?api('/access',{signal}):Promise.resolve([]),auditAllowed?api('/audit/options',{signal}):Promise.resolve(null),canCollect?api('/representatives',{signal}):Promise.resolve([]),admin?api('/settings/security',{signal}).catch(()=>null):Promise.resolve(null)]);
+    const [boxes,categories,parties,org,roleList,access,auditOptions,representatives,security]=await Promise.all([...['/cashboxes','/categories','/counterparties','/settings','/roles'].map(path=>erpOnly(roles)&&(path==='/cashboxes'||path==='/categories')||driverOnly&&path==='/counterparties'?Promise.resolve([]):driverOnly&&path==='/settings'?Promise.resolve({name:t('ООО «Фаиза»'),currency:'TJS'}):api(path,{signal})),admin?api('/access',{signal}):Promise.resolve([]),auditAllowed?api('/audit/options',{signal}):Promise.resolve(null),canCollect?api('/representatives',{signal}):Promise.resolve([]),admin?api('/settings/security',{signal}).catch(()=>null):Promise.resolve(null)]);
     setSeparated(security?.separateAdminDuties===true);
     return {boxes,categories,parties,org,roles:roleList,access,auditOptions,representatives};
   },enabled&&!lock.locked);
@@ -121,7 +135,7 @@ export default function App(){
       if(route.page==='reports'){base.set('page',route.index);base.set('pageSize',15);return {summary,points,distribution,book:await api('/reports/cashbook?'+base,{signal})};}
       base.set('pageSize',6);base.set('sort','date_desc');return {summary,points,distribution,rows:await api('/operations?'+base,{signal})};
     }
-    if(['dashboard','approvals','security','company','partners','insights',...Object.keys(EnterprisePage)].includes(route.page))return {};
+    if(['dashboard','activity','approvals','security','company','partners','insights',...Object.keys(EnterprisePage),...Object.keys(ModulePage)].includes(route.page))return {};
     if(route.page==='branches')return await api('/branches',{signal});
     if(['transfers','shifts'].includes(route.page))return {boxes:refs.boxes};
     if(route.page==='debts')return {parties:refs.parties,boxes:refs.boxes};
@@ -219,6 +233,7 @@ export default function App(){
     <ErrorBoundary resetKey={route.page+':'+revision} onRetry={refresh} onHome={()=>go(homePage(roles,permissions))}>{statusPage?<StatusPage code={statusPage} onHome={()=>go(homePage(roles,permissions))} onBack={()=>window.history.back()}/>:<PageState state={state} onRetry={refresh} onLogin={signIn}><Suspense fallback={<Loading/>}>
       {body?.emptyCashbox?<section className="panel"><Empty text={admin?t('Добавьте первую кассу в разделе «Кассы». Затем создайте категории и зарегистрируйте приход.'):t('Доступных касс нет. Попросите администратора назначить вам доступ.')}/></section>:<>
       {route.page==='dashboard'&&resources.status==='success'&&<DashboardPage onDocument={details} currency={refs.org.currency} boxes={refs.boxes} categories={refs.categories} parties={refs.parties} roles={roles} onGo={go}/>}
+      {route.page==='activity'&&body&&<ActivityPage user={user}/>}
       {route.page==='approvals'&&body&&<ApprovalsPage route={route} onChange={change} boxes={refs.boxes} currency={refs.org.currency} onDocument={details}/>}
       {route.page==='security'&&body&&<SecurityPage user={user} onUser={setUser} onNotice={setNotice} admin={admin} auditor={roles.includes('auditor')}/>}
       {route.page==='branches'&&body&&<BranchesPage admin={admin} onChange={refresh}/>}
@@ -226,6 +241,7 @@ export default function App(){
       {route.page==='partners'&&body&&<PartnersPage/>}
       {route.page==='insights'&&body&&<InsightsPage onDocument={details} currency={refs.org.currency}/>}
       {EnterprisePage[route.page]&&body&&React.createElement(EnterprisePage[route.page],{roles,currency:refs.org.currency,parties:refs.parties,canManageDistribution:roles.includes('admin')||roles.includes('manager'),canManageBanks:can.financeManage,canManageTreasury:can.financeManage||roles.includes('manager')})}
+      {ModulePage[route.page]&&body&&React.createElement(ModulePage[route.page],{user:viewer,go,canOpen:target=>canSee(target,roles,permissions)})}
       {route.page==='transfers'&&body&&<TransfersPage boxes={body.boxes} currency={refs.org.currency} admin={admin} canWrite={canWrite} userId={user?.id} approver={admin||accountant} showApprovals={admin||accountant||roles.includes('cashier')||roles.includes('auditor')}/>}
       {route.page==='shifts'&&body&&<ShiftsPage boxes={body.boxes} currency={refs.org.currency} canWrite={canWrite} userId={user?.id} showPeriods={admin||accountant||roles.includes('manager')} canManagePeriods={admin||accountant}/>}
       {route.page==='debts'&&body&&<DebtsPage users={refs.representatives} canCancel={can.financeManage} parties={body.parties} boxes={body.boxes} currency={refs.org.currency} canWrite={canCollect}/>}

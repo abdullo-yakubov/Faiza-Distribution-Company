@@ -6,7 +6,7 @@ namespace FaizaDistribution.UnitTests;
 /// <summary>F-016: серверный перечень прав — разделы и действия для всех девяти ролей.</summary>
 public sealed class PermissionCatalogTests
 {
-    private static readonly string[] AllRoles = ["admin", "accountant", "cashier", "manager", "auditor", "storekeeper", "sales_rep", "logistician", "marketer", "hr"];
+    private static readonly string[] AllRoles = ["admin", "accountant", "cashier", "manager", "auditor", "storekeeper", "sales_rep", "logistician", "marketer", "hr", "treasurer", "procurement_specialist", "driver"];
 
     [Fact]
     public void EverySectionNamesOnlyKnownRolesAndEveryRoleSeesSecurity()

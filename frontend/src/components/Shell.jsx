@@ -1,10 +1,11 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {LayoutDashboard, UserRound, Refrigerator, Gauge, Landmark, PiggyBank, BadgeCheck, ShoppingCart, Package, Boxes, ClipboardList, Warehouse, Sparkles, Building, FolderTree, ReceiptText, ClipboardCheck, Clock, ArrowLeftRight, HandCoins, FileText, Building2, Truck, Wallet, Handshake, Tags, History,
   UsersRound, Database, Settings, ShieldCheck, LogOut, LockKeyhole, Bell, Search, ArrowLeft, ArrowRight, Sun, Moon, Monitor, ChevronDown, Menu, X, CornerDownLeft,
-  ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound} from './icons.jsx';
+  ShieldAlert, SearchX, KeyRound, Megaphone, Store, Route, ContactRound, ChartNoAxesCombined, Coins, CheckCheck, CircleDot, RefreshCw, Users, MapPin, FilePen} from './icons.jsx';
 import {api} from '../services/api.js';
 import {Clock24} from './ClockPopover.jsx';
+import {PersonalReminders} from './PersonalReminders.jsx';
 import {canSee, erpOnly} from '../app/access.js';
 import {rolesText, dateTimeText, money} from '../utils/format.js';
 import {PasswordInput} from './PasswordInput.jsx';
@@ -19,20 +20,25 @@ import {installAudioUnlock, playNotificationTone} from '../utils/notificationSou
 
 // Разделы меню по направлениям FAIZA V10.
 export const navigation = [
-  {label: t('Главная'), items: [['overview', t('Обзор кассы'), LayoutDashboard], ['dashboard', t('Панель показателей'), Gauge]]},
+  {label: t('Главная'), items: [['workspace', t('Рабочий стол'), UserRound], ['overview', t('Обзор кассы'), LayoutDashboard], ['dashboard', t('Панель показателей'), Gauge], ['activity', t('Моя активность'), Clock]]},
+  {label: t('Управление'), items: [
+    ['executive', t('Центр руководителя'), ChartNoAxesCombined], ['fincenter', t('Финансовый центр'), Coins], ['approvalcenter', t('Центр согласований'), CheckCheck],
+    ['strategy', t('Цели и показатели'), CircleDot], ['processes', t('Бизнес-процессы'), RefreshCw]]},
+  {label: t('Организация'), items: [
+    ['orgchart', t('Структура компании'), Users], ['branchcenter', t('Управление филиалами'), MapPin], ['accesscenter', t('Роли и доступ'), KeyRound]]},
   {label: t('Финансы'), items: [
     ['operations', t('Операции'), ReceiptText], ['approvals', t('Согласования'), ClipboardCheck], ['shifts', t('Кассовые смены'), Clock],
     ['transfers', t('Переводы'), ArrowLeftRight], ['debts', t('Задолженности'), HandCoins], ['cashboxes', t('Кассы'), Wallet],
     ['banks', t('Банки и счета'), Landmark], ['budgets', t('Бюджеты'), PiggyBank]]},
   {label: t('Торговля'), items: [
     ['counterparties', t('Контрагенты'), Handshake], ['partners', t('Партнёры'), BadgeCheck], ['catalog', t('Бренды и производители'), Tags],
-    ['profiles', t('Профили партнёров'), UsersRound], ['purchases', t('Закупки'), ShoppingCart],
+    ['profiles', t('Профили партнёров'), UsersRound], ['purchases', t('Закупки'), ShoppingCart], ['requests', t('Заявки на закупку'), FilePen],
     ['sales', t('Продажи'), Store], ['representatives', t('Торговые представители'), ContactRound]]},
   {label: t('Склад'), items: [
     ['products', t('Товары'), Package], ['stock', t('Остатки и партии'), Boxes], ['stockdocs', t('Складские документы'), ClipboardList],
     ['warehouses', t('Склады'), Warehouse]]},
   {label: t('Аналитика'), items: [['insights', t('AI-аналитика'), Sparkles], ['reports', t('Отчёты'), FileText]]},
-  {label: t('Дистрибуция'), items: [['logistics', t('Логистика'), Route], ['marketing', t('Маркетинг'), Megaphone], ['equipment', t('Торговое оборудование'), Refrigerator]]},
+  {label: t('Дистрибуция'), items: [['mytrips', t('Мои рейсы'), Truck], ['logistics', t('Логистика'), Route], ['marketing', t('Маркетинг'), Megaphone], ['equipment', t('Торговое оборудование'), Refrigerator]]},
   {label: t('Настройки'), items: [
     ['company', t('О компании'), Building], ['branches', t('Филиалы'), Building2], ['categories', t('Категории'), FolderTree],
     ['users', t('Сотрудники'), UsersRound], ['hr', t('Кадры'), UsersRound], ['audit', t('Журнал аудита'), History], ['backups', t('Резервные копии'), Database],
@@ -42,17 +48,55 @@ export const titles = Object.fromEntries(navigation.flatMap(group => group.items
 const groupOf = Object.fromEntries(navigation.flatMap(group => group.items.map(([id]) => [id, group.label])));
 export const iconOf = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, , Icon]) => [id, Icon])));
 
+// Collapsed groups are remembered per browser by the id of their first visible item, which does not change with the language.
+const collapsedKey = 'faiza.nav.collapsed';
+function readCollapsed() {
+  try { const saved = JSON.parse(localStorage.getItem(collapsedKey) || '[]'); return Array.isArray(saved) ? saved : []; }
+  catch { return []; }
+}
+
 export function Sidebar({user, org, page, open, onGo, onClose}) {
   const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles, user.permissions))})).filter(group => group.items.length);
+  const navRef = useRef(null);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggle = label => setCollapsed(previous => {
+    const next = previous.includes(label) ? previous.filter(x => x !== label) : [...previous, label];
+    try { localStorage.setItem(collapsedKey, JSON.stringify(next)); } catch { /* storage can be unavailable */ }
+    return next;
+  });
+  const [selection, setSelection] = useState({top: 0, height: 42, visible: false});
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const active = nav.querySelector('a[aria-current="page"]');
+      setSelection(active ? {top: active.offsetTop, height: active.offsetHeight, visible: true} : {top: 0, height: 42, visible: false});
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [page, open, collapsed, user.roles.join(',')]);
   const companyClick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo('company'); };
   return <>
     {open && <button className="menu-scrim" aria-label={t('Закрыть меню')} onClick={onClose}/>}
     <aside className={'sidebar fc-sidebar' + (open ? ' open' : '')} aria-label={t('Основная навигация')}>
       <div className="fc-sidebar-head"><a className="fc-home-link" href="#/company" aria-label={t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><Brand/></a><button className="icon-btn fc-only-mobile" aria-label={t('Закрыть меню')} title={t('Закрыть меню')} onClick={onClose}><X size={20}/></button></div>
       <a className="workspace workspace-link" href="#/company" aria-label={org.name + ': ' + t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><span className="workspace-icon"><Building2 size={18}/></span><div><strong>{org.name}</strong><small>{t('Управление предприятием')}</small></div></a>
-      <nav>{groups.map(group => <div key={group.label} className="nav-group"><div className="nav-label">{group.label}</div>
-        {group.items.map(([id, label, Icon]) => <a key={id} className={page === id ? 'active' : ''} href={'#/' + id} aria-current={page === id ? 'page' : undefined}
-          onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo(id); }}><span className="fc-nav-icon"><Icon size={18} aria-hidden="true"/></span>{label}</a>)}</div>)}</nav>
+      <nav ref={navRef} style={{'--selection-top': selection.top + 'px', '--selection-height': selection.height + 'px', '--selection-visible': selection.visible ? 1 : 0}}><span className="fc-nav-selection" aria-hidden="true"/>{groups.map((group, index) => {
+        // The group that holds the current page cannot be collapsed, so the selection is always visible.
+        const active = group.items.some(([id]) => id === page);
+        const expanded = active || !collapsed.includes(group.items[0][0]);
+        return <div key={group.label} className="nav-group">
+          <button type="button" className="nav-label fz-nav-toggle" aria-expanded={expanded} aria-controls={'nav-group-' + index} aria-disabled={active || undefined} onClick={() => { if (!active) toggle(group.items[0][0]); }}>
+            <span>{group.label}</span><ChevronDown size={14} aria-hidden="true"/></button>
+          <div id={'nav-group-' + index} hidden={!expanded}>
+            {group.items.map(([id, label, Icon]) => <a key={id} className={page === id ? 'active' : ''} href={'#/' + id} aria-current={page === id ? 'page' : undefined}
+              onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo(id); }}><span className="fc-nav-icon"><Icon size={18} aria-hidden="true"/></span>{label}</a>)}
+          </div>
+        </div>;
+      })}</nav>
       <ProjectNotice className="fz-sidebar-notice"/>
     </aside>
   </>;
@@ -151,11 +195,11 @@ function Notifications({user, onGo}) {
   return <>
     <Dropdown className="fc-notifications" title={count ? t('Уведомления') + ': ' + count : t('Уведомления')} icon={<Bell size={19} aria-hidden="true"/>} badge={count || null}>
       <div className="fc-menu-title">{t('Уведомления')}</div>
-      {items === null ? <p className="fc-menu-empty">{t('Не удалось загрузить уведомления.')}</p> : !items.length ? <p className="fc-menu-empty">{t('Новых уведомлений нет.')}</p> : <>
-        {count > 0 && <button type="button" role="menuitem" className="fc-notice-readall" onClick={() => markRead(items.map(x => x.id))}>{t('Отметить всё прочитанным')}</button>}
-        {groupBySeverity(items).map(group => <div key={group.severity} role="group" aria-label={severityTitles[group.severity]}>
+      {items === null ? <p className="fc-menu-empty">{t('Не удалось загрузить уведомления.')}</p> : !unread.length ? <p className="fc-menu-empty">{t('Новых уведомлений нет.')}</p> : <>
+        <button type="button" role="menuitem" className="fc-notice-readall" onClick={() => markRead(unread.map(x => x.id))}>{t('Отметить всё прочитанным')}</button>
+        {groupBySeverity(unread).map(group => <div key={group.severity} role="group" aria-label={severityTitles[group.severity]}>
           <div className="fc-notice-group">{severityTitles[group.severity]}</div>
-          {group.items.map(item => <button key={item.id} type="button" role="menuitem" data-close className={'fc-notice ' + item.severity + (read.includes(item.id) ? ' read' : '')} onClick={() => open(item)}>
+          {group.items.map(item => <button key={item.id} type="button" role="menuitem" data-close className={'fc-notice ' + item.severity} onClick={() => open(item)}>
             <strong>{noticeTitles[item.kind] || t('Уведомление')}</strong>{language === 'ru' && <span>{item.text}</span>}
           </button>)}
         </div>)}
@@ -218,7 +262,9 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
     </div>}
     <Clock24 shiftOpenedAt={shift === 'open' ? openedAt : null}/>
     <div className="fc-actions">
-      <Notifications user={user} onGo={onGo}/>
+      {user.roles.some(role => ['admin', 'superadmin', 'director'].includes(role)) && <PersonalReminders user={user}/>}
+      {/* HR alone has no access to /api/notifications: its items come from cash and finance data. */}
+      {user.roles.some(role => role !== 'hr') && <Notifications user={user} onGo={onGo}/>}
       <Dropdown className="fc-lang" title={t('Язык интерфейса')} label={<span className="fc-lang-code">{languages.find(l => l.code === language).short}</span>}>
         <div className="fc-menu-title">{t('Язык интерфейса')}</div>
         {languages.map(item => <button key={item.code} type="button" role="menuitemradio" aria-checked={item.code === language} lang={item.code} data-close onClick={() => switchLanguage(item.code)}>{item.label}</button>)}
@@ -237,7 +283,7 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
       </Dropdown>
     </div>
     {/* Portal: the header has backdrop-filter, so position:fixed inside it was relative to the header and the dialog ended up off screen. */}
-    {profileOpen && createPortal(<ProfileDialog user={user} onClose={() => setProfileOpen(false)}/>, document.body)}
+    {profileOpen && createPortal(<ProfileDialog user={user} onClose={() => setProfileOpen(false)} onActivity={() => { setProfileOpen(false); onGo('activity'); }}/>, document.body)}
   </header>;
 }
 

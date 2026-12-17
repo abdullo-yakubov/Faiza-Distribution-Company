@@ -75,7 +75,7 @@ async function employee(roles, boxes = [], extra = {}) {
 }
 
 try {
-  for (let i = 0; i < 120; i++) {try {if ((await fetch(base + '/health')).ok) break;} catch {} await new Promise(r => setTimeout(r, 250)); if (i === 119) throw new Error('API startup failed; inspect .runtime/v81-server.log');}
+  for (let i = 0; i < 240; i++) {try {if ((await fetch(base + '/health')).ok) break;} catch {} await new Promise(r => setTimeout(r, 250)); if (i === 239) throw new Error('API startup failed; inspect .runtime/v81-server.log');}
   const adminPassword = newPassword();
   let admin, currency, box, foreignBox, cashier, accountant, manager, auditor, income, expense;
 

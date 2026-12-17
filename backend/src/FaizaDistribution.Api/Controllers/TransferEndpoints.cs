@@ -36,13 +36,13 @@ app.MapGet("/api/transfers/{id:long}", [Authorize] async (long id,HttpContext ct
 
 // V11 (F-002): очередь согласования переводов. Согласующему (бухгалтер, администратор) — переводы его касс,
 // автору — собственные. canDecide = true только для чужого перевода, ожидающего решения.
-app.MapGet("/api/transfers/approvals", [Authorize(Roles = Admin + "," + Accountant + "," + Cashier + "," + Auditor + ",director")] async (HttpContext ctx,CashDb db,ICashboxAccess access,string? status,int page=1,int pageSize=25) =>
+app.MapGet("/api/transfers/approvals", [Authorize(Roles = Admin + "," + Accountant + "," + Cashier + "," + Auditor + ",director,cfo")] async (HttpContext ctx,CashDb db,ICashboxAccess access,string? status,int page=1,int pageSize=25) =>
 {
     status??=TransferApprovalRules.Pending;
     if(status!="all"&&!TransferApprovalRules.Statuses.Contains(status))return Results.Problem("Некорректный статус.",statusCode:400);
     var allowed=await access.AllowedCashboxes(ctx.UserId(),ctx.RequestAborted);
     var me=ctx.UserId();
-    var approver=ctx.User.IsInRole(Admin)||ctx.User.IsInRole(Accountant);
+    var approver=ctx.User.IsInRole(Admin)||ctx.User.IsInRole(Accountant)||ctx.User.IsInRole("director")||ctx.User.IsInRole("cfo");
     var reviewer=approver||ctx.User.IsInRole(Auditor);
     var query=db.Transfers.AsNoTracking().Where(t=>t.RequiredApprovals>0&&allowed.Contains(t.SourceCashboxId)&&allowed.Contains(t.TargetCashboxId)&&(reviewer||t.CreatedBy==me)&&(status=="all"||t.Status==status));
     page=Math.Max(1,page);pageSize=Math.Clamp(pageSize,1,100);
@@ -53,9 +53,9 @@ app.MapGet("/api/transfers/approvals", [Authorize(Roles = Admin + "," + Accounta
     return Results.Ok(new{page,pageSize,total,items=rows.Select(t=>new{transfer=TransferView(t),author=people.GetValueOrDefault(t.CreatedBy),
         canDecide=approver&&t.Status==TransferApprovalRules.Pending&&TransferApprovalRules.CanDecide(t.CreatedBy,me)&&!mine.Contains(t.Id)})});
 });
-app.MapPost("/api/transfers/{id:long}/approve", [Authorize(Roles = Admin + "," + Accountant + ",director")] async (long id,TransferDecisionInput? x,HttpContext ctx,ITransferService transfers) =>
+app.MapPost("/api/transfers/{id:long}/approve", [Authorize(Roles = Admin + "," + Accountant + ",director,cfo")] async (long id,TransferDecisionInput? x,HttpContext ctx,ITransferService transfers) =>
     Results.Ok(TransferView((await transfers.Approve(id,x?.Reason,ctx.UserId(),ctx.RequestAborted)).Transfer)));
-app.MapPost("/api/transfers/{id:long}/reject", [Authorize(Roles = Admin + "," + Accountant + ",director")] async (long id,TransferDecisionInput x,HttpContext ctx,ITransferService transfers) =>
+app.MapPost("/api/transfers/{id:long}/reject", [Authorize(Roles = Admin + "," + Accountant + ",director,cfo")] async (long id,TransferDecisionInput x,HttpContext ctx,ITransferService transfers) =>
     Results.Ok(TransferView((await transfers.Reject(id,x.Reason,ctx.UserId(),ctx.RequestAborted)).Transfer)));
 app.MapGet("/api/transfers/{id:long}/history", [Authorize] async (long id,HttpContext ctx,CashDb db,ICashboxAccess access) =>
 {

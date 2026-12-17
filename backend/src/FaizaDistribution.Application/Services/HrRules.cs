@@ -56,6 +56,16 @@ public static partial class HrRules
         return first == second ? PhonesMustDiffer : null;
     }
 
+    /// <summary>Структурированный адрес при приёме; null означает некорректные или неполные поля.</summary>
+    public static string? FormatAddress(string? city, string? street, string? building, string? apartment)
+    {
+        var parts = new[] { city?.Trim(), street?.Trim(), building?.Trim(), apartment?.Trim() };
+        if (parts.Take(3).Any(string.IsNullOrWhiteSpace) || parts.Any(x => x is not null && (x.Contains(',') || x.Any(char.IsControl)))) return null;
+        if (parts[0]!.Length > 80 || parts[1]!.Length > 120 || parts[2]!.Length > 30 || parts[3]?.Length > 20) return null;
+        var address = $"г. {parts[0]}, ул. {parts[1]}, д. {parts[2]}" + (string.IsNullOrWhiteSpace(parts[3]) ? "" : $", кв. {parts[3]}");
+        return address.Length <= 300 ? address : null;
+    }
+
     public static string? NormalizePassport(string? raw) => raw is null ? null : Regex.Replace(raw.Trim(), @"\s+", " ");
 
     /// <summary>Проверяет карточку; возвращает первое сообщение об ошибке или null.</summary>

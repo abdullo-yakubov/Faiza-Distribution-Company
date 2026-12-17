@@ -59,6 +59,14 @@ public class CashDb(DbContextOptions<CashDb> options, ICurrentActor? actor = nul
     public DbSet<EmployeeLeave> EmployeeLeaves => Set<EmployeeLeave>();
     public DbSet<EmployeeHistory> EmployeeHistory => Set<EmployeeHistory>();
 
+    // V1.0.1: organization structure, delegation, objectives and purchase requests.
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<Position> Positions => Set<Position>();
+    public DbSet<OrgAssignment> OrgAssignments => Set<OrgAssignment>();
+    public DbSet<Delegation> Delegations => Set<Delegation>();
+    public DbSet<Objective> Objectives => Set<Objective>();
+    public DbSet<PurchaseRequest> PurchaseRequests => Set<PurchaseRequest>();
+
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<AuditSeal> AuditSeals => Set<AuditSeal>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();

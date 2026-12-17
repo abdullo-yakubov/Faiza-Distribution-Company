@@ -43,7 +43,7 @@ export function DocumentNumbering({boxes = []}) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <section className="panel"><div className="panel-heading"><div><h2>{t('Сверка нумерации ПКО и РКО')}</h2><p>{t('Проверка выданных номеров по кассе и году. Черновики не получают номер.')}</p></div><button className="button secondary" onClick={exportCsv} disabled={!report}>{t('Скачать сверку CSV')}</button></div>
-    <div className="form-row">
+    <div className="form-row document-numbering-filters">
       <label className="field"><span id={id + 'branch'}>{t('Филиал')}</span><select aria-labelledby={id + 'branch'} value={branch} onChange={event => { setBranch(event.target.value); setCashboxId(''); }}><option value="">{t('Все филиалы')}</option>{branches.filter(([id]) => id).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="field"><span id={id + 'box'}>{t('Касса')}</span><select aria-labelledby={id + 'box'} value={cashboxId} onChange={event => setCashboxId(event.target.value)}><option value="">{t('Выберите кассу')}</option>{available.map(box => <option key={box.id} value={box.id}>{box.name}</option>)}</select></label>
       <label className="field"><span>{t('Год')}</span><input type="number" min="2000" max="9999" value={year} onChange={event => setYear(Number(event.target.value))}/></label>

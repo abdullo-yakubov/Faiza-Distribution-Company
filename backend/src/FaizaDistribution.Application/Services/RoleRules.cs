@@ -16,7 +16,7 @@ public static class RoleRules
         BranchManager = "branch_manager", Hr = "hr", Accountant = "accountant", Manager = "manager", Auditor = "auditor";
 
     /// <summary>Роли, которыми управляет только супер-администратор.</summary>
-    public static readonly string[] Privileged = [Admin, SuperAdmin];
+    public static readonly string[] Privileged = [Admin, SuperAdmin, Director, "cfo", "treasurer"];
 
     static readonly Dictionary<string, string[]> Implied = new()
     {
@@ -24,6 +24,7 @@ public static class RoleRules
         [ChiefAccountant] = [Accountant],
         [BranchManager] = [Manager],
         [Director] = [Auditor],
+        ["cfo"] = [Auditor],
     };
 
     public static bool IsPrivileged(string role) => Privileged.Contains(role);

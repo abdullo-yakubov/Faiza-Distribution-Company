@@ -5,11 +5,11 @@
    зелёный — успешные операции, красный — ошибки, риски и просрочки. Рабочие поверхности нейтральные.
    ============================================================ */
 :root {
-  --royal: #4e61bc; --royal-600: #3f51a8; --royal-100: #e7eaf7; --royal-50: #f2f4fb;
-  --navy: #142343; --navy-950: #0b1430;
+  --royal: #2563eb; --royal-600: #1d4ed8; --royal-100: #e3ecfd; --royal-50: #f0f5fe;
+  --navy: #0b1930; --navy-950: #071022;
   --gold: #ebcc56; --gold-700: #7a5d00; --gold-100: #fbf3d2;
   --sky: #abcbd6; --sky-100: #e6f0f3; --ivory: #fdfae7;
-  --success: #16845b; --success-100: #e2f3ec; --danger: #c83b46; --danger-100: #fbe7e9;
+  --success: #137a38; --success-100: #e3f4e8; --danger: #c21f1f; --danger-100: #fde8e8;
 
   --ink-950: var(--navy-950); --ink-900: var(--navy); --ink-800: var(--royal-600); --ink-700: var(--royal);
   --saffron-400: var(--gold); --saffron-500: #d4b03c; --saffron-100: var(--gold-100); --saffron-700: var(--gold-700);
@@ -17,20 +17,20 @@
   --bg: #f5f7fb; --panel: #ffffff; --surface-2: #f8f9fc; --soft: #eef1f8;
   --text: #16203a; --muted: #4c5570; --subtle: #5f6985; --border: #d8dce8; --border-strong: #b8bfd3;
   --primary: var(--royal); --primary-hover: var(--royal-600); --on-primary: #ffffff;
-  --green: var(--royal); --income: var(--success); --expense: #9a5a12; --warning: var(--gold-700); --info: #2c5f86;
+  --green: var(--royal); --income: var(--success); --expense: #9a5a12; --warning: #a14f05; --info: #2c5f86;
   --focus: var(--royal); --focus-ring: 0 0 0 3px color-mix(in srgb, var(--royal) 38%, transparent);
   --shadow-sm: 0 1px 2px #1423430f, 0 1px 1px #1423430a;
   --shadow-md: 0 10px 30px -12px #14234333, 0 2px 6px #14234314;
   --shadow-lg: 0 30px 60px -20px #0b143066, 0 8px 20px #0b143024;
 }
 [data-theme=dark] {
-  --royal: #7486dc; --royal-600: #5e71cc; --royal-100: #1e2645; --royal-50: #171d36;
+  --royal: #7aa2f7; --royal-600: #5b8af0; --royal-100: #17284a; --royal-50: #121f3a;
   --gold-700: #ebcc56; --gold-100: #3a321a; --sky-100: #1b2b33;
-  --success: #4cc08e; --success-100: #143428; --danger: #ff8f97; --danger-100: #3f1d22;
-  --bg: #0b1020; --panel: #121a2e; --surface-2: #18223a; --soft: #1b2440;
+  --success: #4ade80; --success-100: #12331f; --danger: #ff8f97; --danger-100: #3f1d22;
+  --bg: #0b1220; --panel: #121b2e; --surface-2: #18223a; --soft: #1b2440;
   --text: #e4e8f5; --muted: #b3bad0; --subtle: #8f98b3; --border: #2c3653; --border-strong: #46516f;
-  --primary: #4e61bc; --primary-hover: #5e71cc; --income: var(--success); --expense: #f0bd7d; --info: #9cc8ea;
-  --focus: #8a9ae6;
+  --primary: #2563eb; --primary-hover: #1d4ed8; --warning: #fbbf24; --income: var(--success); --expense: #f0bd7d; --info: #9cc8ea;
+  --focus: #8ab0ff;
 }
 
 /* ---- Единый StatusBadge: компактная высота, ширина по содержимому, без растягивания в flex/grid ---- */

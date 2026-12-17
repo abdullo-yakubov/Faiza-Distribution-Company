@@ -22,6 +22,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapRepresentativePdf(app);
     MapAuth(app);
     MapProfile(app);
+    MapEmployeeActivity(app);
     MapHr(app);
     MapUser(app, configuration);
     MapReference(app, configuration);
@@ -39,6 +40,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapFinancialPeriods(app);
     MapNumbering(app);
     MapSecurity(app, configuration);
+    app.MapEnterpriseApi();
     app.MapDistributionApi();
 }
 

@@ -16,7 +16,7 @@ try {
   const box1 = (await expect('/cashboxes', {method: 'POST', body: {name: 'Касса филиала 1 (HR)', currencyId: currency.id, branchId: 1}}, 201)).id;
   const box2 = (await expect('/cashboxes', {method: 'POST', body: {name: 'Касса филиала 2 (HR)', currencyId: currency.id, branchId: 2}}, 201)).id;
   const hr = await api.employee(['hr']);
-  const director = await api.employee(['director']);
+  const director = await api.employee(['director'], [], {confirmPassword: root.password});
   const admin = await api.employee(['admin'], [], {confirmPassword: root.password});
   const cashier = await api.employee(['cashier'], [box1]);
   const manager1 = await api.employee(['branch_manager'], [box1]);
@@ -93,6 +93,7 @@ try {
     const me = await expect('/hr/me', as(worker1));
     assert.equal(me.userId, worker1.id);
     assert.equal(me.canWrite, false);
+    assert.equal(me.personal, undefined);
     assert.equal((await request('/hr/employees', as(cashier))).status, 403);
     assert.equal((await request(`/hr/employees/${worker1.id}`, as(cashier))).status, 403);
     assert.equal((await request(`/hr/employees/${worker2.id}`, as(worker1))).status, 403);
@@ -179,7 +180,7 @@ try {
   });
 
   const total = table => Number(sql(`SELECT count(*) FROM "${table}"`));
-  const newUser = (login, patch = {}) => ({login, password: 'Contact-test-pass-1', fullName: 'Контакты ' + login, roles: ['cashier'], phone: '+992 90 111-22-33', phone2: '+992(91)4445566', ...patch});
+  const newUser = (login, patch = {}) => ({login, password: 'Contact-test-pass-1', fullName: 'Контакты ' + login, roles: ['cashier'], phone: '+992 90 111-22-33', phone2: '+992(91)4445566', position: 'Кассир', addressCity: 'Душанбе', addressStreet: 'Рудаки', addressBuilding: '7', addressApartment: '12', ...patch});
 
   await test('New employee: both numbers are saved normalized together with the account', async () => {
     const created = await expect('/users', {method: 'POST', body: newUser('contacts-ok')}, 201);
@@ -187,9 +188,20 @@ try {
     const view = await expect(`/hr/employees/${created.id}`, as(hr));
     assert.equal(view.personal.phone, '+992901112233');
     assert.equal(view.personal.phone2, '+992914445566');
+    assert.equal(view.personal.address, 'г. Душанбе, ул. Рудаки, д. 7, кв. 12');
+    assert.equal(view.employment.position, 'Кассир');
     const listed = await expect('/hr/employees?q=contacts-ok', as(hr));
     assert.equal(listed.items.length, 1);
     assert.equal(listed.items[0].contactsMissing, false);
+  });
+
+  await test('New employee: position and home address are required by the API', async () => {
+    const before = [total('Users'), total('EmployeeProfiles')];
+    for (const patch of [{position: undefined}, {position: ' '}, {addressCity: undefined}, {addressStreet: undefined}, {addressBuilding: undefined}, {addressApartment: '1', addressCity: undefined}, {addressStreet: 'bad, street'}]) {
+      const response = await request('/users', {method: 'POST', body: newUser('onboarding-invalid', patch)});
+      assert.equal(response.status, 400, JSON.stringify(patch));
+    }
+    assert.deepEqual([total('Users'), total('EmployeeProfiles')], before);
   });
 
   await test('New employee: missing, invalid or identical numbers are rejected and nothing is created', async () => {
@@ -225,7 +237,8 @@ try {
     for (const patch of [{phone: null}, {phone2: null}, {phone2: ''}, {phone2: card.phone}])
       await expect(`/hr/employees/${worker1.id}`, {method: 'PUT', ...as(hr), body: {...body, ...patch}}, 400);
     await expect(`/hr/employees/${worker1.id}`, {method: 'PUT', ...as(hr), body: {...body, phone2: '+992935556677'}}, 204);
-    assert.equal((await expect('/hr/me', as(worker1))).personal.phone2, '+992935556677', 'employee sees own contacts');
+    assert.equal((await expect('/hr/me', as(worker1))).personal, undefined);
+    assert.equal((await expect(`/hr/employees/${worker1.id}`, as(hr))).personal.phone2, '+992935556677');
     await expect(`/hr/employees/${worker1.id}`, {method: 'PUT', ...as(worker1), body}, 403);
   });
 

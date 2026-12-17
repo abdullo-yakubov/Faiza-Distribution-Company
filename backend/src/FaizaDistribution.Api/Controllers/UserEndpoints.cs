@@ -41,6 +41,9 @@ app.MapPost("/api/users", [Authorize(Roles = Admin)] async (UserInput input, Htt
     if (input.Roles is null || string.IsNullOrWhiteSpace(input.Login) || input.Login.Trim().Length>80 || input.Login.Contains('\0') || string.IsNullOrWhiteSpace(input.FullName) || input.FullName.Trim().Length>160 || input.FullName.Contains('\0') || !Password.Valid(input.Password) || input.Password!.Length>256) return Results.Problem("Проверьте логин, имя и пароль.", statusCode: 400);
     // Оба телефона обязательны при регистрации сотрудника. Начальный администратор создаётся при запуске, а не этим запросом.
     if (HrRules.ValidateNewContacts(input.Phone, input.Phone2) is { } contactError) return Results.Problem(contactError, statusCode: 400);
+    var address = HrRules.FormatAddress(input.AddressCity, input.AddressStreet, input.AddressBuilding, input.AddressApartment);
+    if (address is null) return Results.Problem("Укажите город, улицу и дом; квартиру можно оставить пустой. Проверьте длину полей адреса.", statusCode: 400);
+    if (string.IsNullOrWhiteSpace(input.Position) || HrRules.BadText(input.Position, 120) || HrRules.BadText(input.Department, 120)) return Results.Problem("Укажите должность длиной до 120 символов; проверьте подразделение.", statusCode: 400);
     var login = input.Login.Trim().ToLowerInvariant();
     var email = NormalizeEmail(input.Email);
     if (email is not null && !RecoveryMail.IsMailbox(email)) return Results.Problem("Укажите корректный рабочий адрес электронной почты.", statusCode: 400);
@@ -55,12 +58,17 @@ app.MapPost("/api/users", [Authorize(Roles = Admin)] async (UserInput input, Htt
         await audit.Add(ctx.UserId(), "user_role_change_denied", "user", null, new { roles = requested }, new AuditScope(Result: "denied"));
         return Results.Problem(denied.Message, statusCode: denied.Status);
     }
+    if (PermissionRegistry.NewBlockingConflict([], requested) is { } conflict)
+    {
+        await audit.Add(ctx.UserId(), "user_role_change_denied", "user", null, new { roles = requested, reason = "duty_conflict" }, new AuditScope(Result: "denied"));
+        return Results.Problem(conflict.Reason, statusCode: 409);
+    }
     if (RoleRules.NeedsConfirmation([], requested) && await ConfirmActor(db, ctx, input.ConfirmPassword, audit) is { } unconfirmed) return unconfirmed;
     await using var tx = await db.Database.BeginTransactionAsync(ctx.RequestAborted);
     var u = new User { Login = login, Email = email, FullName = input.FullName.Trim(), PasswordHash = Password.Hash(input.Password!), MustChangePassword = input.MustChangePassword, EmployeeCode = await Numbers.Employee(db, ctx.RequestAborted) };
     u.UserRoles = roles.Select(x => new UserRole { Role = x }).ToList(); db.Users.Add(u);
     // Учётная запись, кадровая карточка и аудит сохраняются одной транзакцией. Номера в журнал не пишутся.
-    db.EmployeeProfiles.Add(new EmployeeProfile { UserId = u.Id, Phone = HrRules.NormalizePhone(input.Phone), Phone2 = HrRules.NormalizePhone(input.Phone2), UpdatedAt = DateTime.UtcNow, UpdatedBy = ctx.UserId() });
+    db.EmployeeProfiles.Add(new EmployeeProfile { UserId = u.Id, Phone = HrRules.NormalizePhone(input.Phone), Phone2 = HrRules.NormalizePhone(input.Phone2), Position = input.Position?.Trim(), Department = input.Department?.Trim(), Address = address, UpdatedAt = DateTime.UtcNow, UpdatedBy = ctx.UserId() });
     await db.SaveChangesAsync(); await audit.Add(ctx.UserId(), "user_created", "user", null, new { u.Login, u.EmployeeCode, roles = roles.Select(x => x.Code) });
     if (RoleRules.PrivilegedChanges([], requested).Length > 0) await audit.Add(ctx.UserId(), "user_roles_changed", "user", null, new { userId = u.Id, before = Array.Empty<string>(), after = requested, privileged = true });
     await tx.CommitAsync(ctx.RequestAborted);
@@ -89,6 +97,17 @@ app.MapPatch("/api/users/{id:guid}", [Authorize(Roles = Admin)] async (Guid id, 
     }
     if(id==ctx.UserId() && (input.Active==false || requestedRoles!=null&&!requestedRoles.Contains(Admin))) return Results.Problem("Нельзя отключить собственную административную учётную запись.",statusCode:400);
     if(id==ctx.UserId()&&RoleRules.NeedsConfirmation(beforeRoles,plannedRoles)&&!ctx.User.IsSuperAdmin())return Results.Problem(RoleRules.SuperAdminOnly,statusCode:403);
+    // No self-escalation: only a super administrator may add roles to their own account.
+    if(id==ctx.UserId()&&!ctx.User.IsSuperAdmin()&&plannedRoles.Except(beforeRoles).Any())
+    {
+        await audit.Add(ctx.UserId(),"user_modify_denied","user",null,new{id,roles=requestedRoles,reason="self_escalation"},new AuditScope(Result:"denied"));
+        return Results.Problem("Нельзя назначить роль самому себе. Обратитесь к супер-администратору.",statusCode:403);
+    }
+    if(PermissionRegistry.NewBlockingConflict(beforeRoles,plannedRoles) is {} conflict)
+    {
+        await audit.Add(ctx.UserId(),"user_modify_denied","user",null,new{id,roles=requestedRoles,reason="duty_conflict"},new AuditScope(Result:"denied"));
+        return Results.Problem(conflict.Reason,statusCode:409);
+    }
     if(RoleRules.NeedsConfirmation(beforeRoles,plannedRoles)&&await ConfirmActor(db,ctx,input.ConfirmPassword,audit) is {} unconfirmed)return unconfirmed;
     if(input.FullName is not null && (string.IsNullOrWhiteSpace(input.FullName)||input.FullName.Trim().Length>160||input.FullName.Contains('\0'))) return Results.Problem("Укажите имя пользователя длиной до 160 символов.",statusCode:400);
     if(input.Email is not null || input.ClearEmail)

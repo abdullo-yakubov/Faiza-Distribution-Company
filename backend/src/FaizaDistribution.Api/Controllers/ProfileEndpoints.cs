@@ -9,16 +9,13 @@ namespace FaizaDistribution.Api;
 
 public static partial class ApiEndpoints
 {
-    public sealed record ProfileInput(string? Position, string? Phone);
-
     internal static readonly Dictionary<string, string> ProfileAuditActions = new()
     {
         ["profile_updated"] = "Изменён профиль сотрудника", ["avatar_updated"] = "Загружено фото профиля", ["avatar_removed"] = "Удалено фото профиля",
     };
 
     /// <summary>
-    /// Профиль сотрудника V10.1.1: должность, телефон и фото. Любой сотрудник меняет только свой профиль;
-    /// ФИО, логин, роли и почту по-прежнему меняет администратор. Фото видят коллеги, вошедшие в систему.
+    /// Личный профиль: сотрудник меняет только фото. Должность, телефоны и роли ведут администратор и кадры.
     /// </summary>
     static void MapProfile(WebApplication app)
     {
@@ -26,28 +23,17 @@ public static partial class ApiEndpoints
         {
             var id = ctx.UserId();
             var user = await db.Users.AsNoTracking().Include(x => x.UserRoles).ThenInclude(x => x.Role).SingleAsync(x => x.Id == id, ctx.RequestAborted);
+            var position = await db.EmployeeProfiles.AsNoTracking().Where(x => x.UserId == id).Select(x => x.Position).SingleOrDefaultAsync(ctx.RequestAborted);
             var avatar = await db.UserAvatars.AsNoTracking().Where(x => x.UserId == id).Select(x => new { x.Sha256, x.UpdatedAt }).SingleOrDefaultAsync(ctx.RequestAborted);
             return Results.Ok(new
             {
-                user.Id, user.Login, user.FullName, user.Email, user.EmployeeCode, user.Position, user.Phone,
+                user.Id, user.Login, user.FullName, user.Email, user.EmployeeCode, position,
                 roles = user.UserRoles.Select(x => x.Role.Code).OrderBy(x => x).ToArray(), twoFactorEnabled = user.TotpEnabled,
                 avatar = avatar is null ? null : new { version = avatar.Sha256[..12], avatar.UpdatedAt },
             });
         });
 
-        app.MapPut("/api/profile", [Authorize] async (ProfileInput input, HttpContext ctx, CashDb db, Audit audit) =>
-        {
-            var position = Clean(input.Position);
-            var phone = Clean(input.Phone);
-            if (position?.Length > 120) return Results.Problem("Должность — не длиннее 120 символов.", statusCode: 400);
-            if (phone is not null && (phone.Length > 32 || !phone.All(c => char.IsDigit(c) || c is '+' or ' ' or '-' or '(' or ')')))
-                return Results.Problem("Телефон может содержать только цифры, пробелы и символы + - ( ).", statusCode: 400);
-            var user = await db.Users.SingleAsync(x => x.Id == ctx.UserId(), ctx.RequestAborted);
-            user.Position = position; user.Phone = phone;
-            await db.SaveChangesAsync(ctx.RequestAborted);
-            await audit.Add(user.Id, "profile_updated", "user", null, new { position = position is not null, phone = phone is not null });
-            return Results.NoContent();
-        });
+        app.MapPut("/api/profile", [Authorize] () => Results.Problem("Должность и контакты меняет только администрация в кадровой карточке.", statusCode: 403));
 
         app.MapPut("/api/profile/avatar", [Authorize] async (HttpContext ctx, CashDb db, Audit audit) =>
         {
@@ -88,8 +74,6 @@ public static partial class ApiEndpoints
             return Results.Bytes(avatar.Data, avatar.ContentType);
         });
     }
-
-    static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : new string(value.Trim().Where(c => !char.IsControl(c)).ToArray());
 
     /// <summary>Читает тело не больше <paramref name="limit"/> байт; null — тело длиннее предела.</summary>
     static async Task<byte[]?> ReadLimited(Stream body, int limit, CancellationToken ct)

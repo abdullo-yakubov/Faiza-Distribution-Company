@@ -58,7 +58,12 @@ try {
   });
 
   await test('Director reads all branches and sees no user management', async () => {
-    const director = await api.employee(['director']);
+    // AUD-01: privileged financial roles are granted only by a superadmin with password confirmation.
+    for (const role of ['director', 'cfo', 'treasurer']) {
+      await expect('/users', {method: 'POST', ...as(admin), body: {...phones, login: role + Date.now(), password: newPassword(), fullName: 'Без прав', roles: [role]}}, 403);
+      await expect('/users', {method: 'POST', body: {...phones, login: role + 'np' + Date.now(), password: newPassword(), fullName: 'Без пароля', roles: [role]}}, 403);
+    }
+    const director = await api.employee(['director'], [], {confirmPassword: root.password});
     assert.ok((await expect('/auth/permissions', {...as(director)})).sections.includes('audit'));
     await expect('/approvals', {...as(director)});
     await expect('/users', {...as(director)}, 403);

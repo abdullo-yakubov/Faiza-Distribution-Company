@@ -3,8 +3,8 @@ using System.Security.Claims;
 namespace FaizaDistribution.Api;
 public static class RoleScopeExtensions
 {
-    /// <summary>Администратор и директор видят все кассы и филиалы; остальные — только назначенные.</summary>
-    public static bool SeesAllBranches(this ClaimsPrincipal user) => user.IsInRole("admin") || user.IsInRole("director");
+    /// <summary>Администратор, директор, финансовый директор и казначей видят все филиалы; остальные — только филиалы назначенных касс.</summary>
+    public static bool SeesAllBranches(this ClaimsPrincipal user) => user.IsInRole("admin") || user.IsInRole("director") || user.IsInRole("cfo") || user.IsInRole("treasurer");
     public static bool IsSuperAdmin(this ClaimsPrincipal user) => user.IsInRole("superadmin");
 }
 public sealed class CurrentActor(IHttpContextAccessor accessor) : ICurrentActor

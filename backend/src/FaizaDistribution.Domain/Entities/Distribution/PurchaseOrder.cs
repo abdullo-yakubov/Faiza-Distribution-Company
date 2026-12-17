@@ -10,6 +10,8 @@ public sealed class PurchaseOrder
     public Warehouse Warehouse { get; set; } = null!;
     public DateOnly OrderDate { get; set; }
     public DateOnly? ExpectedDate { get; set; }
+    /// <summary>Approved internal purchase request this order was placed from; at most one order per request.</summary>
+    public long? PurchaseRequestId { get; set; }
     public string Status { get; set; } = "draft";
     public string? Note { get; set; }
     public Guid RequestKey { get; set; } = Guid.NewGuid();

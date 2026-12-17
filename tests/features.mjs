@@ -35,7 +35,7 @@ const log = fs.openSync('.runtime/features-server.log', 'w');
 let server, token;
 async function start() {
   server = spawn('dotnet', [(process.env.FAIZA_API_DLL||'backend/src/FaizaDistribution.Api/bin/Debug/net10.0/FaizaDistribution.Api.dll')], {env: {...process.env, ...cfg}, stdio: ['ignore', log, log]});
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 240; i++) {
     try {if ((await fetch(base + '/health')).ok) return;} catch {}
     await new Promise(resolve => setTimeout(resolve, 250));
   }

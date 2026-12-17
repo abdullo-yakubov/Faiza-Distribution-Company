@@ -18,6 +18,10 @@ const alerts = pick => (get, signal) => get(D + '/stock/alerts', signal).then(pi
 const tiles = {
   users: [t('Сотрудники'), 'users', paged('/users')],
   employees: [t('Сотрудники'), 'hr', paged('/users')],
+  paymentsToExecute: [t('Согласованные платежи'), 'banks', paged('/finance/payment-requests', {status: 'approved'})],
+  paymentsToApprove: [t('Платежи на согласовании'), 'approvalcenter', paged('/finance/payment-requests', {status: 'pending_approval'})],
+  purchaseRequests: [t('Заявки на согласовании'), 'requests', (get, signal) => get('/procurement/requests?status=pending', signal).then(r => r.items.length)],
+  myTrips: [t('Мои незавершённые рейсы'), 'mytrips', (get, signal) => get(D + '/my-trips', signal).then(rows => rows.filter(x => !['completed', 'cancelled'].includes(x.status)).length)],
   backup: [t('Последняя резервная копия'), 'backups', (get, signal) => get('/backups/status', signal)
     .then(s => s.lastSuccessfulAt ? dateText(localDate(s.lastSuccessfulAt)) : t('Ещё не выполнялась'))],
   warnings: [t('Требуют внимания'), 'dashboard', dashboard(d => d.warnings?.length ?? 0)],
@@ -60,7 +64,11 @@ export const roleTiles = {
   director: ['approvals', 'balance', 'overdue', 'auditToday'],
   chief_accountant: ['approvals', 'overdue', 'openShifts', 'balance'],
   branch_manager: ['approvals', 'balance', 'overdue', 'draftOrders'],
-  hr: ['employees']
+  hr: ['employees'],
+  cfo: ['paymentsToApprove', 'purchaseRequests', 'overdue', 'balance'],
+  treasurer: ['paymentsToExecute', 'paymentsToApprove'],
+  procurement_specialist: ['purchaseRequests', 'toReceive', 'belowMin'],
+  driver: ['myTrips']
 };
 
 // Панель руководителя: продажи, доставка, склад и согласования теми же плитками.

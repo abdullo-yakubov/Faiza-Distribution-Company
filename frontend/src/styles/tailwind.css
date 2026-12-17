@@ -1,0 +1,23 @@
+/* V1.0.1: Tailwind CSS 4 for new components only. No Preflight, so the existing styles keep their base rules;
+   utilities carry the "tw:" prefix and live in a cascade layer, so legacy unlayered CSS always wins. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source("../");
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* Utilities read the existing design tokens (tokens.css), which already switch with the theme. */
+@theme inline {
+  --color-canvas: var(--bg);
+  --color-panel: var(--panel);
+  --color-surface: var(--surface-2);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-primary: var(--primary);
+  --color-success: var(--income);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-navy: var(--navy);
+  --color-royal: var(--royal);
+}

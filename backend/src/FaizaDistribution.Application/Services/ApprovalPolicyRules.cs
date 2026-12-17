@@ -51,7 +51,7 @@ public static class ApprovalPolicyRules
         if (scope is null || !Scopes.Contains(scope)) return "Область правила: role, user, branch или category.";
         if (kind == Authority && scope is not ("role" or "user")) return "Полномочия согласующего задаются для роли или сотрудника.";
         var filled = (role is null ? 0 : 1) + (userId is null ? 0 : 1) + (branchId is null ? 0 : 1) + (categoryId is null ? 0 : 1);
-        var matching = scope switch { "role" => role is "accountant" or "cashier" or "manager", "user" => userId is not null, "branch" => branchId is not null, _ => categoryId is not null };
+        var matching = scope switch { "role" => role is "accountant" or "cashier" or "manager" or "branch_manager" or "director" or "cfo", "user" => userId is not null, "branch" => branchId is not null, _ => categoryId is not null };
         if (filled != 1 || !matching) return "Заполните ровно одно поле, соответствующее области правила.";
         if (!(threshold >= 0 && threshold <= 9999999999999999.99m && decimal.Round(threshold, 2) == threshold)) return "Некорректный порог суммы.";
         if (kind == Requirement && (levels < 1 || levels > MaxLevels)) return $"Число уровней согласования — от 1 до {MaxLevels}.";

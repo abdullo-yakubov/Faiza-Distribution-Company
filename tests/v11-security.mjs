@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {startApi} from './support/v81-harness.mjs';
-import {sectionRoles} from '../frontend/src/app/access.js';
+import {sectionRoles, moduleRoles} from '../frontend/src/app/access.js';
 
 const api = await startApi({name: 'v11security', extra: {RateLimits__integration: '1000', RateLimits__assistant: '1000', RateLimits__session: '1000'}});
 const {expect, test, results, sql, request} = api;
@@ -136,7 +136,8 @@ try {
       const user = role === 'admin' ? await api.employee(['admin'], [], {confirmPassword: root.password}) : await api.employee([role], [box]);
       const effective = await expect('/auth/permissions', as(user));
       assert.deepEqual(effective.roles, [role]);
-      const expected = Object.keys(sectionRoles).filter(page => sectionRoles[page].includes(role)).sort();
+      const matrix = {...sectionRoles, ...moduleRoles};
+      const expected = Object.keys(matrix).filter(page => matrix[page].includes(role)).sort();
       assert.deepEqual([...effective.sections].sort(), expected, role);
     }
   });

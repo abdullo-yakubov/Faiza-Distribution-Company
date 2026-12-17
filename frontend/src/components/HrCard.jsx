@@ -3,9 +3,10 @@ import {api, download, uploadBinary} from '../services/api.js';
 import {t} from '../i18n/index.js';
 import {dateText} from '../utils/format.js';
 import {contractTypes, employmentStatuses, historyKinds, labelOf, leaveKinds, maskSensitive, normalizePhone, phoneValid} from '../utils/hr.js';
+import {formatEmployeeAddress, parseEmployeeAddress} from '../utils/employeeAddress.js';
 
 const emptyForm = {
-  birthDate: '', phone: '', phone2: '', personalEmail: '', address: '', emergencyName: '', emergencyPhone: '', emergencyRelation: '',
+  birthDate: '', phone: '', phone2: '', personalEmail: '', address: '', addressCity: '', addressStreet: '', addressBuilding: '', addressApartment: '', emergencyName: '', emergencyPhone: '', emergencyRelation: '',
   passport: '', taxId: '', salary: '', position: '', department: '', branchId: '', hireDate: '', contractType: 'permanent',
   employmentStatus: 'active', dismissalDate: '', dismissalReason: '', education: [], experience: [], skills: '',
 };
@@ -15,6 +16,7 @@ function toForm(card) {
   return {
     ...emptyForm,
     birthDate: p.birthDate || '', phone: p.phone || '', phone2: p.phone2 || '', personalEmail: p.personalEmail || '', address: p.address || '',
+    ...Object.fromEntries(Object.entries(parseEmployeeAddress(p.address)).filter(([key]) => key !== 'legacy').map(([key, value]) => ['address' + key[0].toUpperCase() + key.slice(1), value])),
     emergencyName: p.emergencyName || '', emergencyPhone: p.emergencyPhone || '', emergencyRelation: p.emergencyRelation || '',
     passport: s?.passport || '', taxId: s?.taxId || '', salary: s?.salary || '',
     position: e.position || '', department: e.department || '', branchId: e.branchId ? String(e.branchId) : '', hireDate: e.hireDate || '',
@@ -67,9 +69,13 @@ export function HrCard({userId, self = false, branches = [], onChanged, onBack})
     if (![form.phone, form.phone2, form.emergencyPhone].every(phoneValid)) { setError(t('Телефон указывается в формате +992XXXXXXXXX.')); return; }
     if (form.phone && normalizePhone(form.phone) === normalizePhone(form.phone2)) { setError(t('Основной и дополнительный телефоны должны различаться.')); return; }
     if (card.personal?.phone && !form.phone || card.personal?.phone2 && !form.phone2) { setError(t('Сохранённый телефон нельзя удалить, его можно только заменить.')); return; }
+    const addressValues = {city: form.addressCity, street: form.addressStreet, building: form.addressBuilding, apartment: form.addressApartment};
+    const addressChanged = Object.values(addressValues).some(value => value.trim());
+    const address = addressChanged ? formatEmployeeAddress(addressValues) : form.address;
+    if (addressChanged && !address) { setError(t('Укажите город, улицу и дом; квартиру можно оставить пустой.')); return; }
     const sens = name => (touched[name] ? form[name] : null);
     const body = {
-      birthDate: orNull(form.birthDate), phone: orNull(form.phone), phone2: orNull(form.phone2), personalEmail: orNull(form.personalEmail), address: orNull(form.address),
+      birthDate: orNull(form.birthDate), phone: orNull(form.phone), phone2: orNull(form.phone2), personalEmail: orNull(form.personalEmail), address: orNull(address),
       emergencyName: orNull(form.emergencyName), emergencyPhone: orNull(form.emergencyPhone), emergencyRelation: orNull(form.emergencyRelation),
       passport: sens('passport'), taxId: sens('taxId'), salary: sens('salary'),
       position: orNull(form.position), department: orNull(form.department), branchId: form.branchId ? Number(form.branchId) : null, hireDate: orNull(form.hireDate),
@@ -150,7 +156,11 @@ export function HrCard({userId, self = false, branches = [], onChanged, onBack})
             {text('phone', t('Основной телефон'), {type: 'tel', placeholder: '+992…', maxLength: 20})}
             {text('phone2', t('Дополнительный телефон'), {type: 'tel', placeholder: '+992…', maxLength: 20})}
             {text('personalEmail', t('Личная почта'), {type: 'email', maxLength: 254})}
-            {text('address', t('Адрес проживания'), {maxLength: 300})}
+            {parseEmployeeAddress(form.address).legacy && <p className="muted">{t('Прежний адрес')}: {form.address}</p>}
+            {text('addressCity', t('Город'), {maxLength: 80})}
+            {text('addressStreet', t('Улица'), {maxLength: 120})}
+            {text('addressBuilding', t('Дом'), {maxLength: 30})}
+            {text('addressApartment', t('Квартира'), {maxLength: 20})}
           </div>
           <h3>{t('Контакт на случай экстренной ситуации')}</h3>
           <div className="fz-profile-form">

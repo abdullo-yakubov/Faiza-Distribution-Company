@@ -1,4 +1,5 @@
 import React,{useEffect,useRef} from 'react';
+import {createPortal} from 'react-dom';
 import {X} from './icons.jsx';
 import {t} from '../i18n/index.js';
 export function Dialog({title,children,footer,busy,onClose}) {
@@ -13,5 +14,6 @@ export function Dialog({title,children,footer,busy,onClose}) {
     if(e.key==='Escape'&&!busy){e.stopPropagation();close.current();}
     if(e.key==='Tab'){const nodes=[...ref.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')].filter(n=>n.getClientRects().length);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}
   }
-  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose();}}><section className="modal accessible-dialog" ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} onKeyDown={keyDown}><header className="modal-heading"><h2 id="dialog-title">{title}</h2><button className="icon-btn" title={t('Закрыть')} aria-label={t('Закрыть диалог')} disabled={busy} onClick={onClose}><X/></button></header><div className="dialog-body">{children}</div>{footer&&<footer className="dialog-footer">{footer}</footer>}</section></div>;
+  const content=<div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose();}}><section className="modal accessible-dialog" ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabIndex={-1} onKeyDown={keyDown}><header className="modal-heading"><h2 id="dialog-title">{title}</h2><button className="icon-btn" title={t('Закрыть')} aria-label={t('Закрыть диалог')} disabled={busy} onClick={onClose}><X/></button></header><div className="dialog-body">{children}</div>{footer&&<footer className="dialog-footer">{footer}</footer>}</section></div>;
+  return typeof document==='undefined'?content:createPortal(content,document.body);
 }

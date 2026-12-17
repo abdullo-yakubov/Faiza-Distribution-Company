@@ -45,7 +45,7 @@ export async function startApi({name, extra = {}}) {
   const base = testBase;
   const log = fs.openSync(`.runtime/${name}-server.log`, 'w');
   const server = spawn('dotnet', [process.env.FAIZA_API_DLL || 'backend/src/FaizaDistribution.Api/bin/Debug/net10.0/FaizaDistribution.Api.dll'], {env: {...process.env, ...cfg}, stdio: ['ignore', log, log]});
-  for (let i = 0; i < 160; i++) {try {if ((await fetch(base + '/health')).ok) break;} catch {} await new Promise(r => setTimeout(r, 250)); if (i === 159) throw new Error(`API startup failed; inspect .runtime/${name}-server.log`);}
+  for (let i = 0; i < 240; i++) {try {if ((await fetch(base + '/health')).ok) break;} catch {} await new Promise(r => setTimeout(r, 250)); if (i === 239) throw new Error(`API startup failed; inspect .runtime/${name}-server.log`);}
 
   const state = {token: null};
   const request = (path, {method = 'GET', body, auth = state.token, headers = {}, cookie} = {}) => fetch(base + (path.startsWith('/health') ? '' : '/api') + path, {method,

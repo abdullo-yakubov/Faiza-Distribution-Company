@@ -17,13 +17,14 @@ public static partial class DistributionApi
 
     // V10.1 — ERP-роли (D-011, docs/v10/RBAC_MATRIX.md): минимально необходимые права по разделам.
     // Денежные действия (расходы кампаний и автопарка) остаются за бухгалтером и руководителем.
-    internal const string CatalogReaders = Readers + ",storekeeper,sales_rep,logistician,marketer";
-    internal const string PartnerReaders = Readers + ",sales_rep,marketer";
+    internal const string CatalogReaders = Readers + ",storekeeper,sales_rep,logistician,marketer,procurement_specialist";
+    internal const string PartnerReaders = Readers + ",sales_rep,marketer,procurement_specialist";
     internal const string CrmWriters = Writers + ",sales_rep";
-    internal const string StockReaders = Readers + ",storekeeper,sales_rep,logistician";
+    internal const string StockReaders = Readers + ",storekeeper,sales_rep,logistician,procurement_specialist";
     internal const string StockWriters = Writers + ",storekeeper";
     internal const string StockDocumentReaders = Readers + ",storekeeper,logistician";
-    internal const string ProcurementReaders = Readers + ",storekeeper";
+    internal const string ProcurementReaders = Readers + ",storekeeper,procurement_specialist";
+    internal const string ProcurementWriters = Writers + ",procurement_specialist";
     internal const string SalesReaders = Readers + ",sales_rep,storekeeper,logistician";
     internal const string SalesWriters = Writers + ",sales_rep";
     internal const string ShipmentWriters = Writers + ",storekeeper";

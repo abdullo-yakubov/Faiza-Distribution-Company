@@ -7,6 +7,8 @@ import {enV11Erp} from './en-v11-erp.js';
 import {enV11} from './en-v11.js';
 import {enV11Hr} from './en-v11-hr.js';
 import {enNotifications} from './en-notifications.js';
+import {enActivity} from './en-activity.js';
+import {enV101} from './en-v101-enterprise.js';
 
 export const en = {
   'Без филиала': 'No branch', 'Год': 'Year', 'Выдано': 'Issued', 'Пропуски': 'Gaps', 'Дубли': 'Duplicates',
@@ -33,6 +35,8 @@ export const en = {
   ...enV11,
   ...enV11Hr,
   ...enNotifications,
+  ...enActivity,
+  ...enV101,
   ...enV1011,
   ...enV11Finance,
   ...enV10,
@@ -506,5 +510,7 @@ export const en = {
   "Сброшен пароль сотрудника": "Employee password reset", "Создан пользователь": "User created", "Создан филиал": "Branch created", "Создан черновик": "Draft created",
   "Создана задолженность": "Debt created", "Создана касса": "Cash desk created", "Создано сторно": "Reversal created", "Удалена запись": "Record deleted", "Удалён черновик": "Draft deleted",
   "Финансы в порядке": "Finances in order", "Доброй ночи": "Good night", "Доброе утро": "Good morning", "Добрый день": "Good afternoon", "Добрый вечер": "Good evening",
-  "Фото: базар Душанбе, Unsplash": "Photo: Dushanbe bazaar, Unsplash", "Фото: Памир, Unsplash": "Photo: Pamir, Unsplash", "Запомнить логин на этом компьютере": "Remember my login on this computer"
+  "Фото: базар Душанбе, Unsplash": "Photo: Dushanbe bazaar, Unsplash", "Фото: Памир, Unsplash": "Photo: Pamir, Unsplash", "Запомнить логин на этом компьютере": "Remember my login on this computer",
+  "Мои напоминания": "My reminders", "Напоминание": "Reminder", "срок наступил": "due", "Личные задачи по времени Душанбе (UTC+5). Хранятся в этом браузере.": "Personal tasks in Dushanbe time (UTC+5). Stored in this browser.",
+  "Что сделать": "Task", "Когда напомнить · Душанбе": "Remind me · Dushanbe", "Заметка": "Note", "Добавить напоминание": "Add reminder", "Запланировано": "Scheduled", "Пока нет напоминаний.": "No reminders yet.", "Вернуть": "Reopen", "Выполнено": "Done", "Удалить": "Delete"
 };

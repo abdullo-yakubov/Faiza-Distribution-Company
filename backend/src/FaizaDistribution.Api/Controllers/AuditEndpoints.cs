@@ -28,6 +28,9 @@ public static class AuditEndpoints
         ["operation_submitted"]="Документ отправлен на согласование",["operation_approved"]="Документ согласован",["operation_rejected"]="Документ отклонён",["approval_self_denied"]="Попытка самосогласования",
         ["shift_difference_reviewed"]="Рассмотрено расхождение смены",["cashbox_archived"]="Касса переведена в архив",["security_settings_updated"]="Изменены настройки безопасности",
         ["access_denied"]="Отказ в доступе",["audit_integrity_checked"]="Проверена целостность журнала",["audit_exported"]="Выгружен журнал аудита",
+        ["department_created"]="Создан отдел",["department_updated"]="Изменён отдел",["position_created"]="Создана должность",["org_assignment_changed"]="Изменено назначение сотрудника",
+        ["delegation_created"]="Делегированы полномочия",["delegation_revoked"]="Отозвано делегирование",["objective_created"]="Создана цель",["objective_updated"]="Обновлён прогресс цели",
+        ["purchase_request_created"]="Создана заявка на закупку",["purchase_request_pending"]="Заявка на закупку отправлена на согласование",["purchase_request_approved"]="Заявка на закупку согласована",["purchase_request_rejected"]="Заявка на закупку отклонена",["purchase_request_cancelled"]="Заявка на закупку отменена",["access_exported"]="Выгружена сводка доступа",
         ["data_added"]="Добавлена запись",["data_modified"]="Изменена запись",["data_deleted"]="Удалена запись"
     };
     private static readonly Dictionary<string,string> Entities=new()

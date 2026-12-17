@@ -41,8 +41,18 @@ public sealed class ProcurementService(CashDb db, StockDocumentService stock, IS
         var ids = x.Lines.Select(l => l.ProductId).ToArray();
         if (await db.Set<Product>().CountAsync(p => ids.Contains(p.Id) && p.Active, ct) != ids.Length) throw new BusinessException("Один или несколько товаров не найдены.", 400);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        if (x.PurchaseRequestId is { } requestId)
+        {
+            var request = await db.PurchaseRequests.AsNoTracking().SingleOrDefaultAsync(r => r.Id == requestId, ct) ?? throw new BusinessException("Заявка не найдена.", 404);
+            if (request.Status != "approved") throw new BusinessException("Заказ оформляется только по согласованной заявке.", 409);
+            if (request.SupplierId is not null && request.SupplierId != x.SupplierId) throw new BusinessException("Поставщик заказа не совпадает с заявкой.", 409);
+            if (await db.PurchaseOrders.AnyAsync(o => o.PurchaseRequestId == requestId, ct)) throw new BusinessException("По этой заявке заказ уже создан.", 409);
+            var total = x.Lines.Sum(l => Quantity.LineAmount(l.Quantity, l.UnitPrice, 0));
+            if (total > request.Amount) throw new BusinessException("Сумма заказа превышает согласованную сумму заявки.", 409);
+        }
         var order = new PurchaseOrder
         {
+            PurchaseRequestId = x.PurchaseRequestId,
             Number = $"PO-{x.OrderDate.Year}-{await Numbers.Next(db, "dist:purchase_order", x.OrderDate.Year, ct):D6}", SupplierId = x.SupplierId, WarehouseId = x.WarehouseId,
             OrderDate = x.OrderDate, ExpectedDate = x.ExpectedDate, Note = note, CreatedBy = actor, RequestKey = x.RequestKey,
             Lines = x.Lines.Select(l => new PurchaseOrderLine { ProductId = l.ProductId, OrderedQuantity = l.Quantity, UnitPrice = l.UnitPrice }).ToList()
