@@ -83,7 +83,7 @@
 @media (max-width: 560px) {
   .fz-panel { padding: 14px; }
   .fz-table:not(.fz-matrix) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .fz-table:not(.fz-matrix) table, .fz-table:not(.fz-matrix) tbody, .fz-table:not(.fz-matrix) tr, .fz-table:not(.fz-matrix) td { display: block; min-width: 0; width: 100%; }
+  table.fz-table:not(.fz-matrix), .fz-table:not(.fz-matrix) table, .fz-table:not(.fz-matrix) tbody, .fz-table:not(.fz-matrix) tr, .fz-table:not(.fz-matrix) td { display: block; min-width: 0; width: 100%; }
   .fz-table:not(.fz-matrix) tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
   .fz-table:not(.fz-matrix) td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
   .fz-table:not(.fz-matrix) td::before { content: attr(data-label); color: var(--muted); font-weight: 600; text-align: left; }
@@ -108,3 +108,11 @@ fieldset.fz-chips legend { margin-bottom: 6px; font-weight: 600; }
 fieldset.fz-chips label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; }
 
 @media (prefers-reduced-motion: reduce) { .fc-sidebar .fz-nav-toggle svg { transition: none; } }
+
+.fz-nowrap { white-space: nowrap; }
+.fz-deadline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fz-deadline small { color: var(--danger); font-weight: 600; }
+.fz-share { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.fz-share .fz-progress { flex: 1; }
+.fz-name-cell { display: grid; gap: 2px; min-width: 140px; }
+.fz-name-cell small { color: var(--muted); }

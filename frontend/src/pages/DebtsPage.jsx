@@ -100,13 +100,15 @@ export function DebtsPage({parties, boxes, users = [], currency = 'TJS', canWrit
 
   if (!rows) return <Loading/>;
   return <section className="v5-page">
-    {canWrite && <div className="v5-toolbar"><button className="button primary" onClick={() => {setSelectedId(null); setMode('create');}}>{t('Создать задолженность')}</button></div>}
-    <ExportButtons path="settlements" name="Faiza-Settlements" query={reportQuery} onError={setError}/>
+    <div className="debt-actions">
+      {canWrite && <button className="button primary" onClick={() => {setSelectedId(null); setMode('create');}}>{t('Создать задолженность')}</button>}
+      <ExportButtons path="settlements" name="Faiza-Settlements" query={reportQuery} onError={setError}/>
+    </div>
     {summary && <div className="v5-kpis">
-      <div className="stat"><span className="stat-label">{t('К получению')}</span><strong className="stat-value">{money(summary.receivableRemaining)} {currency}</strong><small>{t('Просрочено:')} {money(summary.receivableOverdue)}</small></div>
-      <div className="stat"><span className="stat-label">{t('К оплате')}</span><strong className="stat-value">{money(summary.payableRemaining)} {currency}</strong><small>{t('Просрочено:')} {money(summary.payableOverdue)}</small></div>
+      <div className="stat"><span className="stat-label">{t('К получению')}</span><strong className="stat-value">{money(summary.receivableRemaining)} {currency}</strong><small className={Number(summary.receivableOverdue) > 0 ? 'fz-negative' : undefined}>{t('Просрочено:')} {money(summary.receivableOverdue)} {currency}</small></div>
+      <div className="stat"><span className="stat-label">{t('К оплате')}</span><strong className="stat-value">{money(summary.payableRemaining)} {currency}</strong><small className={Number(summary.payableOverdue) > 0 ? 'fz-negative' : undefined}>{t('Просрочено:')} {money(summary.payableOverdue)} {currency}</small></div>
     </div>}
-    <div className="v5-toolbar">
+    <div className="v5-toolbar debt-filters">
       <label className="field"><span>{t('Поиск')}</span><input maxLength={160} value={filters.q} onChange={e => filter('q')(e.target.value)} placeholder={t('Контрагент или документ')}/></label>
       <Select label={t('Направление')} value={filters.direction} onChange={filter('direction')} options={directions} placeholder={t('Все')} required={false}/>
       <Select label={t('Состояние')} value={filters.status} onChange={filter('status')} options={statuses} placeholder={t('Все')} required={false}/>
@@ -130,13 +132,14 @@ export function DebtsPage({parties, boxes, users = [], currency = 'TJS', canWrit
     </form>}
     {error && <p className="error" role="alert">{error}</p>}
     {message && <p className="form-hint" role="status">{message}</p>}
-    <div className="table-scroll"><table>
-      <thead><tr><th>{t('Контрагент')}</th><th>{t('Направление')}</th><th>{t('Основание')}</th><th>{t('Сумма')}</th><th>{t('Оплачено')}</th><th>{t('Остаток')}</th><th>{t('Срок')}</th><th>{t('Ответственный')}</th></tr></thead>
+    <div className="table-scroll"><table className="fz-table">
+      <thead><tr><th>{t('Контрагент')}</th><th>{t('Направление')}</th><th>{t('Основание')}</th><th className="numeric">{t('Сумма')}</th><th className="numeric">{t('Оплачено')}</th><th className="numeric">{t('Остаток')}</th><th>{t('Срок')}</th><th>{t('Ответственный')}</th></tr></thead>
       <tbody>{rows.map(x => <tr key={x.id}>
-        <td><button className="document-btn" onClick={() => open(x.id)}>{x.counterparty}</button></td>
-        <td>{labelOf(directions, x.direction)}</td><td>{basisLabels[x.basisType]} {x.basisReference}</td>
-        <td>{money(x.totalAmount)}</td><td>{money(x.paidAmount)}</td><td><strong>{money(x.remaining)}</strong></td>
-        <td>{dateText(x.dueDate)}<small>{x.overdue ? t('Просрочена') : labelOf(statuses, x.status)}</small></td><td>{x.responsible || '—'}<small>{x.branch || t('Вся организация')}</small></td>
+        <td data-label={t('Контрагент')}><button className="document-btn" onClick={() => open(x.id)}>{x.counterparty}</button></td>
+        <td data-label={t('Направление')}>{labelOf(directions, x.direction)}</td><td data-label={t('Основание')}><span>{basisLabels[x.basisType]} {x.basisReference}</span></td>
+        <td data-label={t('Сумма')} className="numeric fz-nowrap">{money(x.totalAmount)}</td><td data-label={t('Оплачено')} className="numeric fz-nowrap">{money(x.paidAmount)}</td><td data-label={t('Остаток')} className="numeric fz-nowrap"><strong>{money(x.remaining)}</strong></td>
+        <td data-label={t('Срок')}><span><span className="fz-nowrap">{dateText(x.dueDate)}</span><small className={'fz-sub' + (x.overdue ? ' fz-negative' : '')}>{x.overdue ? t('Просрочена') : labelOf(statuses, x.status)}</small></span></td>
+        <td data-label={t('Ответственный')}><span>{x.responsible || '—'}<small className="fz-sub">{x.branch || t('Вся организация')}</small></span></td>
       </tr>)}</tbody>
     </table>{!rows.length && <div className="empty">{t('Задолженности не найдены.')}</div>}<Pager index={page.index} total={page.total} onChange={index => setPage(current => ({...current, index}))}/></div>
     {selected && <div className="v5-detail">

@@ -15,6 +15,8 @@ import './styles/design-2026.css';
 import './styles/faiza-navy.css';
 import './styles/premium.css';
 import './styles/tailwind.css';
+import './styles/modules.css';
+import './styles/polish.css';
 
 function recoveryToken() {
   const [path, query] = window.location.hash.split('?');

@@ -61,12 +61,14 @@ export function ShiftsPage({boxes, currency = 'TJS', canWrite, userId = '', show
 
   const current = open?.cashboxId === Number(box) ? open : null;
   return <section className="v5-page">
-    <div className="v5-toolbar">
+    <div className="v5-toolbar shift-toolbar">
       <Select label={t('Касса')} value={box} onChange={setBox} options={boxOptions(boxes)} placeholder=""/>
-      <StatusBadge status={current ? 'open' : 'closed'} label={current ? t('Смена открыта') : t('Смена закрыта')}/>
+      <div className="shift-state">
+        <StatusBadge status={current ? 'open' : 'closed'} label={current ? t('Смена открыта') : t('Смена закрыта')}/>
+        {balance !== null && <span>{t('Остаток по документам:')} <strong>{money(balance)} {currency}</strong></span>}
+      </div>
     </div>
-    {balance !== null && <p>{t('Остаток по документам:')} <strong>{money(balance)} {currency}</strong></p>}
-    {canWrite && !current && <form className="v5-form" onSubmit={e => {
+    {canWrite && !current && <form className="v5-form shift-form" onSubmit={e => {
       e.preventDefault();
       run('/shifts/open', {cashboxId: Number(box), date: today(), openingBalance: opening ?? balance}, t('Смена открыта'));
     }}>
@@ -85,11 +87,11 @@ export function ShiftsPage({boxes, currency = 'TJS', canWrite, userId = '', show
     {message && <p className="form-hint" role="status">{message}</p>}
     <div className="table-filters report-period">{periodInputs}<ExportButtons path="shifts" name="Faiza-Shifts" query={reportQuery} onError={setMessage}/></div>
     <div className="table-scroll"><table>
-      <thead><tr><th>{t('Смена')}</th><th>{t('Состояние')}</th><th className="numeric">{t('Открытие')}</th><th className="numeric">{t('Приход')}</th><th className="numeric">{t('Расход')}</th><th className="numeric">{t('По документам')}</th><th className="numeric">{t('Фактически')}</th><th>{t('Расхождение')}</th><th>{t('Сотрудники')}</th></tr></thead>
+      <thead><tr><th>{t('Смена')}</th><th>{t('Состояние')}</th><th className="numeric">{t('Открытие')}</th><th className="numeric">{t('Приход')}</th><th className="numeric">{t('Расход')}</th><th className="numeric">{t('По документам')}</th><th className="numeric">{t('Фактически')}</th><th className="numeric">{t('Расхождение')}</th><th>{t('Сотрудники')}</th></tr></thead>
       <tbody>{rows.map(x => <tr key={x.id}>
         <td><strong>№ {x.id}</strong><small>{dateText(x.date)}</small></td>
         <td><StatusBadge status={x.status === 'open' ? 'open' : 'closed'}/></td>
-        {['opening', 'income', 'expense', 'expected', 'actual'].map(name => <td className="numeric" key={name}>{money(x[name])}</td>)}<td>{money(x.difference)}<small>{x.note}</small></td><td><small>{x.openedBy}</small>{x.closedBy && <small>{x.closedBy}</small>}</td>
+        {['opening', 'income', 'expense', 'expected', 'actual'].map(name => <td className="numeric" key={name}>{money(x[name])}</td>)}<td className={'numeric' + (Number(x.difference) ? ' shift-diff' : '')}>{money(x.difference)}<small>{x.note}</small></td><td><small>{x.openedBy}</small>{x.closedBy && <small>{x.closedBy}</small>}</td>
       </tr>)}</tbody>
     </table>{!rows.length && <div className="empty">{t('За выбранный период смен нет.')}</div>}</div>
     {showPeriods && <FinancialPeriods boxes={boxes} userId={userId} canManage={canManagePeriods}/>}

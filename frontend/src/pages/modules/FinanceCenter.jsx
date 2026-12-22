@@ -41,20 +41,26 @@ export default function FinanceCenter({go, canOpen}) {
         <Panel title={t('Прогноз движения денег')} note={t('По срокам открытых обязательств, без предположений.')}>
           {forecast.length ? <>
             <div className="fz-chart" aria-hidden="true"><ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{width: 320, height: 260}}>
-              <LineChart data={forecast}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="date" tick={axis}/><YAxis tick={axis} width={70}/>
+              {forecast.length < 3
+                ? <BarChart data={forecast}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="date" tick={axis}/><YAxis tick={axis} width={70}/>
+                <Tooltip contentStyle={tooltipStyle}/><Legend/>
+                <Bar dataKey="inflow" name={t('Ожидаемые поступления')} fill="var(--income)" maxBarSize={40} radius={[6, 6, 0, 0]}/>
+                <Bar dataKey="outflow" name={t('Ожидаемые выплаты')} fill="var(--expense)" maxBarSize={40} radius={[6, 6, 0, 0]}/></BarChart>
+                : <LineChart data={forecast}><CartesianGrid vertical={false} stroke="var(--border)"/><XAxis dataKey="date" tick={axis}/><YAxis tick={axis} width={70}/>
                 <Tooltip contentStyle={tooltipStyle}/><Legend/>
                 <Line type="monotone" dataKey="inflow" name={t('Ожидаемые поступления')} stroke="var(--income)" strokeWidth={2}/>
-                <Line type="monotone" dataKey="outflow" name={t('Ожидаемые выплаты')} stroke="var(--expense)" strokeWidth={2} strokeDasharray="5 4"/></LineChart>
+                <Line type="monotone" dataKey="outflow" name={t('Ожидаемые выплаты')} stroke="var(--expense)" strokeWidth={2} strokeDasharray="5 4"/></LineChart>}
             </ResponsiveContainer></div>
             <ul className="tw:sr-only">{forecast.map(f => <li key={f.raw.date}>{dateText(f.raw.date)}: +{money(f.raw.inflow)} −{money(f.raw.outflow)}</li>)}</ul>
           </> : <Empty text={t('Запланированных платежей нет.')}/>}
         </Panel>
         <Panel title={t('Бюджет и факт')} note={data.currency}>
           <DataTable caption={t('Бюджет и факт')} rows={data.variance} rowKey={(r, i) => i} empty={t('Бюджеты на период не заданы.')} columns={[
-            {key: 'branch', title: t('Филиал')},
+            {key: 'branch', title: t('Филиал'), render: r => r.branch || t('Вся компания')},
             {key: 'category', title: t('Статья')},
             {key: 'budget', title: t('Бюджет'), numeric: true, render: r => money(r.budget)},
             {key: 'actual', title: t('Факт'), numeric: true, render: r => money(r.actual)},
+            {key: 'execution', title: t('Исполнение'), numeric: true, render: r => Number(r.budget) > 0 ? <span className={Number(r.actual) > Number(r.budget) ? 'fz-over' : undefined}>{Math.round(Number(r.actual) / Number(r.budget) * 100)}%</span> : '—'},
             {key: 'remaining', title: t('Остаток'), numeric: true, render: r => <span className={Number(r.remaining) < 0 ? 'fz-over' : undefined}>{money(r.remaining)}</span>},
           ]}/>
         </Panel>

@@ -38,13 +38,17 @@ public static partial class ApiEndpoints
 
         app.MapGet("/api/activity/employees/{id:guid}", [Authorize] async (Guid id, HttpContext ctx, CashDb db, ICashboxAccess access, IConfiguration cfg, int? year) =>
         {
-            if (id == ctx.UserId()) return await ActivitySummary(db, cfg, id, null, year, ctx.RequestAborted);
-            if (ctx.User.IsInRole("superadmin") || ctx.User.IsInRole("director")) return await ActivitySummary(db, cfg, id, null, year, ctx.RequestAborted);
-            if (!ctx.User.IsInRole("branch_manager")) return Results.Forbid();
-            var branch = await db.EmployeeProfiles.AsNoTracking().Where(x => x.UserId == id).Select(x => x.BranchId).SingleOrDefaultAsync(ctx.RequestAborted);
-            var allowed = await BranchScope.Allowed(ctx, db, access) ?? [];
-            if (branch is null || !allowed.Contains(branch.Value)) return Results.Forbid();
-            return await ActivitySummary(db, cfg, id, branch, year, ctx.RequestAborted);
+            var scope = await ActivityScope(id, ctx, db, access);
+            return scope.Allowed ? await ActivitySummary(db, cfg, id, scope.Branch, year, ctx.RequestAborted) : Results.Forbid();
+        }).RequireRateLimiting(RateLimitPolicies.Analytics);
+
+        app.MapGet("/api/activity/me/day", [Authorize] (HttpContext ctx, CashDb db, IConfiguration cfg, DateOnly date) =>
+            ActivityDay(db, cfg, ctx.UserId(), null, date, ctx.RequestAborted)).RequireRateLimiting(RateLimitPolicies.Analytics);
+
+        app.MapGet("/api/activity/employees/{id:guid}/day", [Authorize] async (Guid id, HttpContext ctx, CashDb db, ICashboxAccess access, IConfiguration cfg, DateOnly date) =>
+        {
+            var scope = await ActivityScope(id, ctx, db, access);
+            return scope.Allowed ? await ActivityDay(db, cfg, id, scope.Branch, date, ctx.RequestAborted) : Results.Forbid();
         }).RequireRateLimiting(RateLimitPolicies.Analytics);
 
         app.MapGet("/api/activity/team", [Authorize] async (HttpContext ctx, CashDb db, ICashboxAccess access) =>
@@ -131,6 +135,52 @@ public static partial class ApiEndpoints
         _ => null
     };
 
+    /// <summary>
+    /// Кто может смотреть активность сотрудника: он сам, superadmin и director — целиком,
+    /// branch_manager — только сотрудника своего филиала и только данные этого филиала.
+    /// </summary>
+    private static async Task<(bool Allowed, long? Branch)> ActivityScope(Guid id, HttpContext ctx, CashDb db, ICashboxAccess access)
+    {
+        if (id == ctx.UserId() || ctx.User.IsInRole("superadmin") || ctx.User.IsInRole("director")) return (true, null);
+        if (!ctx.User.IsInRole("branch_manager")) return (false, null);
+        var branch = await db.EmployeeProfiles.AsNoTracking().Where(x => x.UserId == id).Select(x => x.BranchId).SingleOrDefaultAsync(ctx.RequestAborted);
+        var allowed = await BranchScope.Allowed(ctx, db, access) ?? [];
+        return branch is not null && allowed.Contains(branch.Value) ? (true, branch) : (false, null);
+    }
+
+    private static long AuditBranch(long? branchId, long? cashboxId, IReadOnlyDictionary<long, long> boxBranches) =>
+        branchId ?? (cashboxId is { } box && boxBranches.TryGetValue(box, out var value) ? value : 0);
+
+    /// <summary>Хронология одного дня: бизнес-события сотрудника и активное время по модулям.</summary>
+    private static async Task<IResult> ActivityDay(CashDb db, IConfiguration cfg, Guid userId, long? branchId, DateOnly date, CancellationToken ct)
+    {
+        if (date.Year < 2020 || date > Local.Today) return Results.BadRequest();
+        if (!await db.Users.AsNoTracking().AnyAsync(x => x.Id == userId, ct)) return Results.NotFound();
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dushanbe");
+        var fromUtc = TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue), zone);
+        var toUtc = TimeZoneInfo.ConvertTimeToUtc(date.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        var selectedBranch = branchId ?? 0;
+        var retentionStart = Local.Today.AddDays(-ActivityDailyDays(cfg));
+        var daily = await db.Database.SqlQueryRaw<ActivityDailyRow>("SELECT \"Day\", \"Module\", \"ActiveSeconds\" FROM \"EmployeeActivityDays\" WHERE \"UserId\"={0} AND \"Day\"={1} AND \"Day\">={2} AND ({3}=0 OR \"BranchId\"={3})", userId, date, retentionStart, selectedBranch).ToListAsync(ct);
+        var audit = await db.AuditEvents.AsNoTracking()
+            .Where(x => x.UserId == userId && x.CreatedAt >= fromUtc && x.CreatedAt < toUtc && x.Result == "success" && !x.Action.StartsWith("data_"))
+            .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.Action, x.Entity, x.EntityId, x.CreatedAt, x.BranchId, x.CashboxId }).Take(1000).ToListAsync(ct);
+        var boxBranches = await db.Cashboxes.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.BranchId, ct);
+        var events = audit
+            .Where(x => branchId is null || AuditBranch(x.BranchId, x.CashboxId, boxBranches) == branchId.Value)
+            .Select(x => new { x.Id, x.Action, x.Entity, x.EntityId, at = DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), module = ActionModule(x.Action) })
+            .Where(x => x.module is not null)
+            .Select(x => new { x.Id, x.at, x.Action, actionName = AuditEndpoints.ActionName(x.Action), x.module, x.Entity, x.EntityId, completed = CompletedActions.Contains(x.Action) })
+            .ToArray();
+        var modules = daily.GroupBy(x => x.Module).Select(g => new { module = g.Key, activeSeconds = g.Sum(x => x.ActiveSeconds) }).OrderByDescending(x => x.activeSeconds).ToArray();
+        return Results.Ok(new
+        {
+            day = date, activeSeconds = modules.Sum(x => x.activeSeconds), actions = events.Length, completed = events.Count(x => x.completed),
+            firstAt = events.FirstOrDefault()?.at, lastAt = events.LastOrDefault()?.at, modules, events, truncated = audit.Count == 1000
+        });
+    }
+
     private static async Task<IResult> ActivitySummary(CashDb db, IConfiguration cfg, Guid userId, long? branchId, int? year, CancellationToken ct)
     {
         var selected = year ?? Local.Today.Year;
@@ -148,7 +198,7 @@ public static partial class ApiEndpoints
             .Select(x => new { x.Action, x.CreatedAt, x.BranchId, x.CashboxId }).ToListAsync(ct);
         var boxBranches = await db.Cashboxes.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.BranchId, ct);
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dushanbe");
-        var activity = audit.Select(x => new { Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), zone)), x.Action, Branch = x.BranchId ?? (x.CashboxId is { } box && boxBranches.TryGetValue(box, out var value) ? value : 0) })
+        var activity = audit.Select(x => new { Day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), zone)), x.Action, Branch = AuditBranch(x.BranchId, x.CashboxId, boxBranches) })
             .Where(x => x.Day >= start && x.Day < end && (branchId is null || x.Branch == branchId.Value))
             .Select(x => new { x.Day, Module = ActionModule(x.Action), Completed = CompletedActions.Contains(x.Action) })
             .Where(x => x.Module is not null).ToArray();

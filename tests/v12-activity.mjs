@@ -40,6 +40,28 @@ try {
     assert.ok(!team.some(x => x.id === other.id));
   });
 
+  await test('day timeline lists named business events with the same access rules', async () => {
+    const date = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Dushanbe'}).format(new Date());
+    sql(`INSERT INTO "AuditEvents" ("UserId","Action","Entity","EntityId","Details","CreatedAt","Result","BranchId") VALUES ('${own.id}','data_update','CashOperation',10001,'{}',now(),'success',1), ('${own.id}','operation_posted','operation',10002,'{}',now(),'failed',1), ('${own.id}','operation_posted','operation',10003,'{}',now(),'success',2)`);
+    const day = await expect(`/activity/me/day?date=${date}`, {auth: own.token});
+    assert.equal(day.day, date);
+    const posted = day.events.filter(x => x.action === 'operation_posted');
+    assert.equal(posted.length, 2, 'technical data_* rows and failed attempts are excluded');
+    assert.equal(posted[0].actionName, 'Проведён кассовый документ');
+    assert.equal(posted[0].module, 'operations');
+    assert.ok(posted.every(x => x.completed));
+    assert.equal(day.completed, 2);
+    assert.ok(day.activeSeconds >= 45);
+    assert.ok(day.firstAt && day.lastAt);
+    const scoped = await expect(`/activity/employees/${own.id}/day?date=${date}`, {auth: manager.token});
+    assert.equal(scoped.events.filter(x => x.action === 'operation_posted').length, 1, 'branch manager sees only events of the own branch');
+    assert.equal((await request(`/activity/employees/${other.id}/day?date=${date}`, {auth: manager.token})).status, 403);
+    assert.equal((await request(`/activity/employees/${own.id}/day?date=${date}`, {auth: other.token})).status, 403);
+    assert.equal((await expect(`/activity/employees/${own.id}/day?date=${date}`, {auth: director.token})).completed, 2);
+    assert.equal((await request('/activity/me/day?date=2999-01-01', {auth: own.token})).status, 400);
+    assert.equal((await request('/activity/me/day?date=bad', {auth: own.token})).status, 400);
+  });
+
   await test('idle gaps and locked sessions do not add working time', async () => {
     const before = (await expect('/activity/me', {auth: own.token})).totals.activeSeconds;
     sql(`UPDATE "EmployeeActivityCursor" SET "LastPulseAt"=now()-interval '5 minutes' WHERE "UserId"='${own.id}'`);

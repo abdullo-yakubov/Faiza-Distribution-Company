@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Module, Panel, Resource, DataTable, Status, FormDialog} from '../../components/kit.jsx';
+import {Module, Panel, Resource, DataTable, Status, FormDialog, KpiGrid, KpiCard} from '../../components/kit.jsx';
 import {Select} from '../../components/PageParts.jsx';
 import {Field} from '../../components/ui.jsx';
 import {StatusBadge} from '../../components/StatusBadge.jsx';
@@ -44,19 +44,36 @@ function ProgressDialog({objective, onClose, onDone}) {
   </FormDialog>;
 }
 
+const clampPercent = value => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
+
+// Сводка считается по уже полученному списку: среднее выполнение — только по целям в работе, отменённые не учитываются.
+function Summary({items}) {
+  const active = items.filter(o => o.status === 'active');
+  const achieved = items.filter(o => o.status === 'achieved').length;
+  const overdue = active.filter(o => o.overdue).length;
+  const average = active.length ? Math.round(active.reduce((sum, o) => sum + clampPercent(o.progress), 0) / active.length) : 0;
+  return <KpiGrid label={t('Сводка целей')}>
+    <KpiCard label={t('Всего целей')} value={items.length} hint={t('В работе') + ': ' + active.length}/>
+    <KpiCard label={t('Достигнуто')} value={achieved} tone={achieved ? 'success' : undefined}/>
+    <KpiCard label={t('Просрочено')} value={overdue} tone={overdue ? 'danger' : 'success'} hint={overdue ? t('Требуют внимания') : undefined}/>
+    <KpiCard label={t('Среднее выполнение')} value={average + '%'} hint={t('по активным целям')}/>
+  </KpiGrid>;
+}
+
 export default function Strategy() {
   const [dialog, setDialog] = useState(null);
   return <Module>
     <Resource source="/strategy/objectives">{(data, reload) => <>
+      {data.items.length > 0 && <Summary items={data.items}/>}
       <Panel title={t('Цели и ключевые показатели')} actions={data.canCreate && <button type="button" className="button primary" onClick={() => setDialog({})}>{t('Добавить цель')}</button>}>
         <DataTable caption={t('Цели и ключевые показатели')} rows={data.items} empty={t('Цели ещё не заданы.')} columns={[
           {key: 'title', title: t('Цель'), render: o => <><strong>{o.title}</strong><br/><small className="muted">{levels[o.level]}{o.department ? ' · ' + o.department : ''}</small></>},
           {key: 'owner', title: t('Ответственный')},
           {key: 'progress', title: t('Выполнение'), render: o => <>
-            <div className="fz-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round(Number(o.progress)))} aria-label={o.title}>
-              <i style={{width: Math.min(100, Math.max(0, Number(o.progress))) + '%'}}/>
+            <div className="fz-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampPercent(o.progress)} aria-label={o.title}>
+              <i style={{width: clampPercent(o.progress) + '%'}}/>
             </div>
-            <small>{money(o.current)} / {money(o.target)} {o.unit}</small>
+            <small><strong>{clampPercent(o.progress)}%</strong> · {money(o.current)} / {money(o.target)} {o.unit}</small>
           </>},
           {key: 'dueDate', title: t('Срок'), render: o => <>{dateText(o.dueDate)} {o.overdue && <StatusBadge status="overdue"/>}</>},
           {key: 'status', title: t('Статус'), render: o => <Status status={o.status}/>},

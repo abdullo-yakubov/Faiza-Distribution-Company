@@ -104,7 +104,7 @@ export function SecurityPage({user, onUser, onNotice, onSignedOut, admin, audito
     </Section>
 
     {(admin || auditor) && <OrganizationSecurity admin={admin} onNotice={onNotice}/>}
-    {admin && <IntegrationClients/>}
+    {user.roles?.includes('superadmin') && <IntegrationClients/>}
   </div>;
 }
 

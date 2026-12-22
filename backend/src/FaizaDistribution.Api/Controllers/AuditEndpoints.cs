@@ -42,6 +42,8 @@ public static class AuditEndpoints
     };
     // Модули V10 добавляют свои названия событий и сущностей, не меняя словари выше.
     static AuditEndpoints(){foreach(var (k,v) in DistributionApi.AuditActions.Concat(ApiEndpoints.FinanceAuditActions).Concat(ApiEndpoints.ProfileAuditActions).Concat(ApiEndpoints.HrAuditActions).Concat(ApiEndpoints.SecurityAuditActions))Actions.TryAdd(k,v);foreach(var (k,v) in DistributionApi.AuditEntities.Concat(ApiEndpoints.FinanceAuditEntities).Concat(ApiEndpoints.HrAuditEntities).Concat(ApiEndpoints.SecurityAuditEntities))Entities.TryAdd(k,v);}
+    /// <summary>Читаемое русское название бизнес-события для экранов вне журнала аудита.</summary>
+    internal static string ActionName(string action)=>Actions.GetValueOrDefault(action,"Действие пользователя");
     public static void MapAudit(this WebApplication app)
     {
         var group=app.MapGroup("/api/audit").RequireAuthorization(p=>p.RequireRole("admin","accountant","manager","auditor"));

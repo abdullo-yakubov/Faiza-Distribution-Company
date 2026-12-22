@@ -8,5 +8,22 @@ export const enActivity = {
   'Действия в приложении и завершённые операции показаны отдельно. Время — оценка взаимодействия, а не табель рабочего времени.': 'Application activity and completed operations are shown separately. Time estimates interaction, not attendance.',
   'Насыщенность показывает завершённые операции; светлая ячейка также может означать активное время без завершённых операций.': 'Color intensity shows completed operations; a light cell can also indicate active time without a completed operation.',
   'Учитываются действия в видимой разблокированной вкладке. Фоновые запросы и простой исключены. Подробные данные хранятся': 'Only actions in a visible, unlocked tab count. Background requests and idle time are excluded. Detailed data is kept for',
-  'дней': 'days', 'дневные итоги —': 'daily totals for', 'Прошедшее активное время до внедрения не восстанавливается.': 'Active time before this feature was introduced cannot be reconstructed.'
+  'дней': 'days', 'дневные итоги —': 'daily totals for', 'Прошедшее активное время до внедрения не восстанавливается.': 'Active time before this feature was introduced cannot be reconstructed.',
+  'Хронология дня': 'Day timeline',
+  'Завершено': 'Completed',
+  'Действий': 'Actions',
+  'Первое и последнее действие': 'First and last action',
+  'Время по модулям': 'Time by module',
+  'В этот день была работа в приложении без бизнес-действий.': 'There was activity in the application on this day, but no business actions.',
+  'В этот день активности не было.': 'There was no activity on this day.',
+  'Показаны первые 1000 событий дня.': 'Only the first 1,000 events of the day are shown.',
+  'в среднем': 'on average',
+  'за активный день': 'per active day',
+  'действий в системе': 'business actions',
+  'Текущая серия': 'Current streak',
+  'рекорд года': 'year record',
+  'Лучший день': 'Best day',
+  'Меньше': 'Less',
+  'Больше': 'More',
+  'По дням недели': 'By weekday'
 };

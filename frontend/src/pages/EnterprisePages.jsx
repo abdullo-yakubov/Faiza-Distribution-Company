@@ -252,7 +252,7 @@ function SalesOrders({currency, can}) {
     toolbar={<>{can.sales && actionButton(t('Новый заказ клиента'), () => setCreating(true))}
       <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(salesOrderStates)}/></>}
     columns={[
-      {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+      {key: 'number', label: t('Номер'), render: row => <strong className="fz-nowrap">{row.number}</strong>},
       {key: 'customer', label: t('Клиент'), render: row => customers.get(row.customerId) || '№' + row.customerId},
       {key: 'orderDate', label: t('Дата'), render: row => dateText(row.orderDate)},
       {key: 'totalAmount', label: t('Сумма'), numeric: true, render: row => money(row.totalAmount) + ' ' + currency},
@@ -341,8 +341,8 @@ function Shipments({currency, can}) {
       <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={Object.entries(shipmentStatus).map(([code, [label]]) => [code, label])}/>
       <label className="fz-inline-select"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)}/><span>{t('Без рейса')}</span></label></>}
     columns={[
-      {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
-      {key: 'order', label: t('Заказ и клиент'), render: row => <>{orders.get(row.salesOrderId)?.number || '№' + row.salesOrderId}<small className="fz-sub">{orders.get(row.salesOrderId)?.customer}</small></>},
+      {key: 'number', label: t('Номер'), render: row => <strong className="fz-nowrap">{row.number}</strong>},
+      {key: 'order', label: t('Заказ и клиент'), render: row => <span>{orders.get(row.salesOrderId)?.number || '№' + row.salesOrderId}<small className="fz-sub">{orders.get(row.salesOrderId)?.customer}</small></span>},
       {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
       {key: 'amount', label: t('Сумма'), numeric: true, render: row => money(row.amount) + ' ' + currency},
       {key: 'weightKg', label: t('Вес, кг'), numeric: true, render: row => quantity(row.weightKg)},
@@ -365,10 +365,10 @@ function CustomerReturns({currency}) {
     empty={t('Возвратов пока нет.')}
     sortOptions={[['id_desc', t('Сначала новые')], ['date_desc', t('По дате, новые')], ['date_asc', t('По дате, старые')], ['amount_desc', t('Сумма по убыванию')], ['amount_asc', t('Сумма по возрастанию')]]}
     columns={[
-      {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+      {key: 'number', label: t('Номер'), render: row => <strong className="fz-nowrap">{row.number}</strong>},
       {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
       {key: 'shipment', label: t('Отгрузка')},
-      {key: 'order', label: t('Заказ и клиент'), render: row => <>{row.order}<small className="fz-sub">{row.customer}</small></>},
+      {key: 'order', label: t('Заказ и клиент'), render: row => <span>{row.order}<small className="fz-sub">{row.customer}</small></span>},
       {key: 'reason', label: t('Причина')},
       {key: 'fromRoute', label: t('Источник'), render: row => row.fromRoute ? <Badge tone="info">{t('С маршрута')}</Badge> : <Badge tone="muted">{t('После доставки')}</Badge>},
       {key: 'amount', label: t('Сумма'), numeric: true, render: row => money(row.amount) + ' ' + currency}
@@ -457,7 +457,7 @@ function TripLoad({trip, can, onClose, onChanged, onDeliver}) {
   }
   const button = (label, run) => <button type="button" className="button secondary" disabled={busy} onClick={run}>{label}</button>;
   const base = [
-    {key: 'number', label: t('Отгрузка'), render: row => <strong>{row.number}</strong>},
+    {key: 'number', label: t('Отгрузка'), render: row => <strong className="fz-nowrap">{row.number}</strong>},
     {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
     {key: 'weightKg', label: t('Вес, кг'), numeric: true, render: row => quantity(row.weightKg)}
   ];
@@ -493,7 +493,7 @@ export function LogisticsPage({roles = []}) {
       toolbar={<>{can.logistics && actionButton(t('Создать рейс'), () => setCreating(true))}
         <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(tripStates)}/></>}
       columns={[
-        {key: 'number', label: t('Номер'), render: row => <strong>{row.number}</strong>},
+        {key: 'number', label: t('Номер'), render: row => <strong className="fz-nowrap">{row.number}</strong>},
         {key: 'route', label: t('Маршрут')},
         {key: 'date', label: t('Дата'), render: row => dateText(row.date)},
         {key: 'shipments', label: t('Доставки'), numeric: true, render: row => row.delivered + ' / ' + row.shipments},
@@ -568,7 +568,7 @@ export function ProductsPage({roles = []}) {
       <FilterSelect label={t('Состояние')} value={activeOnly} onChange={setActiveOnly} options={[['true', t('Активен')], ['false', t('Отключён')]]}/></>}
     empty={t('Товаров пока нет. Карточки создаёт менеджер или администратор.')} searchPlaceholder={t('Артикул, название или штрихкод')}
     columns={[
-      {key: 'sku', label: t('Артикул')},
+      {key: 'sku', label: t('Артикул'), render: r => <span className="fz-nowrap">{r.sku}</span>},
       {key: 'name', label: t('Товар'), render: r => <strong>{r.name}</strong>},
       {key: 'brand', label: t('Бренд')},
       {key: 'category', label: t('Категория')},
@@ -701,7 +701,7 @@ export function StockDocumentsPage({roles = []}) {
       toolbar={<>{can.warehouse && actionButton(t('Новая инвентаризация'), () => setCounting(true))}
         <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(['draft', 'posted', 'in_transit', 'received', 'cancelled', 'reversed'])}/></>}
       columns={[
-        {key: 'number', label: t('Номер'), render: r => <strong>{r.number}</strong>},
+        {key: 'number', label: t('Номер'), render: r => <strong className="fz-nowrap">{r.number}</strong>},
         {key: 'date', label: t('Дата'), render: r => dateText(r.date)},
         {key: 'kind', label: t('Вид'), render: r => stockDocKinds[r.kind] || r.kind},
         {key: 'status', label: t('Состояние'), render: r => status(r.status)},
@@ -775,7 +775,7 @@ export function PurchasesPage({currency = 'TJS', roles = []}) {
       <FilterSelect label={t('Состояние')} value={filter} onChange={setFilter} options={statusOptions(['draft', 'ordered', 'partial', 'received', 'cancelled'])}/></>}
     empty={t('Заказов поставщикам пока нет.')} searchPlaceholder={t('Номер заказа или поставщик')}
     columns={[
-      {key: 'number', label: t('Номер'), render: r => <strong>{r.number}</strong>},
+      {key: 'number', label: t('Номер'), render: r => <strong className="fz-nowrap">{r.number}</strong>},
       {key: 'supplier', label: t('Поставщик')},
       {key: 'orderDate', label: t('Дата заказа'), render: r => dateText(r.orderDate)},
       {key: 'expectedDate', label: t('Ожидается'), render: r => r.expectedDate ? dateText(r.expectedDate) : '—'},
@@ -824,10 +824,10 @@ export function BanksPage({canManageBanks}) {
       {key: 'bank', label: t('Банк')},
       {key: 'branch', label: t('Филиал')},
       {key: 'currency', label: t('Валюта')},
-      {key: 'balance', label: t('Остаток'), numeric: true, render: r => <strong>{money(r.balance)} {r.currency}</strong>, search: () => ''},
+      {key: 'balance', label: t('Остаток'), numeric: true, render: r => <strong className="fz-money">{money(r.balance)} {r.currency}</strong>, search: () => ''},
       {key: 'active', label: t('Состояние'), render: r => r.active === false ? <Badge tone="muted">{t('Закрыт')}</Badge> : <Badge tone="ok">{t('Открыт')}</Badge>, search: () => ''},
       ...(canManageBanks ? [{key: 'actions', label: t('Действия'), render: row => row.active &&
-        actionButton(t('Провести банковскую операцию'), () => setAccount(row))}] : [])
+        <button type="button" className="button secondary" aria-label={t('Провести банковскую операцию') + ': ' + row.name} title={t('Провести банковскую операцию')} onClick={() => setAccount(row)}>{t('Провести')}</button>}] : [])
     ]}/>
     {account && <EnterpriseAction title={t('Провести банковскую операцию')} path="/finance/bank-transactions"
       onClose={() => setAccount(null)} onSaved={retry}
@@ -966,10 +966,10 @@ export function EquipmentPage({parties = [], canManageDistribution, roles = []})
   return <><DataView state={state} onRetry={retry} title={t('Торговое оборудование')} rowKey={row => row.id}
     toolbar={canManage && actionButton(t('Добавить оборудование'), () => setCreating(true))}
     columns={[
-      {key: 'code', label: t('Инвентарный номер')},
-      {key: 'kind', label: t('Вид'), render: row => equipmentKinds[row.kind]?.() || row.kind},
-      {key: 'model', label: t('Модель')},
-      {key: 'serialNumber', label: t('Серийный номер'), render: row => row.serialNumber || '—'},
+      {key: 'code', label: t('Инвентарный номер'), search: row => row.code + ' ' + (row.serialNumber || ''),
+        render: row => <span><strong className="fz-nowrap">{row.code}</strong><small className="fz-sub fz-nowrap">{row.serialNumber || '—'}</small></span>},
+      {key: 'model', label: t('Модель'), search: row => row.model + ' ' + (equipmentKinds[row.kind]?.() || row.kind),
+        render: row => <span>{row.model}<small className="fz-sub">{equipmentKinds[row.kind]?.() || row.kind}</small></span>},
       {key: 'branch', label: t('Филиал')},
       {key: 'customer', label: t('Клиент'), render: row => row.customer || '—'},
       {key: 'status', label: t('Состояние'), render: row => <Badge>{equipmentStatus[row.status]?.() || row.status}</Badge>},

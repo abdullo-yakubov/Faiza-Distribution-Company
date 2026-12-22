@@ -1,0 +1,59 @@
+/* Точечные правки вёрстки, общие для нескольких страниц. Подключается последним, поэтому перекрывает ранние стили. */
+
+/* Фильтры таблиц: длинное значение списка не переносится, подписи полей стоят на одной линии. */
+.table-filters { align-items: end; }
+.table-filters select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Кассовые смены: состояние и остаток рядом с выбором кассы, компактная форма открытия, расхождения выделены. */
+.shift-toolbar { justify-content: flex-start; align-items: flex-end; gap: 12px 20px; }
+.shift-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 44px; color: var(--text); font-size: 14px; }
+.shift-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.shift-form .field { flex: 0 1 280px; margin: 0; }
+td.shift-diff { color: var(--danger, #c0392b); font-weight: 600; }
+td.numeric small { display: block; color: var(--muted); font-weight: 400; }
+
+/* Чекбокс перед кнопкой отправки не прилипает к ней. */
+.v5-form > .checkbox-label { display: flex; margin: 4px 0 14px; }
+
+/* Заголовок таблиц DataView: инструменты (период, поиск) в одну строку справа, без переноса поля поиска под даты. */
+.fz-data-head > div:first-child { flex: 1 1 320px; min-width: 0; }
+.fz-data-tools { flex: 1 1 auto; max-width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+.fz-data-tools .fz-search-field { flex: 0 1 260px; }
+@media (max-width: 760px) { .fz-data-tools { justify-content: stretch; } .fz-data-tools .fz-search-field { flex: 1 1 100%; } }
+/* Денежные суммы в таблицах не разрываются между строками. */
+.fz-money, .fz-nowrap { white-space: nowrap; }
+
+/* Задолженности: действия в одной строке, флажок «Только просроченные» выровнен по полям фильтра. */
+.debt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.debt-actions .row-actions { margin: 0; }
+.debt-filters { align-items: flex-end; justify-content: flex-start; gap: 12px 16px; }
+.debt-filters .field { flex: 1 1 180px; margin: 0; }
+.debt-filters .fz-overdue-filter { min-height: 44px; }
+.fz-data td.numeric { white-space: nowrap; }
+
+/* Резервные копии: длинный идентификатор переносится по символам, дата и размер — в одну строку. */
+.backup-id { word-break: break-all; max-width: 360px; }
+
+/* Мобильные карточки строк DataView: отступ от краёв панели. */
+@media (max-width: 560px) { table.fz-table:not(.fz-matrix) tr { padding: 10px 16px; } }
+@media (max-width: 560px) {
+  table.fz-table:not(.fz-matrix) td::before { flex: 0 0 auto; max-width: 45%; overflow-wrap: normal; word-break: normal; }
+  table.fz-table:not(.fz-matrix) td small.fz-sub { display: block; }
+}
+/* Компактные карточки сводки (Задолженности и др.): без резервной высоты подписи. */
+.v5-kpis .stat { display: flex; flex-direction: column; gap: 6px; }
+.v5-kpis .stat-label { min-height: 0; }
+.v5-kpis .stat-value { margin-top: 4px; }
+.v5-kpis .stat small { margin-top: 0; }
+.v5-kpis .stat small.fz-negative { color: var(--fz-danger); font-weight: 600; }
+/* AI-аналитика: равные колонки вместо сетки главной панели с крупной первой карточкой. */
+.fz-insights .fz-kpis { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.fz-insights .fz-kpi { gap: 6px; }
+/* Задолженности на телефоне: фильтры в колонку на всю ширину, кнопки выгрузки без переноса. */
+.debt-actions .button { white-space: nowrap; }
+@media (max-width: 600px) {
+  .debt-filters { align-items: stretch; }
+  .debt-filters .field { flex: 0 0 auto; width: 100%; }
+  .debt-filters .fz-overdue-filter { align-self: flex-start; }
+}
+.fz-table td small.fz-sub.fz-negative { color: var(--fz-danger); font-weight: 600; }
