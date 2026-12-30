@@ -35,8 +35,16 @@ public sealed class IntegrationClientHandler(IOptionsMonitor<AuthenticationSchem
         if (match == IntegrationSecretMatch.None || user is null || !user.Active)
         {
             var reason = !client.Active ? "client_deactivated" : match == IntegrationSecretMatch.None ? "invalid_secret" : "service_user_inactive";
-            await new Audit(db).Add(client.ServiceUserId, "integration_client_denied", "integration_client", client.Id,
-                new { clientId = client.ClientId, reason, method = Request.Method, path = Request.Path.Value }, new AuditScope(Result: "denied"));
+            // Анонимные попытки не должны бесконечно наполнять журнал: одна запись на клиента и причину в минуту.
+            if (Context.RequestServices.GetRequiredService<IntegrationDenialWindow>().TryRecord(client.Id, reason, now))
+                await new Audit(db).Add(client.ServiceUserId, "integration_client_denied", "integration_client", client.Id,
+                    new { clientId = client.ClientId, reason, method = Request.Method, path = Request.Path.Value },
+                    new AuditScope(Reason: reason switch
+                    {
+                        "client_deactivated" => IntegrationRules.ClientDeactivatedReason,
+                        "invalid_secret" => IntegrationRules.InvalidSecretReason,
+                        _ => IntegrationRules.ServiceUserInactiveReason,
+                    }, Result: "denied"));
             return AuthenticateResult.Fail("Integration client rejected.");
         }
 
@@ -106,6 +114,8 @@ public sealed class IntegrationClientFilter(CashDb db, IntegrationClientThrottle
         {
             IntegrationCounterpartyInput x => x.System,
             IntegrationSettlementInput x => x.System,
+            IntegrationCounterpartyUpdateInput x => x.System,
+            IntegrationAcknowledgementInput x => x.System,
             _ => null,
         }).FirstOrDefault(x => x is not null) ?? (string?)c.Request.Query["system"];
         if (requested is not null && !string.Equals(requested.Trim(), client.System, StringComparison.OrdinalIgnoreCase))

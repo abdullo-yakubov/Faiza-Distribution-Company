@@ -6,7 +6,8 @@
 //   node scripts/pg-start.mjs && dotnet build backend/FaizaDistribution.sln
 //   node scripts/demo-stand.mjs --reset        # пересоздать стенд с нуля и наполнить
 //   node scripts/demo-stand.mjs                # запустить уже наполненный стенд
-//   остановка: npm run stop не трогает стенд — завершите процессы из .runtime/demo-stand.json (pids)
+//   остановка: node scripts/demo-stand.mjs --stop (npm run stop стенд не трогает)
+//   всё одной командой с проверкой входа: npm run demo (scripts/demo.mjs)
 //
 // Вход: логин и пароль администратора стенда — в .runtime/demo-stand.json, пароли демо-сотрудников —
 // в .runtime/demo-credentials.json (обе папки вне Git).
@@ -34,16 +35,30 @@ const api = `http://127.0.0.1:${apiPort}`, web = `http://127.0.0.1:${webPort}`;
 const local = JSON.parse(fs.readFileSync('.runtime/local.json', 'utf8'));
 const fields = Object.fromEntries(local.ConnectionStrings__CashDb.split(';').filter(Boolean).map(p => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)]; }));
 const database = process.env.FAIZA_DEMO_DB || `${fields.Database}_perf_10k`;
-if (!/^faiza_[a-z0-9_]+_(perf|demo)_[a-z0-9]+$/.test(database)) { console.error('Демо-стенд работает только с одноразовой базой faiza_<имя>_perf_* или _demo_*.'); process.exit(1); }
+const demoName = '^faiza_[a-z0-9_]+_(perf|demo)_[a-z0-9]+$';
+const refuse = message => { console.error(message); process.exit(1); };
+if (!new RegExp(demoName).test(database)) refuse('Демо-стенд работает только с одноразовой базой faiza_<имя>_perf_* или _demo_*.');
+// Строка подключения должна однозначно указывать на локальный сервер: Npgsql не различает регистр ключей и знает синонимы,
+// поэтому второй Host/Server или Database/DB увёл бы API на другую базу, чем та, что проверена здесь.
+const keys = Object.keys(fields).map(k => k.trim().toLowerCase());
+if (!['127.0.0.1', 'localhost', '::1'].includes(fields.Host) || !fields.Database
+  || keys.filter(k => k === 'host' || k === 'server').length !== 1 || keys.filter(k => k === 'database' || k === 'db').length !== 1)
+  refuse('Демо-стенд работает только с локальным сервером: в ConnectionStrings__CashDb нужны ровно один Host (127.0.0.1, localhost или ::1) и один Database.');
+if (process.argv.includes('--check')) process.exit(0);
 const stateFile = '.runtime/demo-stand.json';
 const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {};
 const up = async url => { try { return (await fetch(url)).ok; } catch { return false; } };
 const wait = async (url, what) => { for (let i = 0; i < 240; i++) { if (await up(url)) return; await new Promise(r => setTimeout(r, 500)); } throw new Error(what + ' не запустился'); };
 
 if (reset) {
-  const r = spawnSync(pgTool('psql'), ['-h', fields.Host, '-p', fields.Port || '5432', '-U', fields.Username, '-d', database, '-w', '-qtA', '-v', 'ON_ERROR_STOP=1', '-c', 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'],
-    {env: {...process.env, PGPASSWORD: fields.Password}, encoding: 'utf8'});
-  if (r.status !== 0) { console.error(r.stderr); process.exit(1); }
+  // Работающий API держит прежнюю схему и не накатит миграции заново.
+  if (await up(api + '/health')) refuse('API стенда уже запущен. Сначала остановите стенд: node scripts/demo-stand.mjs --stop');
+  // Имя базы проверяется ещё раз на самом соединении, в одном блоке с удалением схемы.
+  const sql = `DO $$ BEGIN IF current_database() <> '${database}' OR current_database() !~ '${demoName}' THEN RAISE EXCEPTION 'not a demo database'; END IF; DROP SCHEMA public CASCADE; CREATE SCHEMA public; END $$;`;
+  const {PGHOSTADDR, PGSERVICE, ...pgEnv} = process.env; // не дают переменным окружения подменить адрес сервера
+  const r = spawnSync(pgTool('psql'), ['-h', fields.Host, '-p', fields.Port || '5432', '-U', fields.Username, '-d', database, '-w', '-qtA', '-v', 'ON_ERROR_STOP=1', '-c', sql],
+    {env: {...pgEnv, PGPASSWORD: fields.Password}, encoding: 'utf8'});
+  if (r.status !== 0) { console.error(r.stderr || r.error?.message); process.exit(1); }
   fs.rmSync('.runtime/demo-keys', {recursive: true, force: true});
   delete state.password;
   console.log(`База ${database} очищена.`);
@@ -53,10 +68,11 @@ const initial = crypto.randomBytes(12).toString('hex') + 'Aa1';
 if (!(await up(api + '/health'))) {
   const env = {...process.env, ...local, ConnectionStrings__CashDb: local.ConnectionStrings__CashDb.replace(/Database=[^;]+/, 'Database=' + database),
     ASPNETCORE_URLS: api, ASPNETCORE_ENVIRONMENT: 'Development', Logs__Directory: '.runtime/demo-logs', DataProtection__KeysDirectory: '.runtime/demo-keys',
-    Seed__AdminLogin: 'admin', Seed__AdminPassword: initial, Backups__IntervalHours: '0', Backups__Directory: '.runtime/demo-backups'};
+    Seed__AdminLogin: 'admin', Seed__AdminPassword: initial, Recovery__Origin: web, Backups__IntervalHours: '0', Backups__Directory: '.runtime/demo-backups'};
   const log = fs.openSync('.runtime/demo-api.log', 'a');
   const child = spawn('dotnet', ['run', '--no-build', '--project', 'backend/src/FaizaDistribution.Api'], {env, stdio: ['ignore', log, log], detached: true, windowsHide: true});
   child.unref(); state.apiPid = child.pid;
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2)); // PID нужен demo.mjs, даже если запуск дальше не удастся
   await wait(api + '/health', 'API стенда');
 }
 const call = async (p, {method = 'GET', body, token} = {}) => {
@@ -89,6 +105,7 @@ if (!(await up(web))) {
   const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', webPort, '--strictPort', '--configLoader', 'runner'],
     {cwd: 'frontend', env: {...process.env, API_PROXY: api}, stdio: ['ignore', log, log], detached: true, windowsHide: true});
   vite.unref(); state.webPid = vite.pid;
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
   await wait(web, 'Интерфейс стенда');
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
 }

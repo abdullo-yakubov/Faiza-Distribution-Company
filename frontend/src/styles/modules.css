@@ -1,9 +1,9 @@
+/* ---- from modules.css ---- */
 /* V1.0.1 modules. Colours come from tokens.css, so light, dark and system themes work unchanged. */
 .fz-module { display: grid; gap: 16px; min-width: 0; animation: fz-module-in var(--dur, .18s) var(--ease, ease) both; }
 .fz-module > * { min-width: 0; }
 .fz-module .fz-kpis { margin-bottom: 0; }
 @keyframes fz-module-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
 .fz-panel { min-width: 0; padding: 18px 20px; }
 .fz-panel .panel-heading { flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .fz-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; align-items: start; }
@@ -15,7 +15,6 @@
 .fz-kpi-danger > strong { color: var(--danger); }
 .fz-kpi-warning > strong { color: var(--warning); }
 .fz-kpi-success > strong { color: var(--income); }
-
 .fz-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
 .fz-tab { position: relative; flex: none; min-height: 44px; padding: 0 14px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
 .fz-tab[data-state="active"] { color: var(--text); }
@@ -23,11 +22,9 @@
 .fz-tab-indicator { position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px; background: var(--primary); }
 .fz-tab-panel { display: grid; gap: 16px; }
 .fz-tab-panel[data-state="inactive"] { display: none; }
-
 .fz-tooltip { z-index: 80; max-width: 280px; padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--panel); font-size: 12.5px; line-height: 1.4; animation: fz-module-in .12s ease both; }
 .fz-tooltip-arrow { fill: var(--text); }
 .fz-hint { width: 28px; height: 28px; min-height: 28px; }
-
 .fz-expandable { min-width: 0; padding: 0; }
 .fz-expandable-head { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .fz-expandable-head > span:first-child { display: grid; gap: 2px; flex: 1; min-width: 0; }
@@ -36,7 +33,6 @@
 .fz-expandable-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .fz-chevron { flex: none; transition: transform var(--dur, .18s) var(--ease, ease); }
 .fz-expandable-head[aria-expanded="true"] .fz-chevron { transform: rotate(180deg); }
-
 .fz-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; margin: 0; }
 .fz-facts dt { color: var(--muted); font-size: 12.5px; }
 .fz-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -46,18 +42,15 @@
 .fz-notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--warning); border-radius: 10px; background: var(--surface-2); }
 .fz-notice-danger { border-left-color: var(--danger); }
 .fz-chart { width: 100%; height: 260px; }
-
 .fz-tree, .fz-tree ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .fz-tree ul { margin: 6px 0 0 10px; padding-left: 14px; border-left: 2px solid var(--border); }
 .fz-node { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
 .fz-node small { color: var(--muted); display: block; }
-
 .fz-matrix th, .fz-matrix td { text-align: center; white-space: nowrap; }
 .fz-matrix th:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; }
 .fz-matrix thead th { font-size: 12px; }
 .fz-yes { color: var(--income); }
 .fz-no { color: var(--muted); }
-
 .fz-role-list { display: grid; gap: 4px; max-height: 420px; margin: 8px 0 0; padding: 0; overflow: auto; list-style: none; }
 .fz-role-list button { display: grid; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .fz-role-list button:hover { background: var(--surface-2); }
@@ -66,7 +59,6 @@
 .fz-role-list small { color: var(--muted); }
 .fz-role-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .fz-role-layout > * { min-width: 0; }
-
 .fz-trip { display: grid; gap: 12px; padding: 16px; }
 .fz-trip header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .fz-trip h2 { margin: 0; font-size: 18px; }
@@ -74,12 +66,10 @@
 .fz-trip .button { min-height: 48px; justify-content: center; }
 .fz-progress { height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
 .fz-progress i { display: block; height: 100%; border-radius: 8px; background: var(--primary); transform-origin: left; }
-
 @media (max-width: 820px) {
   .fz-role-layout { grid-template-columns: minmax(0, 1fr); }
   .fz-role-list { max-height: 240px; }
 }
-
 @media (max-width: 560px) {
   .fz-panel { padding: 14px; }
   .fz-table:not(.fz-matrix) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -88,31 +78,71 @@
   .fz-table:not(.fz-matrix) td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
   .fz-table:not(.fz-matrix) td::before { content: attr(data-label); color: var(--muted); font-weight: 600; text-align: left; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .fz-module, .fz-tooltip { animation: none; }
-  .fz-chevron { transition: none; }
-}
-
 /* Collapsible sidebar groups. */
 .fc-sidebar .fz-nav-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 20px); min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; font-family: inherit; text-align: left; cursor: pointer; }
 .fc-sidebar .fz-nav-toggle[aria-disabled] { cursor: default; }
 .fc-sidebar .fz-nav-toggle[aria-disabled] svg { visibility: hidden; }
 .fc-sidebar .fz-nav-toggle svg { transition: transform .16s ease; }
 .fc-sidebar .fz-nav-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
-
 .fz-over { color: var(--danger); font-weight: 700; }
 .fz-details { overflow-wrap: anywhere; }
 fieldset.fz-chips { border: 0; min-width: 0; }
 fieldset.fz-chips legend { margin-bottom: 6px; font-weight: 600; }
 fieldset.fz-chips label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; }
-
-@media (prefers-reduced-motion: reduce) { .fc-sidebar .fz-nav-toggle svg { transition: none; } }
-
-.fz-nowrap { white-space: nowrap; }
 .fz-deadline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .fz-deadline small { color: var(--danger); font-weight: 600; }
 .fz-share { display: flex; align-items: center; gap: 8px; min-width: 120px; }
 .fz-share .fz-progress { flex: 1; }
 .fz-name-cell { display: grid; gap: 2px; min-width: 140px; }
 .fz-name-cell small { color: var(--muted); }
+/* ---- from polish.css ---- */
+/* Точечные правки вёрстки, общие для нескольких страниц. Подключается последним, поэтому перекрывает ранние стили. */
+/* Фильтры таблиц: длинное значение списка не переносится, подписи полей стоят на одной линии. */
+.table-filters { align-items: end; }
+.table-filters select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Кассовые смены: состояние и остаток рядом с выбором кассы, компактная форма открытия, расхождения выделены. */
+.shift-toolbar { justify-content: flex-start; align-items: flex-end; gap: 12px 20px; }
+.shift-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 44px; color: var(--text); font-size: 14px; }
+td.shift-diff { color: var(--danger, var(--c-red-52)); font-weight: 600; }
+td.numeric small { display: block; color: var(--muted); font-weight: 400; }
+/* Чекбокс перед кнопкой отправки не прилипает к ней. */
+.v5-form > .checkbox-label { display: flex; margin: 4px 0 14px; }
+/* Заголовок таблиц DataView: инструменты (период, поиск) в одну строку справа, без переноса поля поиска под даты. */
+.fz-data-head > div:first-child { flex: 1 1 320px; min-width: 0; }
+.fz-data-tools { flex: 1 1 auto; max-width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+.fz-data-tools .fz-search-field { flex: 0 1 260px; }
+@media (max-width: 760px) { .fz-data-tools { justify-content: stretch; } .fz-data-tools .fz-search-field { flex: 1 1 100%; } }
+/* Денежные суммы в таблицах не разрываются между строками. */
+.fz-money, .fz-nowrap { white-space: nowrap; }
+/* Задолженности: действия в одной строке, флажок «Только просроченные» выровнен по полям фильтра. */
+.debt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.debt-actions .row-actions { margin: 0; }
+.debt-filters { align-items: flex-end; justify-content: flex-start; gap: 12px 16px; }
+.debt-filters .field { flex: 1 1 180px; margin: 0; }
+.debt-filters .fz-overdue-filter { min-height: 44px; }
+.fz-data td.numeric { white-space: nowrap; }
+/* Резервные копии: длинный идентификатор переносится по символам, дата и размер — в одну строку. */
+.backup-id { word-break: break-all; max-width: 360px; }
+/* Мобильные карточки строк DataView: отступ от краёв панели. */
+@media (max-width: 560px) { table.fz-table:not(.fz-matrix) tr { padding: 10px 16px; } }
+@media (max-width: 560px) {
+  table.fz-table:not(.fz-matrix) td::before { flex: 0 0 auto; max-width: 45%; overflow-wrap: normal; word-break: normal; }
+  table.fz-table:not(.fz-matrix) td small.fz-sub { display: block; }
+}
+/* Компактные карточки сводки (Задолженности и др.): без резервной высоты подписи. */
+.v5-kpis .stat { display: flex; flex-direction: column; gap: 6px; }
+.v5-kpis .stat-label { min-height: 0; }
+.v5-kpis .stat-value { margin-top: 4px; }
+.v5-kpis .stat small { margin-top: 0; }
+.v5-kpis .stat small.fz-negative { color: var(--fz-danger); font-weight: 600; }
+/* AI-аналитика: равные колонки вместо сетки главной панели с крупной первой карточкой. */
+.fz-insights .fz-kpis { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.fz-insights .fz-kpi { gap: 6px; }
+/* Задолженности на телефоне: фильтры в колонку на всю ширину, кнопки выгрузки без переноса. */
+.debt-actions .button { white-space: nowrap; }
+@media (max-width: 600px) {
+  .debt-filters { align-items: stretch; }
+  .debt-filters .field { flex: 0 0 auto; width: 100%; }
+  .debt-filters .fz-overdue-filter { align-self: flex-start; }
+}
+.fz-table td small.fz-sub.fz-negative { color: var(--fz-danger); font-weight: 600; }

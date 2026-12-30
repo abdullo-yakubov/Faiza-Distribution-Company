@@ -39,3 +39,10 @@ test('the brand uses the original FAIZA logo files and marks the system as a dip
 test('motion respects prefers-reduced-motion in the brand layer', () => {
   assert.match(fs.readFileSync('src/styles/brand.css', 'utf8'), /@media \(prefers-reduced-motion: reduce\)/);
 });
+
+test('V1.1 pages have routes but no menu item: exchange is opened from settings, verify by QR link', () => {
+  for (const id of ['exchange', 'verify']) {
+    assert.equal(readRoute('#/' + id).page, id);
+    assert.equal(menu.includes(id), false, id);
+  }
+});

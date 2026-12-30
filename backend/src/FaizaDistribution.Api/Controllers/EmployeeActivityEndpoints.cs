@@ -14,7 +14,9 @@ public static partial class ApiEndpoints
         "overview", "dashboard", "operations", "approvals", "shifts", "transfers", "debts", "branches", "company",
         "partners", "representatives", "cashboxes", "counterparties", "categories", "reports", "audit", "users", "hr",
         "backups", "settings", "security", "banks", "budgets", "catalog", "profiles", "purchases", "products", "stock",
-        "stockdocs", "warehouses", "sales", "logistics", "marketing", "insights", "equipment", "activity"
+        "stockdocs", "warehouses", "sales", "logistics", "marketing", "insights", "equipment", "activity",
+        "workspace", "executive", "fincenter", "approvalcenter", "strategy", "processes", "orgchart", "branchcenter",
+        "accesscenter", "requests", "mytrips", "exchange", "verify"
     };
 
     private static int ActivityDetailDays(IConfiguration cfg) => Math.Clamp(cfg.GetValue<int?>("Activity:DetailDays") ?? 90, 30, 365);

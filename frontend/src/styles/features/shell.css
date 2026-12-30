@@ -1,0 +1,12 @@
+/* Shell: menu "Ещё", collapsed filters, start screen switch. Tokens only. */
+.fc-sidebar #nav-more[hidden] { display: none; }
+.fc-sidebar .nav-sublabel { margin: var(--sp-3) var(--sp-3) var(--sp-1); color: var(--muted); font-size: var(--fs-xs); }
+
+.filter-body { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: flex-end; }
+.filter-body[hidden] { display: none; }
+.filter-body > .expanded-filters { flex: 1; min-width: 0; }
+.filter-toggle { align-self: flex-end; }
+.filter-count { display: inline-block; min-width: var(--sp-5); margin-left: var(--sp-2); padding: 0 var(--sp-1); border-radius: var(--radius-lg); background: var(--primary); color: var(--on-primary); font-size: var(--fs-xs); text-align: center; }
+.filters-panel > .filter-toggle { margin: var(--sp-4) var(--sp-5); }
+
+.start-switch { display: flex; justify-content: flex-end; margin-bottom: var(--sp-3); }

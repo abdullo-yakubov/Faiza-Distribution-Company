@@ -10,7 +10,18 @@ import {enNotifications} from './en-notifications.js';
 import {enActivity} from './en-activity.js';
 import {enV101} from './en-v101-enterprise.js';
 
+import {enV12Exchange} from './en-v12-exchange.js';
+import {enV12Cashier} from './en-v12-cashier.js';
+import {enV12Shell} from './en-v12-shell.js';
+import {enV12Enterprise} from './en-v12-enterprise.js';
+import {enV12Verify} from './en-v12-verify.js';
+
 export const en = {
+  ...enV12Exchange,
+  ...enV12Cashier,
+  ...enV12Shell,
+  ...enV12Enterprise,
+  ...enV12Verify,
   'Без филиала': 'No branch', 'Год': 'Year', 'Выдано': 'Issued', 'Пропуски': 'Gaps', 'Дубли': 'Duplicates',
   'Сверка нумерации ПКО и РКО': 'Incoming and outgoing cash order numbering',
   'Проверка выданных номеров по кассе и году. Черновики не получают номер.': 'Check issued numbers by cashbox and year. Drafts do not receive a number.',

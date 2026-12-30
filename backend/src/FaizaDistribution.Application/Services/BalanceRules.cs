@@ -47,13 +47,21 @@ public static class BalanceRules
     }
 }
 
+/// <summary>Почему документ нельзя провести по остатку кассы.</summary>
+public enum PostingViolation { None, Invalid, NegativeBalance, LimitExceeded }
+
 public static class ShiftRules
 {
-    public static bool CanPost(decimal currentBalance, decimal? limit, decimal amount, string type)
+    public static bool CanPost(decimal currentBalance, decimal? limit, decimal amount, string type) =>
+        Check(currentBalance, limit, amount, type) == PostingViolation.None;
+
+    /// <summary>Отрицательный остаток проверяется раньше лимита: это разные отказы с разными действиями кассира.</summary>
+    public static PostingViolation Check(decimal currentBalance, decimal? limit, decimal amount, string type)
     {
-        if (amount <= 0 || type is not ("income" or "expense")) return false;
+        if (amount <= 0 || type is not ("income" or "expense")) return PostingViolation.Invalid;
         var next = type == "income" ? currentBalance + amount : currentBalance - amount;
-        return next >= 0 && (!limit.HasValue || next <= limit.Value);
+        if (next < 0) return PostingViolation.NegativeBalance;
+        return limit.HasValue && next > limit.Value ? PostingViolation.LimitExceeded : PostingViolation.None;
     }
 
     public static bool CanClose(string status, decimal expected, decimal actual) =>

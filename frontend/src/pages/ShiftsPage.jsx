@@ -1,9 +1,10 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {api} from '../services/api.js';
-import {dateText, money, today} from '../utils/format.js';
+import {dateText, money} from '../utils/format.js';
 import {Select, boxOptions} from '../components/PageParts.jsx';
 import {ExportButtons, usePeriod} from '../components/Finance.jsx';
 import {t} from '../i18n/index.js';
+import {OpenShiftDialog, CloseShiftDialog, ReviewDifferenceDialog, canReviewShift, reviewsShifts} from '../components/ShiftDialogs.jsx';
 import {StatusBadge} from '../components/StatusBadge.jsx';
 import {FinancialPeriods} from '../components/FinancialPeriods.jsx';
 
@@ -12,13 +13,17 @@ export function ShiftsPage({boxes, currency = 'TJS', canWrite, userId = '', show
   const [rows, setRows] = useState([]);
   const [open, setOpen] = useState(null);
   const [balance, setBalance] = useState(null);
-  // null — кассир ещё не вводил сумму, поле показывает остаток по документам.
-  const [opening, setOpening] = useState(null);
-  const [closing, setClosing] = useState('');
-  const [busy, setBusy] = useState(false);
+  // Касса, по которой ответ уже получен: до него состояние смены неизвестно.
+  const [loadedBox, setLoadedBox] = useState('');
   const [message, setMessage] = useState('');
-  const [note, setNote] = useState('');
-  const [mismatch, setMismatch] = useState(false);
+  // 'open' | 'close' | null
+  const [dialog, setDialog] = useState(null);
+  // Роли берём у сервера: по ним видно, кому доступно решение по расхождению.
+  const [roles, setRoles] = useState([]);
+  const [pending, setPending] = useState([]);
+  const [review, setReview] = useState(null);
+  const reviewer = reviewsShifts(roles);
+  const boxIds = boxes.map(x => x.id).join(',');
   const [period, periodInputs] = usePeriod();
   const reportQuery = new URLSearchParams({...period, cashboxId: box}).toString();
 
@@ -29,62 +34,82 @@ export function ShiftsPage({boxes, currency = 'TJS', canWrite, userId = '', show
       setRows(report.items);
       setOpen(shifts.find(x => x.status === 'open') || null);
       setBalance(current.balance);
+      setLoadedBox(box);
     } catch (error) {
       if (error.name !== 'AbortError') setMessage(error.message);
     }
   }, [box, reportQuery]);
   useEffect(() => {
     const controller = new AbortController();
-    setMessage(''); setMismatch(false); setOpening(null);
+    setMessage(''); setDialog(null);
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
 
-  async function run(path, body, done) {
-    if (busy) return;
-    setBusy(true);
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/auth/me', {signal: controller.signal}).then(me => setRoles(me.roles || []))
+      .catch(error => {if (error.name !== 'AbortError') setMessage(error.message);});
+    return () => controller.abort();
+  }, [userId]);
+
+  // Ждущие решения расхождения по всем кассам, а не только по выбранной: иначе их легко пропустить.
+  const loadPending = useCallback(async signal => {
+    if (!reviewer || !boxIds) return;
     try {
-      await api(path, {method: 'POST', body});
-      setMessage(done);
-      setClosing('');
-      setOpening(null);
-      setNote('');
-      setMismatch(false);
-      await load();
+      const lists = await Promise.all(boxIds.split(',').map(id => api(`/shifts?differenceStatus=pending&cashboxId=${id}`, {signal})));
+      setPending(lists.flat());
     } catch (error) {
-      setMismatch(error.code === 'closing_mismatch');
-      setMessage(error.message);
-    } finally {
-      setBusy(false);
+      if (error.name !== 'AbortError') setMessage(error.message);
     }
+  }, [reviewer, boxIds]);
+  useEffect(() => {
+    const controller = new AbortController();
+    loadPending(controller.signal);
+    return () => controller.abort();
+  }, [loadPending]);
+
+  async function closeReview(text) {
+    setReview(null);
+    if (text) setMessage(text);
+    await Promise.all([load(), loadPending()]);
   }
 
+  async function done(text) {
+    setDialog(null);
+    setMessage(text);
+    await Promise.all([load(), loadPending()]);
+  }
+
+  const boxOf = shift => boxes.find(x => x.id === shift.cashboxId);
   const current = open?.cashboxId === Number(box) ? open : null;
+  const selected = boxes.find(x => String(x.id) === box);
+  const known = loadedBox === box;
   return <section className="v5-page">
     <div className="v5-toolbar shift-toolbar">
       <Select label={t('Касса')} value={box} onChange={setBox} options={boxOptions(boxes)} placeholder=""/>
       <div className="shift-state">
-        <StatusBadge status={current ? 'open' : 'closed'} label={current ? t('Смена открыта') : t('Смена закрыта')}/>
-        {balance !== null && <span>{t('Остаток по документам:')} <strong>{money(balance)} {currency}</strong></span>}
+        {known && <StatusBadge status={current ? 'open' : 'closed'} label={current ? t('Смена открыта') : t('Смена закрыта')}/>}
+        {known && balance !== null && <span>{t('Остаток по документам:')} <strong>{money(balance)} {currency}</strong></span>}
       </div>
     </div>
-    {canWrite && !current && <form className="v5-form shift-form" onSubmit={e => {
-      e.preventDefault();
-      run('/shifts/open', {cashboxId: Number(box), date: today(), openingBalance: opening ?? balance}, t('Смена открыта'));
-    }}>
-      <label className="field"><span>{t('Начальный остаток,')} {currency}</span><input required type="number" min="0" step="0.01" value={opening ?? balance ?? ''} onChange={e => setOpening(e.target.value)}/></label>
-      <button className="button primary" disabled={busy || !box}>{t('Открыть смену')}</button>
-    </form>}
-    {current && canWrite && <form className="v5-form" onSubmit={e => {
-      e.preventDefault();
-      run(`/shifts/${current.id}/close`, {closingBalance: closing, note}, t('Смена закрыта'));
-    }}>
-      <h3>{t('Текущая смена №')} {current.id} {t('от')} {dateText(current.date)}</h3>
-      <label className="field"><span>{t('Фактический остаток после пересчёта,')} {currency}</span><input required type="number" min="0" step="0.01" value={closing} onChange={e => setClosing(e.target.value)}/></label>
-      <label className="field"><span>{t('Причина расхождения')}</span><input required={mismatch} maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder={t('Заполните, если сумма не совпала')}/></label>
-      <button className="button primary" disabled={busy}>{t('Закрыть смену')}</button>
-    </form>}
+    {current && <h3>{t('Текущая смена №')} {current.id} {t('от')} {dateText(current.date)}</h3>}
+    {canWrite && known && !current && selected && selected.active !== false && <button type="button" className="button primary" onClick={() => setDialog('open')}>{t('Открыть смену')}</button>}
+    {canWrite && current && selected && <button type="button" className="button primary" onClick={() => setDialog('close')}>{t('Закрыть смену')}</button>}
+    {dialog === 'open' && <OpenShiftDialog box={selected} currency={currency} onClose={() => setDialog(null)} onDone={() => done(t('Смена открыта'))}/>}
+    {dialog === 'close' && <CloseShiftDialog box={selected} currency={currency} onClose={() => setDialog(null)} onDone={() => done(t('Смена закрыта'))}/>}
     {message && <p className="form-hint" role="status">{message}</p>}
+    {reviewer && pending.length > 0 && <div className="cashier-recent">
+      <h3>{t('Расхождения ждут решения')}</h3>
+      <ul>{pending.map(x => <li className="cashier-pending" key={x.id}>
+        <span><strong>{boxOf(x)?.name}</strong><small>{dateText(x.date)}</small></span>
+        <span className="cashier-sum">{money(x.closingDifference)} {currency}</span>
+        {canReviewShift(roles, userId, x)
+          ? <button type="button" className="button secondary" onClick={() => setReview(x)}>{t('Рассмотреть')}</button>
+          : <small>{t('Свою смену проверяет другой сотрудник.')}</small>}
+      </li>)}</ul>
+    </div>}
+    {review && boxOf(review) && <ReviewDifferenceDialog shift={review} box={boxOf(review)} currency={currency} onClose={() => closeReview()} onDone={decision => closeReview(decision === 'approve' ? t('Расхождение согласовано') : t('Расхождение отклонено'))}/>}
     <div className="table-filters report-period">{periodInputs}<ExportButtons path="shifts" name="Faiza-Shifts" query={reportQuery} onError={setMessage}/></div>
     <div className="table-scroll"><table>
       <thead><tr><th>{t('Смена')}</th><th>{t('Состояние')}</th><th className="numeric">{t('Открытие')}</th><th className="numeric">{t('Приход')}</th><th className="numeric">{t('Расход')}</th><th className="numeric">{t('По документам')}</th><th className="numeric">{t('Фактически')}</th><th className="numeric">{t('Расхождение')}</th><th>{t('Сотрудники')}</th></tr></thead>

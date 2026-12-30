@@ -43,6 +43,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AppleSignIn>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, CurrentActor>();
+        services.AddScoped<IIntegrationService, IntegrationService>();
+        services.AddScoped<IExchangeOverviewService, IntegrationOverviewService>();
 
         AddLogging(builder);
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new DecimalStringConverter()));
@@ -139,6 +141,7 @@ public static class ServiceCollectionExtensions
         // Лимит по адресу (политика integration) не делится по clientId: подставные идентификаторы не дают новых корзин;
         // индивидуальный лимит подтверждённого клиента проверяет IntegrationClientFilter.
         services.AddSingleton<IntegrationClientThrottle>();
+        services.AddSingleton<IntegrationDenialWindow>();
         services.AddAuthentication(AuthenticationScheme)
             .AddPolicyScheme(AuthenticationScheme, AuthenticationScheme, options => options.ForwardDefaultSelector = context =>
                 IntegrationCredentials.HasScheme(context.Request.Headers.Authorization) ? IntegrationCredentials.Scheme : JwtBearerDefaults.AuthenticationScheme)

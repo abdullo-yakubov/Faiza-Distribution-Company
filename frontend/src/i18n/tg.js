@@ -11,7 +11,18 @@ import {tgNotifications} from './tg-notifications.js';
 import {tgActivity} from './tg-activity.js';
 import {tgV101} from './tg-v101-enterprise.js';
 
+import {tgV12Exchange} from './tg-v12-exchange.js';
+import {tgV12Cashier} from './tg-v12-cashier.js';
+import {tgV12Shell} from './tg-v12-shell.js';
+import {tgV12Enterprise} from './tg-v12-enterprise.js';
+import {tgV12Verify} from './tg-v12-verify.js';
+
 export const tg = {
+  ...tgV12Exchange,
+  ...tgV12Cashier,
+  ...tgV12Shell,
+  ...tgV12Enterprise,
+  ...tgV12Verify,
   'Без филиала': 'Бе филиал', 'Год': 'Сол', 'Выдано': 'Дода шудааст', 'Пропуски': 'Рақамҳои партофташуда', 'Дубли': 'Такрорҳо',
   'Сверка нумерации ПКО и РКО': 'Муқоисаи рақамгузории ордерҳои воридотӣ ва содиротӣ',
   'Проверка выданных номеров по кассе и году. Черновики не получают номер.': 'Санҷиши рақамҳои додашуда аз рӯи касса ва сол. Сиёҳнависҳо рақам намегиранд.',

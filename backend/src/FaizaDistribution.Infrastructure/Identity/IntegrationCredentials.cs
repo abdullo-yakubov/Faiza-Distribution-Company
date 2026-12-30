@@ -108,9 +108,9 @@ public static partial class IntegrationCredentials
 public static class IntegrationScopes
 {
     public const string ContractRead = "contract:read", CounterpartiesWrite = "counterparties:write", SettlementsWrite = "settlements:write",
-        PaymentsRead = "payments:read", EventsRead = "events:read", ExchangesRead = "exchanges:read";
+        PaymentsRead = "payments:read", EventsRead = "events:read", ExchangesRead = "exchanges:read", AcknowledgementsWrite = "acknowledgements:write";
 
-    public static readonly string[] All = [ContractRead, CounterpartiesWrite, SettlementsWrite, PaymentsRead, EventsRead, ExchangesRead];
+    public static readonly string[] All = [ContractRead, CounterpartiesWrite, SettlementsWrite, PaymentsRead, EventsRead, ExchangesRead, AcknowledgementsWrite];
 
     const string Root = "/api/integration/v1";
 
@@ -128,9 +128,18 @@ public static class IntegrationScopes
             ("GET", "payments") => PaymentsRead,
             ("GET", "events") => EventsRead,
             ("GET", "exchanges") => ExchangesRead,
-            _ => null,
+            var (verb, route) => Parameterised(verb, route.Split('/')),
         };
     }
+
+    // Пути с параметром разбираются по сегментам: лишний или пустой сегмент закрывает маршрут.
+    static string? Parameterised(string method, string[] parts) => (method, parts) switch
+    {
+        ("PUT", ["counterparties", { Length: > 0 }]) => CounterpartiesWrite,
+        ("GET", ["events", var id]) when Guid.TryParse(id, out _) => EventsRead,
+        ("POST", ["events", var id, "acknowledgement"]) when Guid.TryParse(id, out _) => AcknowledgementsWrite,
+        _ => null,
+    };
 
     /// <summary>Проверяет и упорядочивает набор областей; null — пусто или есть неизвестная область.</summary>
     public static string[]? Normalize(IEnumerable<string?>? scopes)
@@ -151,5 +160,25 @@ public sealed class IntegrationClientThrottle
         var window = now.Ticks / TimeSpan.TicksPerMinute;
         var state = windows.AddOrUpdate(clientId, _ => (window, 1), (_, s) => s.Window == window ? (window, s.Count + 1) : (window, 1));
         return state.Count <= permitsPerMinute;
+    }
+}
+
+/// <summary>Не более одной записи об отказе на клиента и причину в минуту: перебор секрета не раздувает журнал.</summary>
+public sealed class IntegrationDenialWindow
+{
+    readonly ConcurrentDictionary<(long Client, string Reason), long> windows = new();
+
+    public bool TryRecord(long clientId, string reason, DateTime now)
+    {
+        var window = now.Ticks / TimeSpan.TicksPerMinute;
+        while (true)
+        {
+            if (!windows.TryGetValue((clientId, reason), out var last))
+            {
+                if (windows.TryAdd((clientId, reason), window)) return true;
+            }
+            else if (last == window) return false;
+            else if (windows.TryUpdate((clientId, reason), window, last)) return true;
+        }
     }
 }

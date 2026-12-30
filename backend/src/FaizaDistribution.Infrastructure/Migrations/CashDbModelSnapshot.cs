@@ -2324,6 +2324,56 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FaizaDistribution.Domain.IntegrationAcknowledgement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AcknowledgedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("System")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("System", "EventId")
+                        .IsUnique();
+
+                    b.ToTable("IntegrationAcknowledgements", t =>
+                        {
+                            t.HasCheckConstraint("CK_IntegrationAcknowledgements_State", "(\"Status\" = 'accepted' AND \"ExternalNumber\" IS NOT NULL AND \"Error\" IS NULL) OR (\"Status\" = 'rejected' AND \"Error\" IS NOT NULL AND \"ExternalNumber\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("FaizaDistribution.Domain.IntegrationClient", b =>
                 {
                     b.Property<long>("Id")
@@ -5938,6 +5988,22 @@ namespace FaizaDistribution.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ReopenedBy")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FaizaDistribution.Domain.IntegrationAcknowledgement", b =>
+                {
+                    b.HasOne("FaizaDistribution.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FaizaDistribution.Domain.IntegrationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .HasPrincipalKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FaizaDistribution.Domain.IntegrationClient", b =>

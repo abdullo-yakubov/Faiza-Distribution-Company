@@ -1,22 +1,15 @@
 ﻿import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './app/App';
-import {Login} from './pages/Login';
+// Global styles come before the app modules so that feature CSS imported by components wins the cascade.
 import '@fontsource-variable/manrope';
-import './styles/app.css';
-import './styles/refinements.css';
-import './styles/animations.css';
-import './styles/password-input.css';
-import './styles/access-management.css';
-import './styles/workspace.css';
 import './styles/tokens.css';
+import './styles/base.css';
 import './styles/brand.css';
-import './styles/design-2026.css';
-import './styles/faiza-navy.css';
-import './styles/premium.css';
+import './styles/design.css';
 import './styles/tailwind.css';
 import './styles/modules.css';
-import './styles/polish.css';
+import App from './app/App';
+import {Login} from './pages/Login';
 
 function recoveryToken() {
   const [path, query] = window.location.hash.split('?');

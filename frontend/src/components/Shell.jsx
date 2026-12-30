@@ -6,7 +6,9 @@ import {LayoutDashboard, UserRound, Refrigerator, Gauge, Landmark, PiggyBank, Ba
 import {api} from '../services/api.js';
 import {Clock24} from './ClockPopover.jsx';
 import {PersonalReminders} from './PersonalReminders.jsx';
-import {canSee, erpOnly} from '../app/access.js';
+import {canSee, erpOnly, homePage} from '../app/access.js';
+import {dailyMenu} from '../app/menu.js';
+import '../styles/features/shell.css';
 import {rolesText, dateTimeText, money} from '../utils/format.js';
 import {PasswordInput} from './PasswordInput.jsx';
 import {Brand, ProjectNotice} from './ui.jsx';
@@ -45,24 +47,32 @@ export const navigation = [
     ['settings', t('Настройки'), Settings], ['security', t('Безопасность'), ShieldCheck]]}
 ];
 export const titles = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, title]) => [id, title])));
+// Страницы вне меню: обмен с 1С открывается из настроек и Ctrl+K, проверка документа — только по ссылке из QR-кода.
+const paletteOnly = [['exchange', t('Обмен с 1С'), ArrowLeftRight]];
+Object.assign(titles, Object.fromEntries(paletteOnly.map(([id, title]) => [id, title])), {verify: t('Проверка документа')});
 const groupOf = Object.fromEntries(navigation.flatMap(group => group.items.map(([id]) => [id, group.label])));
 export const iconOf = Object.fromEntries(navigation.flatMap(group => group.items.map(([id, , Icon]) => [id, Icon])));
 
-// Collapsed groups are remembered per browser by the id of their first visible item, which does not change with the language.
-const collapsedKey = 'faiza.nav.collapsed';
-function readCollapsed() {
-  try { const saved = JSON.parse(localStorage.getItem(collapsedKey) || '[]'); return Array.isArray(saved) ? saved : []; }
-  catch { return []; }
+// Whether «Ещё» is open is remembered per browser.
+const moreKey = 'faiza.nav.more';
+function readMore() {
+  try { return localStorage.getItem(moreKey) === '1'; }
+  catch { return false; }
 }
 
 export function Sidebar({user, org, page, open, onGo, onClose}) {
-  const groups = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles, user.permissions))})).filter(group => group.items.length);
+  const permitted = navigation.map(group => ({...group, items: group.items.filter(([id]) => canSee(id, user.roles, user.permissions))})).filter(group => group.items.length);
+  const daily = dailyMenu(user.roles, user.permissions);
+  const dailyItems = daily.map(id => permitted.flatMap(group => group.items).find(item => item[0] === id)).filter(Boolean);
+  const rest = permitted.map(group => ({...group, items: group.items.filter(([id]) => !daily.includes(id))})).filter(group => group.items.length);
+  const inMore = rest.some(group => group.items.some(([id]) => id === page));
   const navRef = useRef(null);
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = label => setCollapsed(previous => {
-    const next = previous.includes(label) ? previous.filter(x => x !== label) : [...previous, label];
-    try { localStorage.setItem(collapsedKey, JSON.stringify(next)); } catch { /* storage can be unavailable */ }
-    return next;
+  const [more, setMore] = useState(readMore);
+  // The current page is never hidden: the section opens on arrival without changing the saved choice.
+  useLayoutEffect(() => { if (inMore) setMore(true); }, [page, inMore]);
+  const toggle = () => setMore(previous => {
+    try { localStorage.setItem(moreKey, previous ? '0' : '1'); } catch { /* storage can be unavailable */ }
+    return !previous;
   });
   const [selection, setSelection] = useState({top: 0, height: 42, visible: false});
   useLayoutEffect(() => {
@@ -77,26 +87,28 @@ export function Sidebar({user, org, page, open, onGo, onClose}) {
     const observer = new ResizeObserver(measure);
     observer.observe(nav);
     return () => observer.disconnect();
-  }, [page, open, collapsed, user.roles.join(',')]);
+  }, [page, open, more, user.roles.join(','), daily.join(',')]);
+  const link = ([id, label, Icon]) => <a key={id} className={page === id ? 'active' : ''} href={'#/' + id} aria-current={page === id ? 'page' : undefined}
+    onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo(id); }}><span className="fc-nav-icon"><Icon size={18} aria-hidden="true"/></span>{label}</a>;
   const companyClick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo('company'); };
   return <>
     {open && <button className="menu-scrim" aria-label={t('Закрыть меню')} onClick={onClose}/>}
     <aside className={'sidebar fc-sidebar' + (open ? ' open' : '')} aria-label={t('Основная навигация')}>
       <div className="fc-sidebar-head"><a className="fc-home-link" href="#/company" aria-label={t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><Brand/></a><button className="icon-btn fc-only-mobile" aria-label={t('Закрыть меню')} title={t('Закрыть меню')} onClick={onClose}><X size={20}/></button></div>
       <a className="workspace workspace-link" href="#/company" aria-label={org.name + ': ' + t('О компании')} aria-current={page === 'company' ? 'page' : undefined} onClick={companyClick}><span className="workspace-icon"><Building2 size={18}/></span><div><strong>{org.name}</strong><small>{t('Управление предприятием')}</small></div></a>
-      <nav ref={navRef} style={{'--selection-top': selection.top + 'px', '--selection-height': selection.height + 'px', '--selection-visible': selection.visible ? 1 : 0}}><span className="fc-nav-selection" aria-hidden="true"/>{groups.map((group, index) => {
-        // The group that holds the current page cannot be collapsed, so the selection is always visible.
-        const active = group.items.some(([id]) => id === page);
-        const expanded = active || !collapsed.includes(group.items[0][0]);
-        return <div key={group.label} className="nav-group">
-          <button type="button" className="nav-label fz-nav-toggle" aria-expanded={expanded} aria-controls={'nav-group-' + index} aria-disabled={active || undefined} onClick={() => { if (!active) toggle(group.items[0][0]); }}>
-            <span>{group.label}</span><ChevronDown size={14} aria-hidden="true"/></button>
-          <div id={'nav-group-' + index} hidden={!expanded}>
-            {group.items.map(([id, label, Icon]) => <a key={id} className={page === id ? 'active' : ''} href={'#/' + id} aria-current={page === id ? 'page' : undefined}
-              onClick={e => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); onGo(id); }}><span className="fc-nav-icon"><Icon size={18} aria-hidden="true"/></span>{label}</a>)}
+      <nav ref={navRef} style={{'--selection-top': selection.top + 'px', '--selection-height': selection.height + 'px', '--selection-visible': selection.visible ? 1 : 0}}><span className="fc-nav-selection" aria-hidden="true"/>
+        <div className="nav-group">{dailyItems.map(link)}</div>
+        {rest.length > 0 && <div className="nav-group">
+          <button type="button" className="nav-label fz-nav-toggle" aria-expanded={more} aria-controls="nav-more" onClick={toggle}>
+            <span>{t('Ещё')}</span><ChevronDown size={14} aria-hidden="true"/></button>
+          <div id="nav-more" hidden={!more}>
+            {rest.map(group => <div key={group.label} role="group" aria-label={group.label}>
+              <p className="nav-label nav-sublabel" aria-hidden="true">{group.label}</p>
+              {group.items.map(link)}
+            </div>)}
           </div>
-        </div>;
-      })}</nav>
+        </div>}
+      </nav>
       <ProjectNotice className="fz-sidebar-notice"/>
     </aside>
   </>;
@@ -249,7 +261,7 @@ export function Header({user, page, route, boxes, theme, onTheme, onGo, onMenu, 
       <button className="icon-btn" title={t('Вперёд')} aria-label={t('Вперёд')} onClick={() => window.history.forward()}><ArrowRight size={18}/></button>
     </div>
     <nav className="fc-breadcrumbs" aria-label={t('Путь к разделу')}><ol>
-      <li><a href="#/overview" onClick={e => { e.preventDefault(); onGo('overview'); }}>{t('Главная')}</a></li>
+      <li><a href={'#/' + homePage(user.roles, user.permissions)} onClick={e => { e.preventDefault(); onGo(homePage(user.roles, user.permissions)); }}>{t('Главная')}</a></li>
       {group && page !== 'overview' && <li aria-hidden="true" className="fc-crumb-group">{group}</li>}
       {page !== 'overview' && <li><strong aria-current="page">{titles[page] || t('Страница не найдена')}</strong></li>}
     </ol></nav>
@@ -348,7 +360,8 @@ export function CommandPalette({user, onClose, onGo, actions, onDocument}) {
   const search = useServerSearch(query);
   const items = useMemo(() => {
     const pages = navigation.flatMap(group => group.items.filter(([id]) => canSee(id, user.roles, user.permissions)).map(([id, label, Icon]) => ({id: 'page:' + id, label, hint: group.label, Icon, run: () => onGo(id)})));
-    const all = [...actions, ...pages];
+    const extra = paletteOnly.filter(([id]) => canSee(id, user.roles, user.permissions)).map(([id, label, Icon]) => ({id: 'page:' + id, label, hint: t('Раздел'), Icon, run: () => onGo(id)}));
+    const all = [...actions, ...pages, ...extra];
     const q = query.trim().toLocaleLowerCase();
     const local = q ? all.filter(item => (item.label + ' ' + item.hint).toLocaleLowerCase().includes(q)) : all;
     const d = search.data || {};
@@ -361,7 +374,7 @@ export function CommandPalette({user, onClose, onGo, actions, onDocument}) {
       ...(d.users || []).map(x => ({id: 'us:' + x.id, label: x.fullName, hint: t('Сотрудники'), Icon: UsersRound, run: () => onGo('users', {q: x.login || x.fullName})}))
     ];
     return [...local, ...found];
-  }, [query, user.roles, actions, onGo, search.data, onDocument]);
+  }, [query, user.roles, user.permissions, actions, onGo, search.data, onDocument]);
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => { setIndex(0); }, [query]);
   const choose = item => { onClose(); item?.run(); };

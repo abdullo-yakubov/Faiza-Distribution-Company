@@ -1,0 +1,54 @@
+.cashier-start { max-width: 760px; }
+.cashier-box { margin: 0; font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.cashier-balance { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); margin: var(--sp-4) 0; }
+.cashier-balance > span:first-child { flex-basis: 100%; color: var(--muted); }
+.cashier-balance strong { font-size: clamp(2rem, 9vw, 3.25rem); font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
+.cashier-balance strong small { font-size: var(--fs-md); color: var(--muted); }
+
+.cashier-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--sp-3); }
+.cashier-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); min-height: 112px; padding: var(--sp-4); border: 1px solid var(--border); border-top: 4px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-lg); font-weight: 700; cursor: pointer; box-shadow: var(--shadow-sm); transition: box-shadow .15s; }
+.cashier-action > span { font-size: var(--fs-xl); line-height: 1; }
+.cashier-action:hover { box-shadow: var(--shadow-md); }
+.cashier-action.is-income { border-top-color: var(--success); }
+.cashier-action.is-income > span { color: var(--success); }
+.cashier-action.is-expense { border-top-color: var(--danger); }
+.cashier-action.is-expense > span { color: var(--danger); }
+.cashier-action.is-main { grid-column: 1 / -1; border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+
+.cashier-recent { margin-top: var(--sp-6); }
+.cashier-recent h3 { font-size: var(--fs-md); margin: 0 0 var(--sp-2); }
+.cashier-recent ul { list-style: none; margin: 0 0 var(--sp-3); padding: 0; }
+.cashier-recent li + li { border-top: 1px solid var(--border); }
+.cashier-recent li button { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); width: 100%; min-height: 48px; padding: var(--sp-2) 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cashier-recent li button > span:first-child { flex: 1 1 140px; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.cashier-recent li small { color: var(--muted); }
+.cashier-sum { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.cashier-sum.is-income, .cashier-result-amount.is-income { color: var(--success); }
+.cashier-sum.is-expense, .cashier-result-amount.is-expense { color: var(--danger); }
+
+.cashier-start button:focus-visible, .cashier-money-input:focus-visible, .cashier-preview:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.cashier-money-input { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.cashier-expected strong { display: block; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.cashier-difference { min-height: 1.5em; margin: var(--sp-2) 0; }
+.cashier-difference.is-off { color: var(--danger); }
+
+.cashier-preview { margin: var(--sp-2) 0; font-variant-numeric: tabular-nums; }
+.cashier-preview strong { font-size: var(--fs-lg); }
+.dialog-footer .cashier-cancel { order: -2; }
+.dialog-footer .cashier-draft { order: -1; }
+
+.cashier-result { text-align: center; }
+.cashier-result-number { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.cashier-result-amount { margin: var(--sp-3) 0; font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cashier-result-amount small { font-size: var(--fs-md); }
+
+.cashier-pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) 0; }
+.cashier-pending > span:first-child { flex: 1 1 140px; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.cashier-facts { margin: var(--sp-3) 0; }
+.cashier-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); }
+.cashier-facts dt { color: var(--muted); }
+.cashier-facts dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cashier-action { transition: none; }
+}

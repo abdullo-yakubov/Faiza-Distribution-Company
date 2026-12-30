@@ -83,7 +83,9 @@ app.MapGet("/api/operations/{id:long}/document.pdf", [Authorize] async (long id,
     var row=await db.Operations.AsNoTracking().Include(x=>x.Counterparty).Include(x=>x.Category).SingleOrDefaultAsync(x=>x.Id==id,ctx.RequestAborted);if(row==null)return Results.NotFound();
     await access.Require(ctx.UserId(),row.CashboxId,ctx.RequestAborted);
     var org=await db.Organizations.AsNoTracking().SingleAsync(ctx.RequestAborted);var box=await db.Cashboxes.AsNoTracking().SingleAsync(x=>x.Id==row.CashboxId,ctx.RequestAborted);
-    var bytes=pdf.GenerateVoucher(row.OrganizationNameSnapshot??org.Name,org.Currency,row.Type=="income",row.Status=="posted",row.DocumentNumber??Texts.T("Черновик №{0}",row.Id),row.Date,row.CashboxNameSnapshot??box.Name,row.CashboxCodeSnapshot??box.Code,row.CategoryNameSnapshot??row.Category.Name,row.CounterpartyNameSnapshot??row.Counterparty?.Name,row.Description,row.Amount);
+    var bytes=pdf.GenerateVoucher(row.OrganizationNameSnapshot??org.Name,org.Currency,row.Type=="income",row.Status=="posted",row.DocumentNumber??Texts.T("Черновик №{0}",row.Id),row.Date,row.CashboxNameSnapshot??box.Name,row.CashboxCodeSnapshot??box.Code,row.CategoryNameSnapshot??row.Category.Name,row.CounterpartyNameSnapshot??row.Counterparty?.Name,row.Description,row.Amount,
+                // Адрес сайта берётся только из настроек (как в письмах восстановления), не из заголовка Host.
+                VerificationLink.Build(string.IsNullOrWhiteSpace(configuration["Recovery:Origin"])?configuration["Frontend:Origin"]:configuration["Recovery:Origin"],row.Id));
     return Results.File(bytes,"application/pdf",$"Faiza-{row.Id}.pdf");
 });
 }

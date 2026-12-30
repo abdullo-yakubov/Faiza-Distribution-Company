@@ -78,6 +78,10 @@ const implied = {superadmin: ['admin'], chief_accountant: ['accountant'], branch
 export const expandRoles = (userRoles = []) => [...new Set(userRoles.flatMap(role => [role, ...(implied[role] || [])]))];
 
 export function canSee(page, userRoles = [], permissions = null) {
+  // V1.1: этих страниц нет в матрице разделов сервера, доступ выводится из других прав.
+  // verify — ссылка из QR-кода для всех, кто читает операции; exchange — администратор и бухгалтер.
+  if (page === 'verify') return canSee('operations', userRoles, permissions);
+  if (page === 'exchange') return abilities(userRoles, false, permissions).accountant;
   if (serverView(permissions, userRoles)) return permissions.sections.includes(page);
   const allowed = sectionRoles[page] || moduleRoles[page];
   return Boolean(allowed && expandRoles(userRoles).some(role => allowed.includes(role)));

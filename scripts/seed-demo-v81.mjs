@@ -76,10 +76,15 @@ const staff = {admins: [], accountants: [], cashiers: [], managers: [], auditors
 const names = ['Рахимов Далер', 'Каримова Нилуфар', 'Саидов Фарход', 'Юсупова Мадина', 'Назаров Бахтиёр', 'Олимова Шахло', 'Ходжаев Сухроб', 'Азимова Зарина', 'Шарипов Илхом', 'Мирзоева Гулнора',
   'Давлатов Акмал', 'Раджабова Парвина', 'Султонов Комрон', 'Холова Мехрангез', 'Исмоилов Джамшед', 'Набиева Фарангис'];
 let nameIndex = 0;
+// Кадровая карточка обязательна при приёме (V11): должность и адрес. Значения вымышленные.
+const positions = {admin: 'Администратор', accountant: 'Бухгалтер', cashier: 'Кассир', manager: 'Руководитель филиала', auditor: 'Аудитор', storekeeper: 'Кладовщик', sales_rep: 'Торговый представитель', logistician: 'Логист', marketer: 'Маркетолог'};
+const card = role => ({position: positions[role], addressCity: 'Душанбе', addressStreet: 'Демонстрационная', addressBuilding: '1'});
 async function person(group, role, index, boxIds, extraName) {
   const loginName = `demo.${group.slice(0, -1)}${index}`, password = crypto.randomBytes(12).toString('hex') + 'Aa1';
   const fullName = extraName || `${names[nameIndex++ % names.length]} (демо)`;
-  const user = await as(adminLogin, '/users', {method: 'POST', body: {phone: '+992000000001', phone2: '+992000000002', login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false}}, [201]);
+  const user = await as(adminLogin, '/users', {method: 'POST', body: {phone: '+992000000001', phone2: '+992000000002', login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false, ...card(role),
+    // Роль администратора выдаёт супер-администратор и подтверждает это своим паролем.
+    ...(role === 'admin' ? {confirmPassword: adminPassword} : {})}}, [201]);
   for (const cashboxId of boxIds) await as(adminLogin, '/access', {method: 'POST', body: {userId: user.id, cashboxId}});
   credentials[loginName] = {password, role, fullName};
   staff[group].push({...user, login: loginName, password});

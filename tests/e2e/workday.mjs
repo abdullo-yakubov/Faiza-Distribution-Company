@@ -51,7 +51,12 @@ page.on('response', response => {if (response.status() >= 500) problems.push(res
 const pick = async (select, text) => {const option = select.locator('option', {hasText: text}).first(); await option.waitFor({state: 'attached'}); await select.selectOption(await option.getAttribute('value'));};
 let current = '';
 const step = async (name, action) => {current = name; await action(); console.log('PASS ' + name);};
-const open = async id => {await page.locator(`.sidebar a[href="#/${id}"]`).click(); await page.waitForFunction(() => !document.querySelector('.v5-skeleton'));};
+const open = async id => {
+  const link = page.locator(`.sidebar a[href="#/${id}"]`);
+  await link.waitFor({state: 'attached'});
+  // Редкие разделы лежат в свёрнутой группе «Ещё».
+  if (!await link.isVisible()) await page.locator('.fz-nav-toggle').click();
+  await link.click(); await page.waitForFunction(() => !document.querySelector('.v5-skeleton'));};
 const button = (name, scope = page) => scope.getByRole('button', {name, exact: true});
 const dialog = page.getByRole('dialog');
 const save = async () => {await button('Сохранить', dialog).click(); await dialog.waitFor({state: 'detached'});};
@@ -74,7 +79,7 @@ const document = async (title, amount, category, party) => {
   await dialog.locator('[name=categoryId]').selectOption({label: category});
   if (party) await dialog.locator('[name=counterpartyId]').selectOption({label: party});
   await dialog.locator('[name=description]').fill('Проверка рабочего дня');
-  await button('Создать черновик', dialog).click();
+  await button('Сохранить черновик', dialog).click();
   await button('Провести', dialog).click();
   await button('Подтвердить проведение', dialog).click();
   await dialog.getByText('Проведено', {exact: true}).waitFor();
@@ -107,11 +112,16 @@ try {
   });
   await step('Открытие смены сверяет сумму', async () => {
     await open('shifts');
-    await page.getByLabel('Начальный остаток').fill('999');
     await button('Открыть смену').click();
-    await see('Сумма при открытии не совпадает');
-    await page.getByLabel('Начальный остаток').fill('1000');
-    await button('Открыть смену').click();
+    const opening = dialog.getByLabel('Начальный остаток');
+    await opening.waitFor();
+    assert.equal(await opening.inputValue(), '1000,00', 'сумма по учёту уже подставлена');
+    await opening.fill('999');
+    await button('Открыть смену', dialog).click();
+    await see('Сумма не совпадает с учётом');
+    await opening.fill('1000');
+    await button('Открыть смену', dialog).click();
+    await dialog.waitFor({state: 'detached'});
     await see('Текущая смена');
   });
   await step('Приход и расход проводятся и меняют остаток', async () => {
@@ -181,9 +191,12 @@ try {
     for (const id of ['users', 'backups', 'audit', 'debts']) assert.equal(await cashier.locator(`.sidebar a[href="#/${id}"]`).count(), 0, 'кассиру виден раздел ' + id);
     await cashier.locator('.sidebar a[href="#/shifts"]').click();
     assert.deepEqual((await cashier.getByLabel('Касса', {exact: true}).locator('option').allTextContents()).filter(x => x.includes('Главная')), []);
-    await cashier.getByLabel('Начальный остаток').waitFor();
     await cashier.getByText('Остаток по документам').waitFor();
     await button('Открыть смену', cashier).click();
+    const opening = cashier.getByRole('dialog');
+    await opening.getByLabel('Начальный остаток').waitFor();
+    await button('Открыть смену', opening).click();
+    await opening.waitFor({state: 'detached'});
     await cashier.getByText('Текущая смена').waitFor();
     const statuses = await cashier.evaluate(async login => {
       const call = (url, options = {}) => fetch('/api' + url, {...options, headers: {'Content-Type': 'application/json', 'X-Faiza-Request': '1', ...options.headers}});
@@ -279,31 +292,36 @@ try {
     const [whole, fraction] = String(balance).split('.');
     const cents = Number(whole) * 100 + Number(fraction || '0');
     const actual = ((cents >= 50 ? cents - 50 : cents + 50) / 100).toFixed(2);
-    await page.getByLabel('Фактический остаток после пересчёта').fill(actual);
-    const [mismatchResponse] = await Promise.all([
-      page.waitForResponse(response => response.url().endsWith('/close') && response.request().method() === 'POST'),
-      button('Закрыть смену').click()
-    ]);
-    assert.equal(mismatchResponse.status(), 409);
+    const openResponse = await fetch(`http://127.0.0.1:5081/api/shifts?cashboxId=${cashboxId}`, {headers: authorized});
+    assert.equal(openResponse.status, 200);
+    const openShift = (await openResponse.json()).find(shift => shift.status === 'open');
+    assert.ok(openShift);
+    // Сам сервер не закрывает смену с расхождением без причины.
+    const mismatchResponse = await fetch(`http://127.0.0.1:5081/api/shifts/${openShift.id}/close`, {
+      method: 'POST', headers: {...authorized, 'Content-Type': 'application/json'}, body: JSON.stringify({closingBalance: actual, note: ''})
+    });
+    assert.equal(mismatchResponse.status, 409);
     const mismatch = await mismatchResponse.json();
     assert.equal(mismatch.code, 'closing_mismatch');
     assert.equal(String(mismatch.expected), String(balance));
+    await button('Закрыть смену').click();
+    await dialog.getByLabel('Фактический остаток после пересчёта').fill(actual);
+    await button('Закрыть смену', dialog).click();
     await see('Укажите причину расхождения');
-    const openResponse = await fetch(`http://127.0.0.1:5081/api/shifts?cashboxId=${cashboxId}`, {headers: authorized});
-    assert.equal(openResponse.status, 200);
-    assert.ok((await openResponse.json()).some(shift => shift.status === 'open'));
-    await page.getByLabel('Причина расхождения').fill(cents >= 50 ? 'Недостача 0,50' : 'Излишек 0,50');
+    await dialog.getByLabel('Причина расхождения').fill(cents >= 50 ? 'Недостача 0,50' : 'Излишек 0,50');
     const [closedResponse] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/close') && response.request().method() === 'POST'),
-      button('Закрыть смену').click()
+      button('Закрыть смену', dialog).click()
     ]);
     assert.equal(closedResponse.status(), 200);
+    await dialog.waitFor({state: 'detached'});
     await see(cents >= 50 ? '-0,50' : '0,50');
     const [file] = await Promise.all([page.waitForEvent('download'), button('Скачать PDF').click()]);
     assert.equal(fs.readFileSync(await file.path()).subarray(0, 4).toString(), '%PDF');
   });
   await step('Журнал аудита показывает бизнес-события', async () => {
     await open('audit');
+    await button('Фильтры').click();
     for (const text of ['Закрыта смена', 'Отменена задолженность', 'Проведён межкассовый перевод', 'Проверено восстановление копии']) {
       await page.getByLabel('Действие', {exact: true}).or(page.locator('label', {hasText: 'Действие'}).locator('select')).first().selectOption({label: text});
       await page.locator('tbody strong', {hasText: text}).first().waitFor();
@@ -340,10 +358,66 @@ try {
     const history = section.getByRole('region', {name: 'История клиента'});
     for (const text of ['Создан интеграционный клиент', 'Выпущен новый секрет интеграционного клиента', 'Интеграционный клиент отключён']) await history.getByText(text).first().waitFor();
   });
+  await step('Новый кассир: вход, смена, приход, расход, закрытие — считаем клики', async () => {
+    await add('cashboxes', {name: 'Касса счётчика кликов', code: 'CNT', branchId: {label: 'Филиал Душанбе'}});
+    await add('users', {fullName: 'Кассир Новый', login: 'novichok', password: 'Temporary-pass-3', phone: '+992900000005', phone2: '+992900000006', position: 'Кассир', addressCity: 'Душанбе', addressStreet: 'Рудаки', addressBuilding: '3', roles: ['cashier']});
+    await button('Выдать доступ к кассе').click();
+    await dialog.locator('[name=userId]').selectOption({label: 'Кассир Новый'});
+    await dialog.locator('[name=cashboxId]').selectOption({label: 'Касса счётчика кликов'});
+    await save();
+    const fresh = await newPage();
+    fresh.setDefaultTimeout(15000);
+    fresh.on('pageerror', error => problems.push(error.message));
+    fresh.on('response', response => {if (response.status() >= 500) problems.push(response.status() + ' ' + response.url());});
+    let clicks = 0;
+    const click = async target => {await target.click(); clicks++;};
+    // Первый вход со сменой временного пароля — разовый и в счёт не идёт.
+    await fresh.goto(web);
+    await fresh.locator('[name=login]').fill('novichok');
+    await fresh.locator('[name=password]').fill('Temporary-pass-3');
+    await fresh.locator('button.primary').click();
+    await fresh.waitForFunction(() => document.querySelectorAll('form input').length >= 2 && !document.querySelector('[name=login]'));
+    const inputs = fresh.locator('form input');
+    await inputs.nth(0).fill('Temporary-pass-3');
+    for (let i = 1; i < await inputs.count(); i++) await inputs.nth(i).fill('Newcomer-own-pass-1');
+    await fresh.locator('form button.primary').click();
+    await fresh.locator('.sidebar').waitFor();
+    // Обычный вход.
+    await fresh.context().clearCookies();
+    await fresh.goto(web);
+    await fresh.locator('[name=login]').fill('novichok');
+    await fresh.locator('[name=password]').fill('Newcomer-own-pass-1');
+    await click(fresh.locator('button.primary'));
+    await fresh.locator('.sidebar').waitFor();
+    await fresh.evaluate(() => {location.hash = '#/overview';});
+    const window = fresh.getByRole('dialog');
+    await click(button('Открыть смену', fresh));
+    await window.getByLabel('Начальный остаток').waitFor();
+    await click(button('Открыть смену', window));
+    await window.waitFor({state: 'detached'});
+    for (const [name, amount, category] of [['Приход', '100', 'Выручка'], ['Расход', '40', 'Хозяйственные расходы']]) {
+      await click(fresh.locator('.cashier-action', {hasText: name}));
+      await window.locator('[name=amount]').fill(amount);
+      await window.locator('[name=categoryId]').selectOption({label: category});
+      clicks++;
+      await click(window.locator('[name=description]'));
+      await window.locator('[name=description]').fill('Первый рабочий день');
+      await click(button('Провести', window));
+      await window.getByText(name + ' проведён').waitFor();
+      await click(button('Закрыть', window));
+      await window.waitFor({state: 'detached'});
+    }
+    await click(fresh.locator('.cashier-action', {hasText: 'Закрыть смену'}));
+    await window.getByLabel('Фактический остаток после пересчёта').fill('60');
+    await click(button('Закрыть смену', window));
+    await window.waitFor({state: 'detached'});
+    console.log('Кликов: вход -> открытие смены -> приход -> расход -> закрытие смены: ' + clicks);
+    await fresh.context().close();
+  });
   await step('Страницы не выходят за экран на ПК, планшете и телефоне', async () => {
     const pages = ['overview', 'dashboard', 'operations', 'shifts', 'transfers', 'debts', 'reports', 'branches', 'representatives', 'cashboxes', 'counterparties', 'audit', 'users', 'backups', 'settings'];
     const wide = [];
-    for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 768, 1024], ['phone', 390, 844], ['phone360', 360, 740], ['laptop', 1024, 768], ['wide', 1920, 1080]]) {
+    for (const [device, width, height] of [['desktop', 1440, 900], ['tablet', 768, 1024], ['phone', 390, 844], ['phone360', 360, 740], ['phone320', 320, 640], ['laptop', 1024, 768], ['wide', 1920, 1080]]) {
       await page.setViewportSize({width, height});
       for (const id of pages) {
         await page.evaluate(hash => {location.hash = hash;}, '#/' + id);

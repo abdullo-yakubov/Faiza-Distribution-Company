@@ -63,9 +63,15 @@ public sealed class LedgerService(CashDb db, Audit audit, ICashboxAccess access,
         var seq=window.MaxSeq+1;
         var shift=await db.Shifts.FromSqlInterpolated($"SELECT * FROM \"Shifts\" WHERE \"CashboxId\"={box.Id} AND \"Date\"={operation.Date} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
         if(shift is null)throw new BusinessException("Сначала откройте кассовую смену.",409);
-        if(shift.Status!="open")throw new BusinessException("Cash shift is closed",409);
+        if(shift.Status!="open")throw new BusinessException("Смена за дату документа закрыта. Укажите в черновике дату с открытой сменой и повторите проведение.",409);
         var currentBalance=(opening?.Amount??0)+window.DeltaThroughDate;
-        if(!ShiftRules.CanPost(currentBalance,box.BalanceLimit,operation.Amount,operation.Type))throw new BusinessException("Operation exceeds cashbox limit or creates a negative balance",409);
+        var violation=ShiftRules.Check(currentBalance,box.BalanceLimit,operation.Amount,operation.Type);
+        if(violation!=PostingViolation.None)throw new BusinessException(violation switch
+        {
+            PostingViolation.LimitExceeded=>"Превышен лимит остатка кассы. Сдайте излишек в банк или переведите в другую кассу, затем повторите проведение.",
+            PostingViolation.NegativeBalance=>"В кассе недостаточно средств. Уменьшите сумму или пополните кассу, затем повторите проведение.",
+            _=>"Проверьте тип, дату, сумму и содержание."
+        },409);
         if(!BalanceRules.CanPost(opening?.Amount??0,window,new(operation.Date,seq,operation.Type,operation.Amount)))throw new BusinessException("Расход создаёт отрицательный остаток");
         var counter=await db.Sequences.SingleOrDefaultAsync(x=>x.CashboxId==box.Id&&x.Type==operation.Type&&x.Year==operation.Date.Year,cancellationToken);
         if(counter==null){counter=new(){CashboxId=box.Id,Type=operation.Type,Year=(short)operation.Date.Year};db.Sequences.Add(counter);}

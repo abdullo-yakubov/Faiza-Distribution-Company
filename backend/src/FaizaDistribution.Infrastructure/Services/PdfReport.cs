@@ -1,17 +1,34 @@
 using FaizaDistribution.Application;
+using Net.Codecrete.QrCodeGenerator;
 using static FaizaDistribution.Application.Texts;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using System.Globalization;
 namespace FaizaDistribution.Infrastructure;
+/// <summary>Ссылка для сверки бумажного ордера: только идентификатор документа, без суммы и реквизитов.</summary>
+public static class VerificationLink
+{
+    /// <summary>
+    /// <paramref name="origin"/> — адрес из настроек (никогда не из заголовка Host). Без пригодного адреса
+    /// возвращается null, и ордер печатается без QR-кода. HTTP допускается только для loopback.
+    /// </summary>
+    public static string? Build(string? origin,long operationId)
+    {
+        if(!Uri.TryCreate(origin?.Trim(),UriKind.Absolute,out var uri)||uri.UserInfo.Length>0||uri.Query.Length>0||uri.Fragment.Length>0)return null;
+        if(uri.Scheme!=Uri.UriSchemeHttps&&!(uri.Scheme==Uri.UriSchemeHttp&&uri.IsLoopback))return null;
+        return uri.GetLeftPart(UriPartial.Path).TrimEnd('/')+"/#/verify?q="+operationId.ToString(CultureInfo.InvariantCulture);
+    }
+}
 public sealed class PdfReport : IPdfReport
 {
-    public byte[] GenerateVoucher(string organization,string currency,bool income,bool posted,string number,DateOnly date,string cashbox,string cashboxCode,string category,string? counterparty,string description,decimal amount)
+    public byte[] GenerateVoucher(string organization,string currency,bool income,bool posted,string number,DateOnly date,string cashbox,string cashboxCode,string category,string? counterparty,string description,decimal amount,string? verificationUrl=null)
     {
         QuestPDF.Settings.License=LicenseType.Community;
         QuestPDF.Settings.UseEnvironmentFonts=false;
         string Money(decimal value)=>value.ToString("N2",CultureInfo.GetCultureInfo("ru-RU"))+" "+currency;
+        // Черновик не подтверждает движение денег, поэтому кода сверки не получает.
+        var withCode=posted&&!string.IsNullOrWhiteSpace(verificationUrl);
         var title=income?T("ПРИХОДНЫЙ КАССОВЫЙ ОРДЕР"):T("РАСХОДНЫЙ КАССОВЫЙ ОРДЕР");
         return Document.Create(document=>document.Page(page=>
         {
@@ -36,14 +53,27 @@ public sealed class PdfReport : IPdfReport
                     details.Item().PaddingTop(10).Text(T("Категория: ")+category);
                     details.Item().PaddingTop(10).Text(T("Основание: ")+description);
                 });
-                column.Item().PaddingTop(22).Text(T("Сумма: ")+Money(amount)).Bold().FontSize(16);
-                column.Item().PaddingTop(10).Text(T("Сумма прописью: ")+MoneyWords.Somoni(amount));
-                column.Item().PaddingTop(54).Row(row=>
+                column.Item().PaddingTop(22).Row(row=>
+                {
+                    row.RelativeItem().Column(total=>
+                    {
+                        total.Item().Text(T("Сумма: ")+Money(amount)).Bold().FontSize(16);
+                        total.Item().PaddingTop(10).Text(T("Сумма прописью: ")+MoneyWords.Somoni(amount));
+                    });
+                    if(!withCode)return;
+                    // Код стоит рядом с суммой: отдельная строка вытесняла длинное основание на второй лист.
+                    row.ConstantItem(120).Column(code=>
+                    {
+                        code.Item().AlignRight().Width(76).Height(76).Svg(QrCode.EncodeText(verificationUrl!,QrCode.Ecc.Medium).ToSvgString(4));
+                        code.Item().PaddingTop(2).AlignRight().Text(T("Отсканируйте код, чтобы сверить документ в системе")).FontSize(7);
+                    });
+                });
+                column.Item().PaddingTop(withCode?10:54).Row(row=>
                 {
                     row.RelativeItem().Column(signature=>{signature.Item().Text(income?T("Принято от"):T("Выдано"));signature.Item().PaddingTop(26).Text("____________________________");});
                     row.RelativeItem().Column(signature=>{signature.Item().Text(T("Ответственный сотрудник"));signature.Item().PaddingTop(26).Text("____________________________");});
                 });
-                column.Item().PaddingTop(30).Text(T("Учебное представление. Не является утверждённой бухгалтерской формой.")).FontColor(Colors.Grey.Darken1).FontSize(8);
+                column.Item().PaddingTop(24).Text(T("Учебное представление. Не является утверждённой бухгалтерской формой.")).FontColor(Colors.Grey.Darken1).FontSize(8);
             });
             page.Footer().Element(PdfBrand.Footer);
         })).GeneratePdf();

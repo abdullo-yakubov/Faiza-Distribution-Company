@@ -31,6 +31,7 @@ public static class AuditEndpoints
         ["department_created"]="Создан отдел",["department_updated"]="Изменён отдел",["position_created"]="Создана должность",["org_assignment_changed"]="Изменено назначение сотрудника",
         ["delegation_created"]="Делегированы полномочия",["delegation_revoked"]="Отозвано делегирование",["objective_created"]="Создана цель",["objective_updated"]="Обновлён прогресс цели",
         ["purchase_request_created"]="Создана заявка на закупку",["purchase_request_pending"]="Заявка на закупку отправлена на согласование",["purchase_request_approved"]="Заявка на закупку согласована",["purchase_request_rejected"]="Заявка на закупку отклонена",["purchase_request_cancelled"]="Заявка на закупку отменена",["access_exported"]="Выгружена сводка доступа",
+        ["integration_updated"]="Данные обновлены учётной системой",["integration_acknowledged"]="Получен ответ учётной системы",
         ["data_added"]="Добавлена запись",["data_modified"]="Изменена запись",["data_deleted"]="Удалена запись"
     };
     private static readonly Dictionary<string,string> Entities=new()
@@ -38,7 +39,7 @@ public static class AuditEndpoints
         ["user"]="Пользователь",["User"]="Пользователь",["UserRole"]="Роль пользователя",["Role"]="Роль",
         ["cashbox"]="Касса",["Cashbox"]="Касса",["operation"]="Кассовый документ",["CashOperation"]="Кассовый документ",
         ["report"]="Отчёт",["shift_report"]="Отчёт по сменам",["branch_report"]="Отчёт по филиалу",["transfer_report"]="Отчёт по переводам",["settlement_report"]="Отчёт по задолженностям",["shift"]="Кассовая смена",["organization"]="Организация",["backup"]="Резервная копия",["branch"]="Филиал",["Branch"]="Филиал",["cash_transfer"]="Перевод",["CashTransfer"]="Перевод",["settlement"]="Задолженность",["Settlement"]="Задолженность",["PaymentAllocation"]="Погашение долга",["representative_receipt"]="Расписка представителя",["RepresentativeReceipt"]="Расписка представителя",["Category"]="Категория",["Counterparty"]="Контрагент",["Organization"]="Организация",
-        ["DocumentSequence"]="Нумерация документов",["CashAccess"]="Доступ к кассе",["Currency"]="Валюта",["DocumentType"]="Вид документа",["CashShift"]="Кассовый день",["CashboxOpening"]="Начальный остаток",["audit"]="Журнал аудита",["request"]="Запрос к системе",["OperationApproval"]="Согласование"
+        ["DocumentSequence"]="Нумерация документов",["CashAccess"]="Доступ к кассе",["Currency"]="Валюта",["DocumentType"]="Вид документа",["CashShift"]="Кассовый день",["CashboxOpening"]="Начальный остаток",["audit"]="Журнал аудита",["request"]="Запрос к системе",["OperationApproval"]="Согласование",["integration_acknowledgement"]="Ответ учётной системы"
     };
     // Модули V10 добавляют свои названия событий и сущностей, не меняя словари выше.
     static AuditEndpoints(){foreach(var (k,v) in DistributionApi.AuditActions.Concat(ApiEndpoints.FinanceAuditActions).Concat(ApiEndpoints.ProfileAuditActions).Concat(ApiEndpoints.HrAuditActions).Concat(ApiEndpoints.SecurityAuditActions))Actions.TryAdd(k,v);foreach(var (k,v) in DistributionApi.AuditEntities.Concat(ApiEndpoints.FinanceAuditEntities).Concat(ApiEndpoints.HrAuditEntities).Concat(ApiEndpoints.SecurityAuditEntities))Entities.TryAdd(k,v);}

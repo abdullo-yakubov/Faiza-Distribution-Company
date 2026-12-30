@@ -1,0 +1,25 @@
+.verify-card { max-width: 640px; margin: 0 auto; padding: var(--sp-5); border-top: var(--sp-1) solid var(--border); color: var(--text); overflow-wrap: anywhere; }
+.verify-card.tone-success { border-top-color: var(--success); }
+.verify-card.tone-warning { border-top-color: var(--warning); }
+.verify-card.tone-danger { border-top-color: var(--danger); }
+.verify-status { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.verify-status svg { flex: none; }
+.verify-status h2 { margin: 0; font-size: var(--fs-xl); }
+.verify-status p { margin: var(--sp-1) 0 0; color: var(--muted); }
+.tone-success .verify-status { color: var(--success); }
+.tone-warning .verify-status { color: var(--warning); }
+.tone-danger .verify-status { color: var(--danger); }
+.verify-extra { margin: var(--sp-3) 0 0; }
+.verify-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--sp-4); margin: var(--sp-5) 0; }
+.verify-facts dt { color: var(--muted); font-size: var(--fs-sm); }
+.verify-facts dd { margin: var(--sp-1) 0 0; font-size: var(--fs-xl); font-weight: 700; }
+.verify-facts .verify-amount { grid-column: 1 / -1; }
+.verify-facts .verify-amount dd { font-size: calc(var(--fs-xl) * 1.4); font-variant-numeric: tabular-nums; }
+.verify-meta { margin: var(--sp-1) 0; color: var(--muted); }
+.verify-compare { display: flex; gap: var(--sp-2); margin: var(--sp-5) 0; padding: var(--sp-3); border: 1px solid var(--warning); border-radius: var(--radius-md); font-weight: 600; }
+.verify-compare svg { flex: none; color: var(--warning); }
+.verify-card > .button { max-width: 100%; }
+@media (max-width: 420px) {
+  .verify-card { padding: var(--sp-4); }
+  .verify-card > .button { width: 100%; justify-content: center; }
+}

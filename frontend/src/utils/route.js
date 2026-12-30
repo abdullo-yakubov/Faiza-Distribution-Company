@@ -1,5 +1,5 @@
 import {monthStart, today} from './format.js';
-export const pages = ['overview','activity','dashboard','operations','approvals','shifts','transfers','debts','branches','company','partners','representatives','cashboxes','counterparties','categories','reports','audit','users','hr','backups','settings','security','banks','budgets','catalog','profiles','purchases','products','stock','stockdocs','warehouses','sales','logistics','marketing','insights','equipment', 'workspace', 'executive', 'fincenter', 'approvalcenter', 'strategy', 'processes', 'orgchart', 'branchcenter', 'accesscenter', 'requests', 'mytrips'];
+export const pages = ['overview','activity','dashboard','operations','approvals','shifts','transfers','debts','branches','company','partners','representatives','cashboxes','counterparties','categories','reports','audit','users','hr','backups','settings','security','banks','budgets','catalog','profiles','purchases','products','stock','stockdocs','warehouses','sales','logistics','marketing','insights','equipment', 'workspace', 'executive', 'fincenter', 'approvalcenter', 'strategy', 'processes', 'orgchart', 'branchcenter', 'accesscenter', 'requests', 'mytrips', 'exchange', 'verify'];
 export const routeDefaults = () => ({page:'overview',box:'',from:monthStart(),to:today(),q:'',type:'',status:'',categoryId:'',counterpartyId:'',sort:'date_desc',index:1,action:'',entity:'',userId:'',technical:'false',tab:''});
 const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && !Number.isNaN(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10) === value;
 export function readRoute(hash = '') {
@@ -18,7 +18,7 @@ export function readRoute(hash = '') {
   for (const key of ['box','categoryId','counterpartyId']) if (!/^\d*$/.test(route[key])) route[key]='';
   route.q=route.q.slice(0,200);
   route.technical=route.technical==='true'?'true':'false';
-  if (!['','pending_approval','approved','rejected','posted','all'].includes(route.tab)) route.tab='';
+  if (!['','pending_approval','approved','rejected','posted','all','analytics'].includes(route.tab)) route.tab='';
   return route;
 }
 export function routeHash(route) {

@@ -15,7 +15,7 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname)) { console.erro
 const adminLogin = process.env.FAIZA_ADMIN_LOGIN || 'admin';
 const adminPassword = process.env.FAIZA_ADMIN_PASSWORD;
 if (!adminPassword) { console.error('Укажите FAIZA_ADMIN_PASSWORD.'); process.exit(1); }
-const credentialsFile = '.runtime/demo-credentials.json';
+const credentialsFile = process.env.FAIZA_DEMO_CREDENTIALS || '.runtime/demo-credentials.json';
 const creds = fs.existsSync(credentialsFile) ? JSON.parse(fs.readFileSync(credentialsFile, 'utf8')) : {};
 
 const M = '[ERP-демо]';
@@ -70,7 +70,8 @@ const cashboxes = await as(A, '/cashboxes');
 async function ensureRole(loginName, role, fullName) {
   if (creds[loginName]) return;
   const password = crypto.randomBytes(12).toString('hex') + 'Aa1';
-  const user = await as(A, '/users', {method: 'POST', body: {phone: '+992000000001', phone2: '+992000000002', login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false}}, [201]);
+  const user = await as(A, '/users', {method: 'POST', body: {phone: '+992000000001', phone2: '+992000000002', login: loginName, email: `${loginName}@faiza-demo.tj`, password, fullName, roles: [role], mustChangePassword: false,
+    position: 'Сотрудник (демо)', addressCity: 'Душанбе', addressStreet: 'Демонстрационная', addressBuilding: '1'}}, [201]);
   await as(A, '/access', {method: 'POST', body: {userId: user.id, cashboxId: cashboxes[0].id}});
   creds[loginName] = {password, role, fullName};
   fs.writeFileSync(credentialsFile, JSON.stringify(creds, null, 2), {mode: 0o600});

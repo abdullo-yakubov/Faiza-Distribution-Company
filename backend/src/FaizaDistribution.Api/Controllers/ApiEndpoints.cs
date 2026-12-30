@@ -37,6 +37,7 @@ public static void MapCashApi(this WebApplication app, IConfiguration configurat
     MapAutomation(app);
     MapApproval(app);
     MapFinance(app);
+    MapExchange(app);
     MapFinancialPeriods(app);
     MapNumbering(app);
     MapSecurity(app, configuration);

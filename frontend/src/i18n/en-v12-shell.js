@@ -1,0 +1,15 @@
+export const enV12Shell = {
+  'Ещё': 'More',
+  'Раздел': 'Section',
+  'Моя касса': 'My cashbox',
+  'Остаток, смена и документы за сегодня.': 'Balance, shift and documents for today.',
+  'Аналитика кассы': 'Cash analytics',
+  'Стартовый экран': 'Start screen',
+  'Обмен с 1С': '1C data exchange',
+  'Состояние обмена, переданные документы и ответы 1С.': 'Exchange status, sent documents and 1C responses.',
+  'Проверка документа': 'Document verification',
+  'Подлинность документа по QR-коду.': 'Document authenticity check by QR code.',
+  'Смена за дату документа закрыта. Укажите в черновике дату с открытой сменой и повторите проведение.': 'The shift for the document date is closed. Set a date with an open shift in the draft and post again.',
+  'Превышен лимит остатка кассы. Сдайте излишек в банк или переведите в другую кассу, затем повторите проведение.': 'The cashbox balance limit is exceeded. Deposit the surplus in a bank or transfer it to another cashbox, then post again.',
+  'В кассе недостаточно средств. Уменьшите сумму или пополните кассу, затем повторите проведение.': 'The cashbox does not have enough funds. Reduce the amount or replenish the cashbox, then post again.',
+};

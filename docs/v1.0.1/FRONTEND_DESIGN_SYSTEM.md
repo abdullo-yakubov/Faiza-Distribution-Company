@@ -4,7 +4,7 @@ React 19 + Vite, JSX. Существующие стили сохранены, н
 
 ## Палитра «Premium Navy & Royal Blue»
 
-Задаётся в `frontend/src/styles/faiza-navy.css`.
+Задаётся в `frontend/src/styles/tokens.css` (с этапа 1.1; раньше — `faiza-navy.css`).
 
 | Токен | Светлая | Тёмная |
 |---|---|---|

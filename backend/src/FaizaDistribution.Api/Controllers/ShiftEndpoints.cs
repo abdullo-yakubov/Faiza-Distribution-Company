@@ -13,11 +13,14 @@ public static partial class ApiEndpoints
 
     static void MapShift(WebApplication app, IConfiguration configuration)
     {
-        app.MapGet("/api/shifts", [Authorize] async (long cashboxId, DateOnly? date, HttpContext ctx, CashDb db, ICashboxAccess access) =>
+        app.MapGet("/api/shifts", [Authorize] async (long cashboxId, DateOnly? date, string? differenceStatus, HttpContext ctx, CashDb db, ICashboxAccess access) =>
         {
             await access.Require(ctx.UserId(), cashboxId, ctx.RequestAborted);
-            var query = db.Shifts.AsNoTracking().Where(x => x.CashboxId == cashboxId && (!date.HasValue || x.Date == date));
-            return Results.Ok(await query.OrderByDescending(x => x.Date).Take(30).ToListAsync(ctx.RequestAborted));
+            if (differenceStatus is not (null or "none" or "pending" or "approved" or "rejected")) return Results.Problem("Неизвестный статус расхождения.", statusCode: 400);
+            var query = db.Shifts.AsNoTracking().Where(x => x.CashboxId == cashboxId && (!date.HasValue || x.Date == date)
+                && (differenceStatus == null || x.DifferenceStatus == differenceStatus));
+            // Старое нерассмотренное расхождение не должно выпадать из списка, поэтому с отбором предел выше.
+            return Results.Ok(await query.OrderByDescending(x => x.Date).Take(differenceStatus == null ? 30 : 200).ToListAsync(ctx.RequestAborted));
         });
 
         app.MapPost("/api/shifts/open", [Authorize(Roles = ShiftRoles)] async (ShiftOpenInput x, HttpContext ctx, CashDb db, ICashboxAccess access, IBalanceService balances, Audit audit) =>

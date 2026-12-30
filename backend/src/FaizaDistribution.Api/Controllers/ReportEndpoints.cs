@@ -29,6 +29,7 @@ public static class ReportEndpoints
     private const int MaxExportRows=10000;
     public static void MapReports(this WebApplication app)
     {
+        app.MapVerification();
         var group=app.MapGroup("/api/reports").RequireAuthorization();
         foreach(var format in new[]{"pdf","csv"})group.MapGet("/branch."+format,async(long branchId,DateOnly from,DateOnly to,CashDb db,HttpContext ctx,Audit audit,IPdfReport pdf,ICashboxAccess access,IBalanceService balances)=>
         {

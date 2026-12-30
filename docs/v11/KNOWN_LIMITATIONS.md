@@ -14,4 +14,8 @@ Authoritative status per requirement: [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATR
 - **Product serial numbers**: goods are tracked by lot and expiry date; per-unit serial numbers exist only for trade equipment.
 - **Telephony**: no telephony provider is connected. The HR card offers two explicit `tel:` links (primary and secondary number); the system cannot detect a call result, so automatic failover to the second number is BLOCKED_EXTERNAL.
 - **Legacy contacts**: employees created before the two-number rule may have no numbers; they are flagged in the HR list and card until HR fills them in. Numbers are never generated.
+- **1C exchange (stage 1.1)**: checked only with the simulator `scripts/simulate-1c.mjs`. `integrations/1c/FaizaExchange.bsl` has not been compiled or run in a real 1C database. A temporary 1C failure (for example a table lock) is acknowledged as rejected and must be repeated manually with `ПовторитьОтклоненные()`.
+- **QR on cash orders (stage 1.1)**: the code opens the verification page at the configured address; a phone can open it only if that address is reachable over the network, and the viewer must sign in.
+- **Endpoint transactions (technical debt)**: 28 endpoint files still open database transactions themselves (78 places); moving them into services is planned file by file, see [DECISIONS.md](../v1.1/DECISIONS.md).
+- **CSS size**: the main style sheet is 126 KB (25 KB gzip); the 100 KB target was not reached.
 - **Monitoring**: Prometheus rules exist; Grafana dashboards and live alert delivery are not demonstrated.
